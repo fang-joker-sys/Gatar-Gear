@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gatar Gear · Stok, Keuangan &amp; Hutang</title>
+<meta name="description" content="Website Gatar Gear untuk mencatat stok barang toko, pendapatan dan pengeluaran bulanan, serta sisa hutang.">
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--ink:#16202e;--muted:#64707f;--line:#e3e6ea;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;--accent:#1f4fd1;--accent-soft:#e8eefc;--brand:#0f172a}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:70px}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.45}
+a{color:var(--accent)}
+.topbar{position:sticky;top:0;z-index:10;background:var(--brand);color:#fff}
+.topbar .in{max-width:1200px;margin:auto;padding:12px 24px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.logo{font-weight:700;font-size:18px;letter-spacing:.2px;display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none}
+.logo span.mark{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#fff;color:var(--brand);font-size:15px}
+nav{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+nav a{color:#cbd5e1;text-decoration:none;padding:6px 12px;border-radius:8px;font-size:14px}
+nav a:hover,nav a.active{color:#fff;background:rgba(255,255,255,.12)}
+.hero{background:var(--card);border-bottom:1px solid var(--line)}
+.hero .in{max-width:1200px;margin:auto;padding:24px}
+.hero h1{margin:0;font-size:24px}
+.hero p{margin:6px 0 0;color:var(--muted);max-width:760px;font-size:14px}
+main{padding:24px;display:grid;gap:24px;max-width:1200px;margin:auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;min-width:0}
+.kpi .label{color:var(--muted);font-size:13px}
+.kpi .val{font-size:22px;font-weight:600;margin-top:6px;font-variant-numeric:tabular-nums}
+.kpi .val.neg{color:var(--bad)}
+section.block{display:grid;gap:14px}
+.head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.head h2{font-size:18px;margin:0}
+.head .spacer{flex:1}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:500;font-size:12px}
+td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sub{color:var(--muted);font-size:12px}
+.tag{font-size:12px;padding:2px 8px;border-radius:999px;background:#eef2f7;white-space:nowrap}
+.tag.ok{background:#dcfce7;color:var(--ok)}
+.tag.warn{background:#fef3c7;color:var(--warn)}
+.tag.bad{background:#fee2e2;color:var(--bad)}
+form{display:grid;gap:8px}
+form.row{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));align-items:end;margin-top:4px;padding-top:14px;border-top:1px dashed var(--line)}
+label{font-size:12px;color:var(--muted);display:grid;gap:4px}
+input,select,button{font:inherit;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:var(--ink);min-width:0}
+button{background:var(--accent);color:#fff;border-color:var(--accent);cursor:pointer}
+button.ghost{background:#fff;color:var(--ink);border-color:#cbd5e1}
+button.small{padding:3px 9px;font-size:13px}
+button:disabled{opacity:.5;cursor:default}
+td.actions{text-align:right;white-space:nowrap}
+td.actions button{margin-left:4px}
+.empty{color:var(--muted);font-size:14px;padding:12px 0}
+.msg{font-size:13px;color:var(--muted);min-height:1em}
+.err{color:var(--bad)}
+.note{background:var(--accent-soft);border:1px solid #c7d5f8;color:#1e3a8a;border-radius:10px;padding:10px 14px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.note .spacer{flex:1}
+.filters{display:flex;gap:8px;flex-wrap:wrap}
+.filters input{width:200px}
+footer{max-width:1200px;margin:auto;padding:8px 24px 32px;color:var(--muted);font-size:12px}
+input[type=file]{display:none}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="in">
+  <a class="logo" href="#ringkasan"><span class="mark">GG</span>Gatar Gear</a>
+  <nav>
+    <a href="#ringkasan">Ringkasan</a>
+    <a href="#stok">Stok</a>
+    <a href="#keuangan">Keuangan</a>
+    <a href="#hutang">Hutang</a>
+  </nav>
+</div></div>
+
+<div class="hero"><div class="in">
+  <h1>List item barang toko</h1>
+  <p>Catat stok barang, pendapatan dan pengeluaran, serta sisa hutang Gatar Gear. Isi data lewat form di tiap bagian. Data ini terpisah dari spreadsheet "Gatar Gear - Product": <a href="https://docs.google.com/spreadsheets/d/10BPc-57hbCEhMs1jY3Naoy1Vi1XOhqA2YHTxQHAYdag/edit" target="_blank" rel="noopener">buka spreadsheet</a>.</p>
+</div></div>
+
+<main>
+  <div class="note" id="storageNote">
+    <span id="storageText">Memuat data…</span>
+    <span class="spacer"></span>
+    <button class="ghost small" id="btnExport" type="button">Unduh cadangan</button>
+    <button class="ghost small" id="btnImport" type="button">Pulihkan dari cadangan</button>
+    <input type="file" id="importFile" accept="application/json,.json">
+  </div>
+
+  <section class="block" id="ringkasan">
+    <div class="head"><h2>Ringkasan</h2><span class="spacer"></span>
+      <label style="grid-auto-flow:column;align-items:center;gap:8px">Bulan<input type="month" id="bulan"></label>
+    </div>
+    <div class="kpis">
+      <div class="card kpi"><div class="label">Pendapatan</div><div class="val" id="kIn">-</div></div>
+      <div class="card kpi"><div class="label">Pengeluaran</div><div class="val" id="kOut">-</div></div>
+      <div class="card kpi"><div class="label">Saldo</div><div class="val" id="kSaldo">-</div></div>
+      <div class="card kpi"><div class="label">Sisa hutang</div><div class="val" id="kHutang">-</div></div>
+      <div class="card kpi"><div class="label">Item perlu restock</div><div class="val" id="kRestock">-</div></div>
+    </div>
+    <div id="status" class="msg" role="status"></div>
+  </section>
+
+  <section class="block card" id="stok">
+    <div class="head"><h2>Stok barang</h2><span class="spacer"></span>
+      <div class="filters">
+        <input type="search" id="stokCari" placeholder="Cari kode, nama, kategori" aria-label="Cari barang">
+        <select id="stokFilter" aria-label="Filter status">
+          <option value="">Semua status</option><option value="Tersedia">Tersedia</option>
+          <option value="Perlu restock">Perlu restock</option><option value="Habis">Habis</option>
+        </select>
+      </div>
+    </div>
+    <div class="tablewrap" id="stokList"></div>
+    <form id="stokForm" class="row">
+      <label>Kode<input name="kode"></label>
+      <label>Nama barang<input name="nama" required></label>
+      <label>Kategori<input name="kategori"></label>
+      <label>Jumlah<input name="jumlah" type="number" min="0" value="0"></label>
+      <label>Batas minimal<input name="minimal" type="number" min="0" value="0"></label>
+      <button type="submit">Tambah barang</button>
+    </form>
+  </section>
+
+  <section class="block card" id="keuangan">
+    <div class="head"><h2>Pendapatan &amp; pengeluaran</h2><span class="spacer"></span><span class="sub" id="trxInfo"></span></div>
+    <div class="tablewrap" id="trxList"></div>
+    <form id="trxForm" class="row">
+      <label>Tanggal<input name="tanggal" type="date" required></label>
+      <label>Jenis<select name="jenis"><option value="masuk">Pendapatan</option><option value="keluar">Pengeluaran</option></select></label>
+      <label>Jumlah (Rp)<input name="jumlah" type="number" min="0" required></label>
+      <label>Keterangan<input name="keterangan"></label>
+      <button type="submit">Simpan</button>
+    </form>
+  </section>
+
+  <section class="block card" id="hutang">
+    <div class="head"><h2>Hutang</h2></div>
+    <div class="tablewrap" id="hutangList"></div>
+    <form id="hutangForm" class="row">
+      <label>Kreditur<input name="kreditur" required></label>
+      <label>Jumlah hutang (Rp)<input name="jumlah" type="number" min="0" required></label>
+      <label>Jatuh tempo<input name="jatuhTempo" type="date"></label>
+      <button type="submit">Tambah hutang</button>
+    </form>
+  </section>
+</main>
+<footer>Gatar Gear · List item barang toko</footer>
+
+<script>
+const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
+const statusEl = $('status');
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const sum = arr => arr.reduce((a, b) => a + Number(b || 0), 0);
+const today = new Date();
+const pad = n => String(n).padStart(2, '0');
+$('bulan').value = today.getFullYear() + '-' + pad(today.getMonth() + 1);
+document.querySelector('#trxForm [name=tanggal]').value = today.getFullYear() + '-' + pad(today.getMonth() + 1) + '-' + pad(today.getDate());
+
+let db = null, mode = 'local', stok = [], trx = [], hutang = [];
+const COLLECTIONS = ['stok', 'trx', 'hutang'];
+
+// Penyimpanan di browser (localStorage) dengan antarmuka yang sama seperti db Claude.
+function makeLocalDB() {
+  const KEY = 'gatar-gear-data-v1';
+  let data;
+  try { data = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { data = {}; }
+  COLLECTIONS.forEach(c => data[c] = data[c] || {});
+  const listeners = {};
+  const snap = c => ({docs: Object.entries(data[c] || {}).map(([id, v]) => ({id, data: () => ({...v})}))});
+  const emit = c => (listeners[c] || []).forEach(cb => cb(snap(c)));
+  const save = c => { localStorage.setItem(KEY, JSON.stringify(data)); emit(c); };
+  addEventListener('storage', e => { if (e.key === KEY) { try { data = JSON.parse(e.newValue) || {}; } catch {} COLLECTIONS.forEach(c => { data[c] = data[c] || {}; emit(c); }); } });
+  return {
+    collection: c => ({onSnapshot(cb) { (listeners[c] = listeners[c] || []).push(cb); cb(snap(c)); }}),
+    doc(path) {
+      const [c, id] = path.split('/');
+      data[c] = data[c] || {};
+      return {
+        async set(v) { data[c][id] = {...v}; save(c); },
+        async update(p) { if (!data[c][id]) throw new Error('Data tidak ditemukan'); data[c][id] = {...data[c][id], ...p}; save(c); },
+        async delete() { delete data[c][id]; save(c); },
+      };
+    },
+  };
+}
+
+function stokStatus(s) {
+  const j = Number(s.jumlah || 0), min = Number(s.minimal || 0);
+  if (j <= 0) return {label: 'Habis', cls: 'bad'};
+  if (j <= min) return {label: 'Perlu restock', cls: 'warn'};
+  return {label: 'Tersedia', cls: 'ok'};
+}
+
+function render() {
+  const bulan = $('bulan').value;
+  const bulanTrx = trx.filter(t => String(t.tanggal || '').startsWith(bulan));
+  const masuk = sum(bulanTrx.filter(t => t.jenis === 'masuk').map(t => t.jumlah));
+  const keluar = sum(bulanTrx.filter(t => t.jenis === 'keluar').map(t => t.jumlah));
+  $('kIn').textContent = rp(masuk);
+  $('kOut').textContent = rp(keluar);
+  $('kSaldo').textContent = rp(masuk - keluar);
+  $('kSaldo').classList.toggle('neg', masuk - keluar < 0);
+
+  const sisaHutang = sum(hutang.map(h => Math.max(0, Number(h.jumlah || 0) - Number(h.dibayar || 0))));
+  $('kHutang').textContent = rp(sisaHutang);
+
+  const perlu = stok.filter(s => stokStatus(s).label !== 'Tersedia').length;
+  $('kRestock').textContent = stok.length ? perlu + ' dari ' + stok.length : '-';
+
+  // Stok
+  const q = $('stokCari').value.trim().toLowerCase(), fs = $('stokFilter').value;
+  const stokView = stok
+    .filter(s => !q || [s.kode, s.nama, s.kategori].some(v => String(v || '').toLowerCase().includes(q)))
+    .filter(s => !fs || stokStatus(s).label === fs)
+    .sort((a, b) => String(a.nama || '').localeCompare(String(b.nama || ''), 'id'));
+  $('stokList').innerHTML = !stok.length ? '<div class="empty">Belum ada data barang.</div>'
+    : !stokView.length ? '<div class="empty">Tidak ada barang yang cocok.</div>'
+    : `<table>
+    <tr><th>Kode</th><th>Nama barang</th><th class="num">Stok</th><th class="num">Minimal</th><th>Status</th><th></th></tr>
+    ${stokView.map(s => { const st = stokStatus(s); return `<tr>
+      <td>${esc(s.kode) || '-'}</td><td>${esc(s.nama)}${s.kategori ? `<br><span class="sub">${esc(s.kategori)}</span>` : ''}</td>
+      <td class="num">${esc(s.jumlah)}</td><td class="num">${esc(s.minimal ?? 0)}</td><td><span class="tag ${st.cls}">${st.label}</span></td>
+      <td class="actions">
+        <button class="ghost small" data-act="stok-" data-id="${esc(s.id)}" aria-label="Kurangi stok">−</button>
+        <button class="ghost small" data-act="stok+" data-id="${esc(s.id)}" aria-label="Tambah stok">+</button>
+        <button class="ghost small" data-act="stok-set" data-id="${esc(s.id)}">Ubah</button>
+        <button class="ghost small" data-act="stok-del" data-id="${esc(s.id)}">Hapus</button>
+      </td></tr>`; }).join('')}
+  </table>`;
+
+  // Transaksi bulan terpilih, terbaru di atas
+  const trxSorted = [...bulanTrx].sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)));
+  $('trxInfo').textContent = trxSorted.length + ' transaksi di bulan terpilih';
+  $('trxList').innerHTML = trxSorted.length ? `<table>
+    <tr><th>Tanggal</th><th>Jenis</th><th class="num">Jumlah</th><th>Keterangan</th><th></th></tr>
+    ${trxSorted.map(t => `<tr>
+      <td>${esc(t.tanggal)}</td>
+      <td><span class="tag ${t.jenis === 'masuk' ? 'ok' : 'warn'}">${t.jenis === 'masuk' ? 'Pendapatan' : 'Pengeluaran'}</span></td>
+      <td class="num">${rp(t.jumlah)}</td><td>${esc(t.keterangan)}</td>
+      <td class="actions"><button class="ghost small" data-act="trx-del" data-id="${esc(t.id)}">Hapus</button></td>
+    </tr>`).join('')}
+  </table>` : `<div class="empty">${trx.length ? 'Tidak ada transaksi di bulan ini.' : 'Belum ada transaksi.'}</div>`;
+
+  // Hutang: yang belum lunas di atas, lalu jatuh tempo terdekat
+  const sisaOf = h => Math.max(0, Number(h.jumlah || 0) - Number(h.dibayar || 0));
+  const hutangSorted = [...hutang].sort((a, b) => (sisaOf(b) > 0) - (sisaOf(a) > 0) || String(a.jatuhTempo || '9999').localeCompare(String(b.jatuhTempo || '9999')));
+  const todayStr = today.getFullYear() + '-' + pad(today.getMonth() + 1) + '-' + pad(today.getDate());
+  $('hutangList').innerHTML = hutang.length ? `<table>
+    <tr><th>Kreditur</th><th class="num">Sisa</th><th>Jatuh tempo</th><th></th></tr>
+    ${hutangSorted.map(h => { const sisa = sisaOf(h);
+      const tag = sisa <= 0 ? '<span class="tag ok">Lunas</span>' : (h.jatuhTempo && h.jatuhTempo < todayStr ? '<span class="tag bad">Lewat tempo</span>' : '');
+      return `<tr>
+      <td>${esc(h.kreditur)}<br><span class="sub">dari ${rp(h.jumlah)}, sudah dibayar ${rp(h.dibayar)}</span></td>
+      <td class="num">${rp(sisa)}</td><td>${esc(h.jatuhTempo) || '-'} ${tag}</td>
+      <td class="actions">
+        <button class="ghost small" data-act="hutang-bayar" data-id="${esc(h.id)}" ${sisa <= 0 ? 'disabled' : ''}>Bayar</button>
+        <button class="ghost small" data-act="hutang-del" data-id="${esc(h.id)}">Hapus</button>
+      </td></tr>`; }).join('')}
+  </table>` : '<div class="empty">Belum ada data hutang.</div>';
+}
+
+async function write(fn, okMsg) {
+  if (!db) { statusEl.textContent = 'Data belum bisa disimpan.'; statusEl.className = 'msg err'; return false; }
+  try {
+    await fn();
+    statusEl.textContent = okMsg || 'Tersimpan.';
+    statusEl.className = 'msg';
+    return true;
+  } catch (e) {
+    statusEl.textContent = 'Gagal menyimpan: ' + (e && e.message ? e.message : e);
+    statusEl.className = 'msg err';
+    return false;
+  }
+}
+
+const formData = form => Object.fromEntries(new FormData(form).entries());
+
+$('stokForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = formData(e.target);
+  const data = {kode: f.kode, nama: f.nama, kategori: f.kategori, jumlah: Number(f.jumlah || 0), minimal: Number(f.minimal || 0)};
+  if (await write(() => db.doc('stok/' + uid()).set(data), 'Barang ditambahkan.')) e.target.reset();
+});
+
+$('trxForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = formData(e.target);
+  const data = {tanggal: f.tanggal, jenis: f.jenis, jumlah: Number(f.jumlah || 0), keterangan: f.keterangan};
+  if (await write(() => db.doc('trx/' + uid()).set(data), 'Transaksi disimpan.')) {
+    const tgl = f.tanggal;
+    e.target.reset();
+    e.target.tanggal.value = tgl;
+    if (!tgl.startsWith($('bulan').value)) { $('bulan').value = tgl.slice(0, 7); render(); }
+  }
+});
+
+$('hutangForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = formData(e.target);
+  const data = {kreditur: f.kreditur, jumlah: Number(f.jumlah || 0), dibayar: 0, jatuhTempo: f.jatuhTempo || ''};
+  if (await write(() => db.doc('hutang/' + uid()).set(data), 'Hutang ditambahkan.')) e.target.reset();
+});
+
+['bulan', 'stokFilter'].forEach(id => $(id).addEventListener('change', render));
+$('stokCari').addEventListener('input', render);
+
+document.addEventListener('click', async e => {
+  const btn = e.target.closest('[data-act]');
+  if (!btn) return;
+  const id = btn.dataset.id, act = btn.dataset.act;
+  if (act === 'stok+' || act === 'stok-') {
+    const s = stok.find(x => x.id === id); if (!s) return;
+    const jumlah = Math.max(0, Number(s.jumlah || 0) + (act === 'stok+' ? 1 : -1));
+    write(() => db.doc('stok/' + id).update({jumlah}), 'Stok diperbarui.');
+  }
+  if (act === 'stok-set') {
+    const s = stok.find(x => x.id === id); if (!s) return;
+    const input = prompt('Jumlah stok baru untuk "' + (s.nama || '') + '":', s.jumlah ?? 0);
+    if (input === null || input.trim() === '') return;
+    const jumlah = Number(input);
+    if (!(jumlah >= 0)) return;
+    write(() => db.doc('stok/' + id).update({jumlah: Math.floor(jumlah)}), 'Stok diperbarui.');
+  }
+  if (act === 'stok-del' && confirm('Hapus barang ini?')) write(() => db.doc('stok/' + id).delete(), 'Barang dihapus.');
+  if (act === 'trx-del' && confirm('Hapus transaksi ini?')) write(() => db.doc('trx/' + id).delete(), 'Transaksi dihapus.');
+  if (act === 'hutang-del' && confirm('Hapus data hutang ini?')) write(() => db.doc('hutang/' + id).delete(), 'Hutang dihapus.');
+  if (act === 'hutang-bayar') {
+    const h = hutang.find(x => x.id === id); if (!h) return;
+    const input = prompt('Jumlah yang dibayar (Rp):');
+    const amt = Number(input);
+    if (!input || !(amt > 0)) return;
+    write(() => db.doc('hutang/' + id).update({dibayar: Number(h.dibayar || 0) + amt}), 'Pembayaran dicatat.');
+  }
+});
+
+// Cadangan: unduh / pulihkan semua data sebagai file JSON
+$('btnExport').addEventListener('click', () => {
+  const strip = arr => Object.fromEntries(arr.map(({id, ...rest}) => [id, rest]));
+  const blob = new Blob([JSON.stringify({app: 'gatar-gear', dibuat: new Date().toISOString(), stok: strip(stok), trx: strip(trx), hutang: strip(hutang)}, null, 2)], {type: 'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'gatar-gear-cadangan-' + new Date().toISOString().slice(0, 10) + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$('btnImport').addEventListener('click', () => $('importFile').click());
+$('importFile').addEventListener('change', async e => {
+  const file = e.target.files[0]; e.target.value = '';
+  if (!file) return;
+  let data;
+  try { data = JSON.parse(await file.text()); } catch { statusEl.textContent = 'File cadangan tidak bisa dibaca.'; statusEl.className = 'msg err'; return; }
+  const n = COLLECTIONS.reduce((a, c) => a + Object.keys(data[c] || {}).length, 0);
+  if (!n) { statusEl.textContent = 'File cadangan kosong atau bukan cadangan Gatar Gear.'; statusEl.className = 'msg err'; return; }
+  if (!confirm('Pulihkan ' + n + ' data dari cadangan? Data dengan ID yang sama akan ditimpa, data lain tetap ada.')) return;
+  write(async () => {
+    for (const c of COLLECTIONS) for (const [id, v] of Object.entries(data[c] || {})) await db.doc(c + '/' + id).set(v);
+  }, n + ' data dipulihkan dari cadangan.');
+});
+
+// Sorot menu sesuai bagian yang sedang dilihat
+const navLinks = [...document.querySelectorAll('nav a')];
+const io = new IntersectionObserver(entries => entries.forEach(en => {
+  if (en.isIntersecting) navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + en.target.id));
+}), {rootMargin: '-40% 0px -55% 0px'});
+document.querySelectorAll('section[id]').forEach(s => io.observe(s));
+
+async function init() {
+  if (window.claude && window.claude.use) {
+    try { db = await window.claude.use('db'); if (db) mode = 'claude'; } catch { db = null; }
+  }
+  if (!db) {
+    try { db = makeLocalDB(); mode = 'local'; }
+    catch { db = null; }
+  }
+  $('storageText').textContent = !db
+    ? 'Data tidak bisa disimpan di browser ini.'
+    : mode === 'claude'
+      ? 'Data tersimpan di dashboard Claude dan sama untuk semua yang membuka halaman ini.'
+      : 'Data tersimpan di browser perangkat ini saja. Unduh cadangan secara berkala, dan gunakan "Pulihkan" untuk memindahkan data ke perangkat lain.';
+  if (!db) { render(); return; }
+  db.collection('stok').onSnapshot(snap => { stok = snap.docs.map(d => ({id: d.id, ...d.data()})); render(); });
+  db.collection('trx').onSnapshot(snap => { trx = snap.docs.map(d => ({id: d.id, ...d.data()})); render(); });
+  db.collection('hutang').onSnapshot(snap => { hutang = snap.docs.map(d => ({id: d.id, ...d.data()})); render(); });
+}
+
+render();
+init();
+</script>
+</body>
+</html>
