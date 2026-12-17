@@ -61,6 +61,11 @@ td.actions button{margin-left:4px}
 .filters input{width:200px}
 footer{max-width:1200px;margin:auto;padding:8px 24px 32px;color:var(--muted);font-size:12px}
 input[type=file]{display:none}
+.seg{display:inline-flex;border:1px solid #cbd5e1;border-radius:9px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:#fff;color:var(--ink);padding:7px 14px}
+.seg button+button{border-left:1px solid #cbd5e1}
+.seg button[aria-selected=true]{background:var(--accent);color:#fff}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -71,9 +76,11 @@ input[type=file]{display:none}
     <a href="#stok">Stok</a>
     <a href="#keuangan">Keuangan</a>
     <a href="#hutang">Hutang</a>
+    <a href="#barang">List Barang</a>
   </nav>
 </div></div>
 
+<div id="viewDashboard">
 <div class="hero"><div class="in">
   <h1>List item barang toko</h1>
   <p>Catat stok barang, pendapatan dan pengeluaran, serta sisa hutang Gatar Gear. Isi data lewat form di tiap bagian. Data ini terpisah dari spreadsheet "Gatar Gear - Product": <a href="https://docs.google.com/spreadsheets/d/10BPc-57hbCEhMs1jY3Naoy1Vi1XOhqA2YHTxQHAYdag/edit" target="_blank" rel="noopener">buka spreadsheet</a>.</p>
@@ -146,6 +153,32 @@ input[type=file]{display:none}
     </form>
   </section>
 </main>
+</div>
+
+<div id="viewBarang" hidden>
+<div class="hero"><div class="in">
+  <h1>List barang dari spreadsheet</h1>
+  <p>Daftar ini dibaca langsung dari spreadsheet <a href="https://docs.google.com/spreadsheets/d/10BPc-57hbCEhMs1jY3Naoy1Vi1XOhqA2YHTxQHAYdag/edit" target="_blank" rel="noopener">"Gatar Gear - Product"</a>. Kalau spreadsheet diedit, daftar ini ikut berubah. Halaman memeriksa perubahan tiap 30 detik, dan Google bisa butuh sekitar 1 menit sebelum perubahan terbaca.</p>
+</div></div>
+<main>
+  <section class="block card" id="barang">
+    <div class="head">
+      <div class="seg" role="tablist" id="sheetTabs"></div>
+      <span class="spacer"></span>
+      <span class="sub" id="sheetInfo"></span>
+      <button class="ghost small" id="sheetReload" type="button">Muat ulang</button>
+    </div>
+    <div class="kpis" id="sheetKpis"></div>
+    <div class="filters">
+      <input type="search" id="sheetCari" placeholder="Cari ID atau nama item" aria-label="Cari item">
+      <select id="sheetJenis" aria-label="Filter jenis"><option value="">Semua jenis</option></select>
+      <select id="sheetStatus" aria-label="Filter status"><option value="">Semua status</option></select>
+    </div>
+    <div id="sheetMsg" class="msg" role="status"></div>
+    <div class="tablewrap" id="sheetList"></div>
+  </section>
+</main>
+</div>
 <footer>Gatar Gear · List item barang toko</footer>
 
 <script>
@@ -366,7 +399,140 @@ const navLinks = [...document.querySelectorAll('nav a')];
 const io = new IntersectionObserver(entries => entries.forEach(en => {
   if (en.isIntersecting) navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + en.target.id));
 }), {rootMargin: '-40% 0px -55% 0px'});
-document.querySelectorAll('section[id]').forEach(s => io.observe(s));
+document.querySelectorAll('#viewDashboard section[id]').forEach(s => io.observe(s));
+
+// ===== Tab List Barang: dibaca langsung dari Google Spreadsheet =====
+const SHEET_ID = '10BPc-57hbCEhMs1jY3Naoy1Vi1XOhqA2YHTxQHAYdag';
+const SHEETS = [{key: 'sparepart', label: 'Sparepart', name: 'List Barang Sparepart'}, {key: 'elektronik', label: 'Elektronik', name: 'List Barang Elektronik'}];
+const REFRESH_MS = 30000;
+let sheetData = {}, sheetActive = 'semua', sheetTimer = null, sheetLoading = false, sheetUpdated = null;
+
+// Ambil satu sheet lewat endpoint gviz (JSONP), jadi tidak terhalang CORS.
+function fetchSheet(name) {
+  return new Promise((resolve, reject) => {
+    const cb = '__gg_' + Math.random().toString(36).slice(2);
+    const el = document.createElement('script');
+    let done = false;
+    const finish = (err, val) => { if (done) return; done = true; clearTimeout(t); delete window[cb]; el.remove(); err ? reject(err) : resolve(val); };
+    const t = setTimeout(() => finish(new Error('Waktu habis saat membaca spreadsheet')), 20000);
+    window[cb] = res => {
+      if (!res || res.status === 'error') return finish(new Error((res && res.errors && res.errors[0] && (res.errors[0].detailed_message || res.errors[0].message)) || 'Spreadsheet mengembalikan error'));
+      finish(null, res.table);
+    };
+    el.onerror = () => finish(new Error('Spreadsheet tidak bisa dibuka'));
+    el.onload = () => setTimeout(() => finish(new Error('Spreadsheet tidak bisa dibaca. Pastikan aksesnya "Siapa saja yang memiliki link".')), 0);
+    el.src = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?headers=1&tqx=responseHandler:' + cb + '&sheet=' + encodeURIComponent(name) + '&_=' + Date.now();
+    document.head.appendChild(el);
+  });
+}
+
+// Ubah tabel gviz menjadi daftar objek berdasarkan judul kolom.
+function tableToRows(table) {
+  const cols = table.cols.map(c => String(c.label || '').trim());
+  const idx = label => cols.findIndex(c => c.toLowerCase() === label.toLowerCase());
+  const pick = (r, label) => { const i = idx(label); const cell = i >= 0 && r.c ? r.c[i] : null; return cell ? cell : null; };
+  const raw = (r, label) => { const c = pick(r, label); return c && c.v != null ? c.v : ''; };
+  const txt = (r, label) => { const c = pick(r, label); return c ? String(c.f != null ? c.f : (c.v ?? '')).trim() : ''; };
+  return (table.rows || []).map(r => ({
+    id: txt(r, 'ID item'), nama: txt(r, 'Nama item'), jenis: txt(r, 'Jenis'),
+    beli: raw(r, 'Harga Beli'), jual: raw(r, 'Harga Jual'),
+    stok: raw(r, 'Stok'), status: txt(r, 'Status'), best: raw(r, 'Best Seller'),
+  }));
+}
+
+const harga = v => v === '' || v == null ? '-' : (isNaN(Number(v)) ? esc(v) : rp(v));
+const statusCls = s => /tersedia/i.test(s) ? 'ok' : /habis|kosong/i.test(s) ? 'bad' : /perlu|ulang|restock/i.test(s) ? 'warn' : '';
+
+async function loadSheets(manual) {
+  if (sheetLoading) return;
+  sheetLoading = true;
+  $('sheetReload').disabled = true;
+  if (!Object.keys(sheetData).length) $('sheetMsg').textContent = 'Membaca spreadsheet…';
+  const results = await Promise.allSettled(SHEETS.map(s => fetchSheet(s.name)));
+  const errors = [];
+  results.forEach((r, i) => {
+    if (r.status === 'fulfilled') sheetData[SHEETS[i].key] = tableToRows(r.value);
+    else errors.push(SHEETS[i].label + ': ' + r.reason.message);
+  });
+  if (results.some(r => r.status === 'fulfilled')) sheetUpdated = new Date();
+  $('sheetMsg').textContent = errors.length ? 'Gagal membaca ' + errors.join('; ') : (manual ? 'Data terbaru sudah dimuat.' : '');
+  $('sheetMsg').className = errors.length ? 'msg err' : 'msg';
+  sheetLoading = false;
+  $('sheetReload').disabled = false;
+  renderSheet();
+}
+
+function renderSheet() {
+  $('sheetTabs').innerHTML = [{key: 'semua', label: 'Semua'}, ...SHEETS].map(s =>
+    `<button type="button" role="tab" data-sheet="${s.key}" aria-selected="${s.key === sheetActive}">${s.label}</button>`).join('');
+  $('sheetInfo').textContent = sheetUpdated ? 'Diperbarui ' + sheetUpdated.toLocaleTimeString('id-ID', {hour: '2-digit', minute: '2-digit', second: '2-digit'}) : '';
+
+  const all = (sheetActive === 'semua' ? SHEETS : SHEETS.filter(s => s.key === sheetActive))
+    .flatMap(s => (sheetData[s.key] || []).map(r => ({...r, sumber: s.label})));
+  const named = all.filter(r => r.nama || r.id);
+  const hiddenCount = all.length - named.length;
+
+  // Isi pilihan filter sesuai data, tetap pertahankan pilihan yang sedang aktif
+  const fill = (sel, values, first) => {
+    const cur = sel.value;
+    sel.innerHTML = `<option value="">${first}</option>` + [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id')).map(v => `<option${v === cur ? ' selected' : ''}>${esc(v)}</option>`).join('');
+    if (cur && !values.includes(cur)) sel.value = '';
+  };
+  fill($('sheetJenis'), named.map(r => r.jenis), 'Semua jenis');
+  fill($('sheetStatus'), named.map(r => r.status), 'Semua status');
+
+  const q = $('sheetCari').value.trim().toLowerCase(), fj = $('sheetJenis').value, fs = $('sheetStatus').value;
+  const view = named.filter(r => (!q || (r.id + ' ' + r.nama).toLowerCase().includes(q)) && (!fj || r.jenis === fj) && (!fs || r.status === fs));
+
+  const totalStok = sum(named.map(r => Number(r.stok) || 0));
+  const perlu = named.filter(r => statusCls(r.status) && statusCls(r.status) !== 'ok').length;
+  $('sheetKpis').innerHTML = named.length ? `
+    <div class="card kpi"><div class="label">Jumlah item</div><div class="val">${named.length}</div></div>
+    <div class="card kpi"><div class="label">Total stok</div><div class="val">${totalStok.toLocaleString('id-ID')}</div></div>
+    <div class="card kpi"><div class="label">Perlu pembelian ulang</div><div class="val">${perlu}</div></div>` : '';
+
+  const showSumber = sheetActive === 'semua';
+  $('sheetList').innerHTML = !Object.keys(sheetData).length ? ''
+    : !named.length ? `<div class="empty">Belum ada item bernama di sheet ini.${hiddenCount ? ' ' + hiddenCount + ' baris tanpa ID dan nama tidak ditampilkan.' : ''}</div>`
+    : !view.length ? '<div class="empty">Tidak ada item yang cocok.</div>'
+    : `<table>
+    <tr><th>ID item</th><th>Nama item</th><th>Jenis</th><th class="num">Harga beli</th><th class="num">Harga jual</th><th class="num">Stok</th><th>Status</th><th class="num">Best seller</th></tr>
+    ${view.map(r => `<tr>
+      <td>${esc(r.id) || '-'}</td>
+      <td>${esc(r.nama) || '-'}${showSumber ? `<br><span class="sub">${esc(r.sumber)}</span>` : ''}</td>
+      <td>${esc(r.jenis) || '-'}</td>
+      <td class="num">${harga(r.beli)}</td><td class="num">${harga(r.jual)}</td>
+      <td class="num">${r.stok === '' ? '-' : esc(r.stok)}</td>
+      <td>${r.status ? `<span class="tag ${statusCls(r.status)}">${esc(r.status)}</span>` : '-'}</td>
+      <td class="num">${r.best === '' ? '-' : esc(r.best)}</td>
+    </tr>`).join('')}
+  </table>${hiddenCount ? `<div class="sub" style="margin-top:8px">${hiddenCount} baris tanpa ID dan nama tidak ditampilkan.</div>` : ''}`;
+}
+
+$('sheetTabs').addEventListener('click', e => { const b = e.target.closest('[data-sheet]'); if (b) { sheetActive = b.dataset.sheet; renderSheet(); } });
+$('sheetReload').addEventListener('click', () => loadSheets(true));
+$('sheetCari').addEventListener('input', renderSheet);
+['sheetJenis', 'sheetStatus'].forEach(id => $(id).addEventListener('change', renderSheet));
+
+// Pindah tampilan: #barang = List Barang, selain itu = dashboard
+function route() {
+  const barang = location.hash === '#barang';
+  $('viewBarang').hidden = !barang;
+  $('viewDashboard').hidden = barang;
+  clearInterval(sheetTimer); sheetTimer = null;
+  if (barang) {
+    navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#barang'));
+    window.scrollTo(0, 0);
+    loadSheets();
+    sheetTimer = setInterval(() => { if (!document.hidden) loadSheets(); }, REFRESH_MS);
+  } else if (location.hash) {
+    const t = document.querySelector(location.hash);
+    if (t) t.scrollIntoView();
+  }
+}
+addEventListener('hashchange', route);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && location.hash === '#barang') loadSheets(); });
+route();
 
 async function init() {
   if (window.claude && window.claude.use) {
