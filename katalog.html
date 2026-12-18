@@ -19,6 +19,17 @@ a{color:var(--accent)}
 header{background:#0a0a0b;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
 header .in{max-width:1400px;margin:auto;padding:12px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;color:#fff;text-decoration:none}
+.logo .nama{display:flex;flex-direction:column;line-height:1.1;letter-spacing:.04em;white-space:nowrap}
+.logo .nama small{font-size:11px;font-weight:500;letter-spacing:.03em;color:#a1a1aa;margin-top:2px}
+.kontak{max-width:1400px;margin:auto;padding:10px 20px 4px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.kontak .judul{font-size:13px;color:var(--muted);margin-right:4px}
+.kontak a.kp{display:inline-flex;align-items:center;gap:8px;padding:7px 12px 7px 8px;border-radius:999px;background:#16a34a;color:#fff;text-decoration:none;font-size:13px;font-weight:600;line-height:1.15}
+.kontak a.kp:hover{background:#15803d}
+.kontak a.kp .ic{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.18);font-size:13px}
+.kontak a.kp small{display:block;font-weight:500;opacity:.9;font-size:11px}
+.kontak a.tel{font-size:12px;color:var(--muted);text-decoration:none;padding:4px}
+.kontak a.tel:hover{color:#fff}
+@media (max-width:600px){.kontak .judul{flex-basis:100%}.kontak a.kp{flex:1 1 calc(50% - 8px);min-width:150px}}
 .logo .mark{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--accent);color:#111;font-size:14px;font-weight:800}
 .aksi{display:flex;gap:8px}
 .aksi button{padding:7px 12px;font-size:14px;font-weight:600;background:var(--accent);border-color:var(--accent);color:#111;cursor:pointer}
@@ -107,7 +118,9 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
 @keyframes sk{to{background-position:-200% 0}}
 @media print{
   body{background:#fff;color:#000}
-  header,.tools,footer,dialog,.hero p,.lokasi-sec{display:none!important}
+  header,.tools,footer,dialog,.hero p,.lokasi-sec,.kontak .judul{display:none!important}
+  .kontak a.kp{background:none;color:#111;border:1px solid #ccc}
+  .kontak a.tel{display:none}
   .hero{padding:0 0 8px}.hero h1{color:#000}
   main{padding:0}.info{color:#333}
   .grid{grid-template-columns:repeat(4,1fr);gap:8px}
@@ -132,7 +145,7 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
 </head>
 <body>
 <header><div class="in">
-  <span class="logo"><span class="mark">GG</span>Gatar Gear</span>
+  <span class="logo"><span class="mark">GG</span><span class="nama">GATAR GEAR<small>Fadhil Motor</small></span></span>
   <span class="upd" id="upd"></span>
   <div class="aksi">
     <a href="#request" id="btnRequest" class="ghost" hidden>📝 Request</a>
@@ -145,6 +158,10 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
 <div class="hero">
   <h1>Katalog barang</h1>
   <p>Sparepart motor dan elektronik. Harga jual dan stok diperbarui otomatis dari data toko.</p>
+</div>
+
+<div class="kontak" id="kontak" aria-label="Kontak person untuk pesan">
+  <span class="judul">Pesan lewat WhatsApp:</span>
 </div>
 
 <div class="tools">
@@ -202,6 +219,30 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
 <script src="ikon.js"></script>
 <script src="lokasi.js"></script>
 <script>
+// ===== Kontak person (pesan lewat WhatsApp)
+const KONTAK = [
+  {nama: 'Gatar/Fadhil', no: '+62 812-7835-4972'},
+  {nama: 'Shanti', no: '+62 813-6992-4724'},
+  {nama: 'Syafiq', no: '+62 812-7155-3016'},
+];
+const noWa = no => no.replace(/\D/g, '');
+const pesanWa = (k, barang) => 'https://wa.me/' + noWa(k.no) + '?text=' + encodeURIComponent(
+  'Halo Kak ' + k.nama.split('/')[0] + ', saya mau pesan barang dari katalog Gatar Gear' + (barang ? ': ' + barang : ':'));
+(function renderKontak() {
+  const box = document.getElementById('kontak');
+  KONTAK.forEach(k => {
+    const a = document.createElement('a');
+    a.className = 'kp'; a.href = pesanWa(k); a.target = '_blank'; a.rel = 'noopener';
+    a.innerHTML = '<span class="ic">💬</span><span></span>';
+    a.lastChild.textContent = k.nama;
+    const sm = document.createElement('small'); sm.textContent = k.no; a.lastChild.appendChild(sm);
+    box.appendChild(a);
+  });
+  const t = document.createElement('a');
+  t.className = 'tel'; t.href = 'tel:' + KONTAK[0].no.replace(/[\s-]/g, ''); t.textContent = '📞 Telepon';
+  box.appendChild(t);
+})();
+
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
@@ -371,11 +412,13 @@ async function buatPdf(onProgres) {
       doc.setFillColor(17, 18, 20); doc.rect(0, 0, PW, 30, 'F');
       doc.setFillColor(249, 115, 22); doc.roundedRect(M, 8, 14, 14, 2, 2, 'F');
       doc.setTextColor(17, 17, 17); doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text('GG', M + 7, 16.6, {align: 'center'});
-      doc.setTextColor(255, 255, 255); doc.setFontSize(17); doc.text('Katalog Gatar Gear', M + 19, 15);
+      doc.setTextColor(255, 255, 255); doc.setFontSize(17); doc.text('Katalog Gatar Gear', M + 19, 15); { const w = doc.getTextWidth('Katalog Gatar Gear'); doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(170, 172, 178); doc.text('(Fadhil Motor)', M + 21 + w, 15); doc.setFont('helvetica', 'bold'); }
       doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(200, 202, 207);
       doc.text('Sparepart motor & elektronik · harga & stok per ' + tglIni(), M + 19, 21);
       const ket = ketFilter();
       doc.text(daftar.length + ' barang' + (ket ? ' · ' + ket : ''), PW - M, 21, {align: 'right'});
+      doc.setFontSize(8); doc.setTextColor(249, 115, 22);
+      doc.text('Pesan (WA): ' + KONTAK.map(k => k.no + ' (' + k.nama + ')').join('  ·  '), M + 19, 26.5);
       y = 38;
     } else {
       doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...abu);
