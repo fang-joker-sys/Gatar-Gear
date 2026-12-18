@@ -70,6 +70,7 @@ function tangani(req) {
       else if (aksi === 'hapus') hapus(req.col, req.id);
       else if (aksi === 'barang-ubah') { ubahBarang(req.sheet, req.row, req.nama, req.data); return keluar({ok: true}); }
       else if (aksi === 'barang-tambah') { return keluar({ok: true, row: tambahBarang(req.sheet, req.data)}); }
+      else if (aksi === 'jenis-ganti') { const n = gantiJenis(req.sheets, req.lama, req.baru); naikkanVersi(); return keluar({ok: true, jumlah: n}); }
       else if (aksi === 'barang-hapus') { hapusBarang(req.sheet, req.row, req.nama); return keluar({ok: true}); }
       else if (aksi === 'barang-foto') { const url = simpanFoto(req.sheet, req.row, req.nama, req.data, req.mime); naikkanVersi(); return keluar({ok: true, url: url}); }
       else if (aksi === 'barang-foto-hapus') { hapusFoto(req.sheet, req.row, req.nama); naikkanVersi(); return keluar({ok: true}); }
@@ -258,14 +259,50 @@ function ubahBarang(key, row, nama, data) {
   tulisBarang(s, cekBaris(s, row, nama), data);
 }
 
+// Barang baru diletakkan tepat di bawah barang terakhir dengan jenis yang sama,
+// jadi masuk ke kelompoknya. Jenis baru ditaruh di akhir sheet (kelompok baru).
 function tambahBarang(key, data) {
   const s = sheetBarang(key);
   if (!data || !String(data.nama || '').trim()) throw new Error('Nama item wajib diisi.');
-  const row = s.sh.getLastRow() + 1;
-  if (row > 2) s.sh.getRange(row - 1, 1, 1, s.sh.getLastColumn()).copyFormatToRange(s.sh, 1, s.sh.getLastColumn(), row, row);
   const isi = Object.assign({best: 0}, data);
+  const akhir = s.sh.getLastRow();
+  let row = akhir + 1;
+  const jenis = String(isi.jenis || '').trim().toLowerCase();
+  if (jenis && s.kol.jenis && akhir >= 2) {
+    const v = s.sh.getRange(2, s.kol.jenis, akhir - 1, 1).getValues();
+    let terakhir = -1;
+    v.forEach((r, i) => {
+      if (String(r[0]).trim().toLowerCase() === jenis) { terakhir = i + 2; isi.jenis = String(r[0]).trim(); }
+    });
+    if (terakhir > 0 && terakhir < akhir) {
+      s.sh.insertRowAfter(terakhir);
+      row = terakhir + 1;
+      s.sh.getRange(terakhir, 1, 1, s.sh.getLastColumn()).copyFormatToRange(s.sh, 1, s.sh.getLastColumn(), row, row);
+    }
+  }
+  if (row === akhir + 1 && row > 2) s.sh.getRange(row - 1, 1, 1, s.sh.getLastColumn()).copyFormatToRange(s.sh, 1, s.sh.getLastColumn(), row, row);
   tulisBarang(s, row, isi);
   return row;
+}
+
+// Ganti nama kelompok (kolom Jenis) untuk semua barang dengan jenis lama, di sheet yang dipilih.
+function gantiJenis(sheets, lama, baru) {
+  lama = String(lama || '').trim(); baru = String(baru || '').trim();
+  if (!baru) throw new Error('Nama kelompok baru wajib diisi.');
+  if (!lama) throw new Error('Kelompok lama tidak dikenal.');
+  let n = 0;
+  (sheets && sheets.length ? sheets : Object.keys(PRODUK_SHEET)).forEach(key => {
+    const s = sheetBarang(key);
+    if (!s.kol.jenis) return;
+    const akhir = s.sh.getLastRow();
+    if (akhir < 2) return;
+    const rg = s.sh.getRange(2, s.kol.jenis, akhir - 1, 1), v = rg.getValues();
+    let ubah = false;
+    v.forEach(r => { if (String(r[0]).trim().toLowerCase() === lama.toLowerCase()) { r[0] = baru; n++; ubah = true; } });
+    if (ubah) rg.setValues(v);
+  });
+  if (!n) throw new Error('Tidak ada barang dengan jenis "' + lama + '". Muat ulang lalu coba lagi.');
+  return n;
 }
 
 function hapusBarang(key, row, nama) {

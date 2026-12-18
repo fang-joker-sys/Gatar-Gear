@@ -22,6 +22,14 @@ header .in{max-width:1400px;margin:auto;padding:12px 20px;display:flex;align-ite
 .logo .mark{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--accent);color:#111;font-size:14px;font-weight:800}
 .aksi{display:flex;gap:8px}
 .aksi button{padding:7px 12px;font-size:14px;font-weight:600;background:var(--accent);border-color:var(--accent);color:#111;cursor:pointer}
+.aksi a{display:inline-flex;align-items:center;padding:7px 12px;font-size:14px;font-weight:600;border-radius:10px;border:1px solid var(--line);color:#fff;text-decoration:none}
+.aksi a:hover{background:var(--accent-strong);border-color:var(--accent-strong)}
+.lokasi-sec{max-width:1400px;margin:auto;padding:6px 20px 30px;scroll-margin-top:70px}
+.lokasi-sec h2{margin:0 0 4px;font-size:20px}
+.lokasi-sec h2::after{content:"";display:block;width:44px;height:3px;background:var(--accent);border-radius:2px;margin-top:8px}
+.lokasi-sec p{color:var(--muted);font-size:14px;margin:10px 0 14px}
+.lokasi-sec .lok-aksi a:not(.utama),.lokasi-sec .lok-aksi button{background:var(--panel-2);color:#fff;border-color:var(--line)}
+.lokasi-sec .lok-msg{color:#86efac}
 .aksi button.ghost{background:transparent;color:#fff;border-color:var(--line)}
 .aksi button:hover{background:var(--accent-strong);border-color:var(--accent-strong);color:#fff}
 .aksi button:disabled{opacity:.6;cursor:progress}
@@ -86,14 +94,15 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
 @keyframes sk{to{background-position:-200% 0}}
 @media print{
   body{background:#fff;color:#000}
-  header,.tools,footer,dialog,.hero p{display:none!important}
+  header,.tools,footer,dialog,.hero p,.lokasi-sec{display:none!important}
   .hero{padding:0 0 8px}.hero h1{color:#000}
   main{padding:0}.info{color:#333}
   .grid{grid-template-columns:repeat(4,1fr);gap:8px}
   .item{box-shadow:none;border:1px solid #ddd;break-inside:avoid}
 }
 @media (max-width:600px){
-  .aksi{width:100%}.aksi button{flex:1}
+  .lokasi-sec{scroll-margin-top:150px}
+  .aksi{width:100%}.aksi button,.aksi a{flex:1;justify-content:center;padding:7px 6px}
   .upd{margin-left:auto}
   .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .body{padding:10px}
@@ -113,6 +122,7 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
   <span class="logo"><span class="mark">GG</span>Gatar Gear</span>
   <span class="upd" id="upd"></span>
   <div class="aksi">
+    <a href="#lokasi" id="btnLokasi" class="ghost">📍 Lokasi</a>
     <button type="button" id="btnPdf" class="ghost" title="Simpan katalog (sesuai filter) sebagai file PDF">⬇ Simpan PDF</button>
     <button type="button" id="btnShare" title="Bagikan link atau PDF katalog">Bagikan</button>
   </div>
@@ -141,6 +151,11 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
   <p class="info" id="info">Memuat katalog…</p>
   <div class="grid" id="grid"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
 </main>
+<section class="lokasi-sec" id="lokasi">
+  <h2>Lokasi toko</h2>
+  <p>Kunjungi toko kami. Ketuk <b>Petunjuk arah</b> untuk membuka rute di Google Maps.</p>
+  <div id="lokasiToko"></div>
+</section>
 <dialog id="shareDlg">
   <div class="dlg">
     <h2>Bagikan katalog</h2>
@@ -158,6 +173,7 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
 <footer>Gatar Gear · Harga dapat berubah sewaktu-waktu. Hubungi toko untuk memastikan ketersediaan.</footer>
 
 <script src="ikon.js"></script>
+<script src="lokasi.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -428,6 +444,7 @@ $('chips').addEventListener('click', e => { const b = e.target.closest('[data-j]
 $('cari').addEventListener('input', render);
 $('urut').addEventListener('change', render);
 $('adaSaja').addEventListener('change', render);
+tampilkanLokasi($('lokasiToko'));
 muat();
 setInterval(() => { if (!document.hidden) muat(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && updated && Date.now() - updated > 30000) muat(); });

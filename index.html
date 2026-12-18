@@ -130,6 +130,15 @@ details.tambah{border-top:1px dashed #d9d9de;padding-top:10px}
 .filters .spacer{flex:1}
 tbody.grp-head td{padding:0;border-bottom:1px solid var(--line);background:#fafafa}
 tr:hover td.grp-cell{background:#fff7ef}
+.grp-row{display:flex;align-items:center;gap:6px;padding-right:8px}
+.grp-row .grp-btn{flex:1;min-width:0}
+.grp-act{display:flex;gap:4px;flex:none}
+.grp-act button{padding:2px 8px;font-size:12px}
+.grp-ren{display:flex;gap:6px;align-items:center;padding:6px 8px;flex-wrap:wrap}
+.grp-ren input{font-weight:600;width:min(260px,100%);padding:5px 8px}
+.grp-ren .sub{font-size:12px}
+.jenis-hint{grid-column:1/-1;font-size:12px;color:#7c2d12;background:var(--accent-soft);border:1px solid #fed7aa;border-radius:8px;padding:6px 10px}
+.jenis-hint.baru{color:#1e3a8a;background:#eff6ff;border-color:#bfdbfe}
 .grp-btn{all:unset;box-sizing:border-box;width:100%;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:9px 8px;cursor:pointer;font-weight:600;color:var(--ink);font-size:14px}
 .grp-btn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .grp-btn .caret{display:inline-block;width:12px;color:var(--accent-strong);transition:transform .15s}
@@ -268,7 +277,7 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
   nav{flex-direction:column;margin-left:0;gap:2px}
   nav a{padding:10px 12px;font-size:15px;border-radius:0 8px 8px 0}
   nav a.active{box-shadow:none;border-left-color:var(--accent)}
-  #viewDashboard,#viewBarang,#viewFoto,footer{margin-left:var(--side)}
+  #viewDashboard,#viewBarang,#viewFoto,#viewLokasi,footer{margin-left:var(--side)}
   .foto-grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
   .hero .in{padding:18px 28px;max-width:none;margin:0}
   .hero h1{font-size:22px}
@@ -320,6 +329,7 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
     <a href="#barang">List Barang &amp; Stok</a>
     <a href="#foto">Foto barang</a>
     <a href="katalog.html" target="_blank" rel="noopener" id="navKatalog">Katalog</a>
+    <a href="#lokasi">Lokasi toko</a>
     <a href="#" id="navShare">Bagikan katalog</a>
     <a href="#" id="navInstall" class="nav-install">⬇ Install aplikasi</a>
   </nav>
@@ -399,6 +409,7 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
       <select id="sheetJenis" aria-label="Filter jenis"><option value="">Semua jenis</option></select>
       <select id="sheetStatus" aria-label="Filter status"><option value="">Semua status</option></select>
       <span class="spacer"></span>
+      <button type="button" class="ghost small" id="grpBaru" hidden title="Buat kelompok barang baru di Sparepart atau Elektronik">+ Kelompok baru</button>
       <button type="button" class="ghost small" id="grpTutup">Ciutkan semua</button>
       <button type="button" class="ghost small" id="grpBuka">Buka semua</button>
       <button type="button" class="small" id="listToggle" aria-pressed="false" title="Ringkas: baris lebih rapat dan kolom secukupnya, harga & stok tetap bisa diedit">Mode ringkas</button>
@@ -409,14 +420,15 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
     <details class="tambah" id="tambahWrap" hidden>
       <summary>Tambah barang baru</summary>
       <form id="tambahForm" class="row">
+        <label>Nama item<input name="nama" required autocomplete="off"></label>
+        <label>Jenis / kelompok<input name="jenis" list="jenisList" required autocomplete="off" placeholder="pilih atau ketik kelompok baru"></label>
         <label>Masuk ke sheet<select name="sheet"><option value="sparepart">Sparepart</option><option value="elektronik">Elektronik</option></select></label>
-        <label>Jenis<input name="jenis" list="jenisList" required></label>
         <label>ID item<input name="id" placeholder="otomatis"></label>
-        <label>Nama item<input name="nama" required></label>
         <label>Harga beli (Rp)<input name="beli" inputmode="numeric"></label>
         <label>Harga jual (Rp)<input name="jual" inputmode="numeric"></label>
         <label>Stok<input name="stok" type="number" min="0" value="0"></label>
         <label>Link foto (opsional)<input name="gambar" type="url" placeholder="https://drive.google.com/file/d/…"></label>
+        <div class="jenis-hint" id="jenisHint" hidden></div>
         <button type="submit">Tambah ke spreadsheet</button>
       </form>
       <datalist id="jenisList"></datalist>
@@ -442,6 +454,18 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
     <div id="fotoMsg" class="msg" role="status"></div>
     <div class="foto-grid" id="fotoGrid"></div>
     <input type="file" id="fotoFile" accept="image/*" hidden>
+  </section>
+</main>
+</div>
+<div id="viewLokasi" hidden>
+<div class="hero"><div class="in">
+  <h1>Lokasi toko</h1>
+  <p>Bagikan lokasi toko lewat Google Maps ke pembeli. Peta dan foto toko ini juga tampil di halaman <a href="katalog.html#lokasi" target="_blank" rel="noopener">Katalog</a>.</p>
+</div></div>
+<main>
+  <section class="block card" id="lokasiSection">
+    <div class="head"><h2>Peta &amp; foto toko</h2></div>
+    <div id="lokasiToko"></div>
   </section>
 </main>
 </div>
@@ -553,6 +577,7 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
 <footer>Gatar Gear · List item barang toko</footer>
 
 <script src="ikon.js"></script>
+<script src="lokasi.js"></script>
 <script>
 const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -848,7 +873,7 @@ const fotoLokal = {};            // pratinjau foto yang baru diupload (sebelum D
 let fotoSig = '', fotoKey = null, fed = null;
 const GRP_KEY = 'gatar-gear-grup-tutup-v1', LIST_KEY = 'gatar-gear-daftar-sembunyi-v1';
 let grpTutup = new Set(JSON.parse(localStorage.getItem(GRP_KEY) || '[]'));
-let listHidden = localStorage.getItem(LIST_KEY) === '1', listHiddenAuto = false;
+let listHidden = localStorage.getItem(LIST_KEY) === '1', listHiddenAuto = false, grpEdit = null;
 const simpanCiut = () => { localStorage.setItem(GRP_KEY, JSON.stringify([...grpTutup])); localStorage.setItem(LIST_KEY, listHidden ? '1' : '0'); };
 
 // ID otomatis: 3 huruf dari jenis + nomor berikutnya (contoh OLI8, GER15)
@@ -922,6 +947,7 @@ function renderSheet() {
     `<button type="button" role="tab" data-sheet="${sh.key}" aria-selected="${sh.key === sheetActive}">${sh.label}</button>`).join('');
   $('sheetInfo').textContent = sheetUpdated ? 'Diperbarui ' + sheetUpdated.toLocaleTimeString('id-ID', {hour: '2-digit', minute: '2-digit', second: '2-digit'}) : '';
   $('tambahWrap').hidden = !editable;
+  $('grpBaru').hidden = !editable;
   $('editHint').hidden = editable || !Object.keys(sheetData).length;
   $('editHint').innerHTML = mode === 'server'
     ? 'Server belum bisa membuka list barang, jadi tabel hanya bisa dibaca. Pastikan kode server sudah versi terbaru dan sudah di-deploy ulang.'
@@ -1001,7 +1027,11 @@ function renderSheet() {
       const buka = cari || !grpTutup.has(x.g);
       const perlu = x.rows.filter(perluBeli).length;
       const stokG = sum(x.rows.map(r => Number(r.stok) || 0));
-      return `<tbody class="grp-head"><tr><td class="grp-cell" colspan="${ringkas ? colsR : cols}"><button type="button" class="grp-btn" data-grp="${esc(x.g)}" aria-expanded="${buka}"><span class="caret">▶</span>${esc(x.g)}<span class="meta">${x.rows.length} item · stok ${stokG.toLocaleString('id-ID')}${perlu ? ` · <b>${perlu} perlu beli</b>` : ''}</span></button></td></tr></tbody>`
+      const sheetG = [...new Set(x.rows.map(r => r.sheet))];
+      const isi = grpEdit === x.g
+        ? `<form class="grp-ren" data-grp-form="${esc(x.g)}"><input name="baru" value="${esc(x.g)}" maxlength="40" required aria-label="Nama kelompok baru"><button type="submit" class="small">Simpan</button><button type="button" class="ghost small" data-grp-batal>Batal</button><span class="sub">Nama jenis ${x.rows.length} barang ikut diganti di spreadsheet.</span></form>`
+        : `<div class="grp-row"><button type="button" class="grp-btn" data-grp="${esc(x.g)}" aria-expanded="${buka}"><span class="caret">▶</span>${esc(x.g)}<span class="meta">${x.rows.length} item · stok ${stokG.toLocaleString('id-ID')}${perlu ? ` · <b>${perlu} perlu beli</b>` : ''}</span></button>${editable && x.g !== 'Tanpa jenis' ? `<span class="grp-act"><button type="button" class="ghost small" data-grp-add="${esc(x.g)}" data-sheet="${esc(sheetG[0])}" title="Tambah barang ke kelompok ${esc(x.g)}">+ Barang</button><button type="button" class="ghost small" data-grp-ren="${esc(x.g)}" title="Ubah nama kelompok ${esc(x.g)}">✎ Nama</button></span>` : ''}</div>`;
+      return `<tbody class="grp-head"><tr><td class="grp-cell" colspan="${ringkas ? colsR : cols}">${isi}</td></tr></tbody>`
         + (buka ? `<tbody>${x.rows.map(ringkas ? barisRingkas : barisItem).join('')}</tbody>` : '');
     }).join('')}
   </table>${cari ? '<div class="sub" style="margin-top:8px">Pencarian/filter aktif: semua kelompok yang cocok ditampilkan terbuka.</div>' : ''}${hiddenCount ? `<div class="sub" style="margin-top:8px">${hiddenCount} baris tanpa ID dan nama tidak ditampilkan.</div>` : ''}`;
@@ -1130,15 +1160,19 @@ $('barangHapus').addEventListener('click', async () => {
 $('tambahForm').addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target, btn = f.querySelector('button[type=submit]');
+  const adaJ = jenisAda(f.jenis.value), jenisBaru = !adaJ;
+  if (adaJ) f.jenis.value = adaJ.jenis;
   const data = {id: f.id.value.trim().toUpperCase() || idBerikutnya(f.jenis.value), nama: f.nama.value.trim(), jenis: f.jenis.value.trim(), beli: angka(f.beli.value), jual: angka(f.jual.value), stok: angka(f.stok.value)};
   if (f.gambar.value.trim()) data.gambar = f.gambar.value.trim();
   if (!data.nama) return;
   btn.disabled = true;
   try {
     await db.call({action: 'barang-tambah', sheet: f.sheet.value, data});
-    const sheet = f.sheet.value; f.reset(); f.sheet.value = sheet;
+    const sheet = f.sheet.value; f.reset(); f.sheet.value = sheet; f.jenis.value = data.jenis; jenisOtomatis = false;
+    grpTutup.delete(data.jenis); simpanCiut();
     await loadSheets();
-    $('sheetMsg').textContent = '"' + data.nama + '" (' + data.id + ') ditambahkan ke spreadsheet dan otomatis tampil di Katalog (foto contoh dipakai sampai foto asli diupload).'; $('sheetMsg').className = 'msg';
+    updateIdSaran(); f.nama.focus();
+    $('sheetMsg').textContent = '"' + data.nama + '" (' + data.id + ') ' + (jenisBaru ? 'ditambahkan sebagai kelompok baru "' + data.jenis + '"' : 'masuk ke kelompok "' + data.jenis + '"') + ' dan otomatis tampil di Katalog.'; $('sheetMsg').className = 'msg';
   } catch (err) {
     $('sheetMsg').textContent = 'Gagal menambah barang: ' + (err.message || err); $('sheetMsg').className = 'msg err';
   } finally { btn.disabled = false; }
@@ -1147,9 +1181,39 @@ $('tambahForm').addEventListener('submit', async e => {
 
 $('sheetTabs').addEventListener('click', e => { const b = e.target.closest('[data-sheet]'); if (b) { sheetActive = b.dataset.sheet; renderSheet(); } });
 list.addEventListener('click', e => {
+  const add = e.target.closest('[data-grp-add]');
+  if (add) { bukaTambah(add.dataset.grpAdd, add.dataset.sheet); return; }
+  const ren = e.target.closest('[data-grp-ren]');
+  if (ren) { grpEdit = ren.dataset.grpRen; renderSheet(); const i = list.querySelector('[data-grp-form] input'); if (i) { i.focus(); i.select(); } return; }
+  if (e.target.closest('[data-grp-batal]')) { grpEdit = null; renderSheet(); return; }
   const g = e.target.closest('[data-grp]');
   if (g) { const k = g.dataset.grp; grpTutup.has(k) ? grpTutup.delete(k) : grpTutup.add(k); simpanCiut(); renderSheet(); return; }
   if (e.target.closest('[data-list-show]')) { listHidden = false; listHiddenAuto = false; simpanCiut(); renderSheet(); }
+});
+// Ganti nama kelompok (jenis) untuk semua barangnya
+list.addEventListener('keydown', e => { if (e.key === 'Escape' && e.target.closest('[data-grp-form]')) { grpEdit = null; renderSheet(); } });
+list.addEventListener('submit', async e => {
+  const f = e.target.closest('[data-grp-form]'); if (!f) return;
+  e.preventDefault();
+  const lama = f.dataset.grpForm, baru = f.baru.value.trim().replace(/\s+/g, ' ');
+  if (!baru || baru === lama) { grpEdit = null; renderSheet(); return; }
+  const lain = semuaJenis().find(j => j !== lama && j.toLowerCase() === baru.toLowerCase());
+  if (lain && !confirm('Kelompok "' + lain + '" sudah ada. Gabungkan barang "' + lama + '" ke kelompok "' + lain + '"?')) return;
+  const target = lain || baru;
+  const sheets = (sheetActive === 'semua' ? SHEETS : SHEETS.filter(sh => sh.key === sheetActive)).map(sh => sh.key)
+    .filter(k => (sheetData[k] || []).some(r => (r.jenis || '') === lama));
+  f.querySelectorAll('button,input').forEach(x => x.disabled = true);
+  try {
+    const j = await db.call({action: 'jenis-ganti', sheets, lama, baru: target});
+    sheets.forEach(k => (sheetData[k] || []).forEach(r => { if (r.jenis === lama) r.jenis = target; }));
+    if (grpTutup.delete(lama)) grpTutup.add(target); simpanCiut();
+    grpEdit = null; renderSheet();
+    await loadSheets();
+    $('sheetMsg').textContent = 'Kelompok "' + lama + '" diganti menjadi "' + target + '" (' + (j.jumlah || '') + ' barang).'; $('sheetMsg').className = 'msg';
+  } catch (err) {
+    f.querySelectorAll('button,input').forEach(x => x.disabled = false);
+    $('sheetMsg').textContent = 'Gagal mengganti nama kelompok: ' + (err.message || err); $('sheetMsg').className = 'msg err';
+  }
 });
 $('listToggle').addEventListener('click', () => { listHidden = !listHidden; listHiddenAuto = false; simpanCiut(); renderSheet(); });
 const semuaJenis = () => [...new Set(SHEETS.flatMap(sh => sheetData[sh.key] || []).filter(r => r.nama || r.id).map(r => r.jenis || 'Tanpa jenis'))];
@@ -1157,25 +1221,86 @@ $('grpTutup').addEventListener('click', () => { grpTutup = new Set(semuaJenis())
 $('grpBuka').addEventListener('click', () => { grpTutup.clear(); simpanCiut(); renderSheet(); });
 // Saat form tambah dibuka, daftar otomatis ke mode ringkas (tetap bisa diedit); dikembalikan saat ditutup.
 $('tambahWrap').addEventListener('toggle', () => {
-  if ($('tambahWrap').open) { if (!listHidden) { listHidden = true; listHiddenAuto = true; renderSheet(); } $('tambahForm').jenis.focus(); }
+  if ($('tambahWrap').open) { if (!listHidden) { listHidden = true; listHiddenAuto = true; renderSheet(); } if (!document.activeElement || !$('tambahForm').contains(document.activeElement)) $('tambahForm').nama.focus(); }
   else if (listHiddenAuto) { listHidden = false; listHiddenAuto = false; renderSheet(); }
 });
+// ----- Form tambah: barang otomatis masuk ke kelompok yang sama, atau membuat kelompok baru -----
+const semuaBarang = () => SHEETS.flatMap(sh => sheetData[sh.key] || []).filter(r => r.nama);
+// Jenis yang sudah ada (ejaan asli) dan sheet tempatnya
+function jenisAda(j) {
+  j = String(j || '').trim().toLowerCase(); if (!j) return null;
+  const r = semuaBarang().find(x => (x.jenis || '').toLowerCase() === j);
+  return r ? {jenis: r.jenis, sheet: r.sheet} : null;
+}
+// Tebak kelompok dari nama barang: nama jenis disebut di nama, atau kata pertama sama dengan barang lain
+function tebakJenis(nama) {
+  const n = String(nama || '').toLowerCase().trim(); if (n.length < 3) return null;
+  const rows = semuaBarang();
+  const jen = [...new Set(rows.map(r => r.jenis).filter(Boolean))].sort((a, b) => b.length - a.length);
+  const sebut = jen.find(j => new RegExp('(^|[^a-z])' + j.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z]|$)').test(n));
+  if (sebut) return {...jenisAda(sebut), alasan: 'nama memuat "' + sebut + '"'};
+  const kata = n.split(/[\s\-\/]+/)[0];
+  if (kata.length < 3) return null;
+  const mirip = rows.filter(r => r.nama.toLowerCase().split(/[\s\-\/]+/)[0] === kata && r.jenis);
+  if (!mirip.length) return null;
+  const hit = {}; mirip.forEach(r => hit[r.jenis] = (hit[r.jenis] || 0) + 1);
+  const best = Object.keys(hit).sort((a, b) => hit[b] - hit[a])[0];
+  return {...jenisAda(best), alasan: 'mirip "' + mirip.find(r => r.jenis === best).nama.trim() + '"'};
+}
+let jenisOtomatis = false;
 function updateIdSaran() {
   const f = $('tambahForm'), saran = idBerikutnya(f.jenis.value);
   f.id.placeholder = saran ? 'otomatis: ' + saran : 'otomatis (isi Jenis dulu)';
-
+  const h = $('jenisHint'), j = f.jenis.value.trim(), ada = jenisAda(j);
+  const label = k => (SHEETS.find(sh => sh.key === k) || {}).label;
+  if (!j) { h.hidden = true; return; }
+  h.hidden = false;
+  if (ada) {
+    if (f.sheet.value !== ada.sheet && !f.sheet.dataset.manual) f.sheet.value = ada.sheet;
+    h.className = 'jenis-hint';
+    h.textContent = (jenisOtomatis ? 'Kelompok dipilih otomatis (' + jenisOtomatis + '): ' : '') + 'masuk ke kelompok "' + ada.jenis + '" di sheet ' + label(f.sheet.value) + ', tepat di bawah barang ' + ada.jenis + ' lainnya.';
+  } else {
+    h.className = 'jenis-hint baru';
+    h.textContent = 'Kelompok baru "' + j + '" akan dibuat di sheet ' + label(f.sheet.value) + '. Pilih sheet Sparepart atau Elektronik di atas.';
+  }
 }
-$('tambahForm').jenis.addEventListener('input', updateIdSaran);
+$('tambahForm').jenis.addEventListener('input', () => { jenisOtomatis = false; $('tambahForm').sheet.dataset.manual = ''; updateIdSaran(); });
+$('tambahForm').jenis.addEventListener('change', () => { const f = $('tambahForm'), a = jenisAda(f.jenis.value); if (a) f.jenis.value = a.jenis; updateIdSaran(); });
+$('tambahForm').sheet.addEventListener('change', e => { e.target.dataset.manual = jenisAda($('tambahForm').jenis.value) ? '1' : ''; updateIdSaran(); });
+$('tambahForm').nama.addEventListener('input', () => {
+  const f = $('tambahForm');
+  if (f.jenis.value.trim() && !jenisOtomatis) return;
+  const t = tebakJenis(f.nama.value);
+  if (t && t.jenis) { f.jenis.value = t.jenis; f.sheet.value = t.sheet; f.sheet.dataset.manual = ''; jenisOtomatis = t.alasan; }
+  else if (jenisOtomatis) { f.jenis.value = ''; jenisOtomatis = false; }
+  updateIdSaran();
+});
+function bukaTambah(jenis, sheet) {
+  const f = $('tambahForm'), w = $('tambahWrap');
+  f.reset(); jenisOtomatis = false; f.sheet.dataset.manual = '';
+  if (sheet) f.sheet.value = sheet;
+  f.jenis.value = jenis || '';
+  if (!w.open) w.open = true;
+  updateIdSaran();
+  setTimeout(() => { (jenis ? f.nama : f.jenis).focus(); w.scrollIntoView({block: 'nearest', behavior: 'smooth'}); }, 50);
+}
+$('grpBaru').addEventListener('click', () => { bukaTambah('', sheetActive === 'elektronik' ? 'elektronik' : 'sparepart'); $('tambahForm').jenis.placeholder = 'nama kelompok baru'; });
 $('sheetReload').addEventListener('click', () => loadSheets(true));
 $('sheetCari').addEventListener('input', renderSheet);
 ['sheetJenis', 'sheetStatus'].forEach(id => $(id).addEventListener('change', renderSheet));
 
 // Pindah tampilan: #barang = List Barang, selain itu = dashboard
 function route() {
-  const barang = location.hash === '#barang', foto = location.hash === '#foto';
+  const barang = location.hash === '#barang', foto = location.hash === '#foto', lokasi = location.hash === '#lokasi';
   $('viewBarang').hidden = !barang;
   $('viewFoto').hidden = !foto;
-  $('viewDashboard').hidden = barang || foto;
+  $('viewLokasi').hidden = !lokasi;
+  $('viewDashboard').hidden = barang || foto || lokasi;
+  if (lokasi) {
+    navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#lokasi'));
+    window.scrollTo(0, 0);
+    if (!$('lokasiToko').childElementCount) tampilkanLokasi($('lokasiToko'), {admin: true});
+  }
   document.body.classList.toggle('on-barang', barang);
   clearInterval(sheetTimer); sheetTimer = null;
   if (foto) renderFoto();
