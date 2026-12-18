@@ -649,7 +649,10 @@ function makeServerDB(cfg, onState) {
       const r = await fetch(cfg.url, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({kode: cfg.kode, ...payload})});
       if (!r.ok) throw new Error('Server membalas ' + r.status);
       const j = await r.json();
-      if (!j.ok) throw new Error(j.error || 'Server menolak permintaan');
+      if (!j.ok) {
+        if (/Aksi tidak dikenal/i.test(j.error || '')) throw new Error('fitur ini butuh server versi terbaru. Perbarui Code.gs di Apps Script, jalankan "siapkan", lalu Terapkan → Kelola deployment → Edit → Versi baru');
+        throw new Error(j.error || 'Server menolak permintaan');
+      }
       busy--; onState(busy ? 'busy' : 'on');
       return j;
     } catch (e) {
