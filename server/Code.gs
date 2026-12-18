@@ -15,6 +15,15 @@
 // GANTI dengan kode rahasia milikmu sendiri (minimal 8 karakter).
 // Kode ini diminta website saat menghubungkan perangkat. Jangan bagikan ke orang lain.
 const KODE_AKSES = 'GANTI-KODE-INI';
+// (Jangan ubah baris di bawah ini: dipakai untuk mengecek apakah kode di atas sudah diganti.)
+const KODE_CONTOH = ['GANTI', 'KODE', 'INI'].join('-');
+
+// Spreadsheet server "Gatar Gear - Data Server Sinkron" (tempat tab Stok, Transaksi, Hutang, Request).
+// Dipakai kalau script ini tidak dibuat dari menu Ekstensi → Apps Script di spreadsheet itu.
+const SERVER_ID = '1fRgIweuQXwCx2r0MNZS4sGa6cgL7wjOkxu8UFG4RPiI';
+function ssServer() {
+  return SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(SERVER_ID);
+}
 
 const KOLEKSI = {
   stok:   {sheet: 'Stok',      fields: ['kode', 'nama', 'kategori', 'jumlah', 'minimal']},
@@ -44,7 +53,7 @@ function siapkan() {
   sheetRequest(); // tab "Request" untuk request barang dari pembeli
   sheetPengaturan(); // tab "Pengaturan" (QRIS & foto toko) di spreadsheet Gatar Gear - Product
   if (KIRIM_EMAIL) MailApp.getRemainingDailyQuota(); // memastikan izin kirim email notifikasi
-  if (KODE_AKSES === 'GANTI-KODE-INI' || KODE_AKSES.length < 8) {
+  if (KODE_AKSES === KODE_CONTOH || KODE_AKSES.length < 8) {
     throw new Error('Ganti KODE_AKSES di baris atas dengan kode rahasia minimal 8 karakter, lalu Run lagi.');
   }
 }
@@ -67,7 +76,7 @@ function tangani(req) {
     if (req.action === 'request') return keluar(Object.assign({ok: true}, tambahRequest(req)));
     // QRIS & foto toko untuk katalog
     if (req.action === 'aset') return keluar({ok: true, data: bacaAset()});
-    if (KODE_AKSES === 'GANTI-KODE-INI') return keluar({ok: false, error: 'Server belum disiapkan: KODE_AKSES belum diganti.'});
+    if (KODE_AKSES === KODE_CONTOH) return keluar({ok: false, error: 'Server belum disiapkan: KODE_AKSES belum diganti.'});
     if (String(req.kode || '') !== KODE_AKSES) return keluar({ok: false, error: 'Kode akses salah.'});
     const aksi = req.action || 'semua';
     if (aksi === 'semua') return keluar({ok: true, data: bacaSemua(), versi: versi()});
@@ -117,7 +126,7 @@ function naikkanVersi() {
 function sheetUntuk(col) {
   const k = KOLEKSI[col];
   if (!k) throw new Error('Koleksi tidak dikenal: ' + col);
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = ssServer();
   const header = ['id'].concat(k.fields, ['diubah']);
   let sh = ss.getSheetByName(k.sheet);
   if (!sh) sh = ss.insertSheet(k.sheet);
@@ -479,7 +488,7 @@ const KATA_UMUM = ('ada mau cari carikan beli minta tolong dong ya yg yang untuk
   'stok stock ready barang jual harga berapa apa ini itu dengan pakai yang tersedia kah gak ga tidak nya').split(' ');
 
 function sheetRequest() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = ssServer();
   let sh = ss.getSheetByName('Request');
   if (!sh) sh = ss.insertSheet('Request');
   if (sh.getLastRow() === 0) {
