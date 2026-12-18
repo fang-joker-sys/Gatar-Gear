@@ -670,10 +670,10 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
 </dialog>
 <footer>Gatar Gear · List item barang toko</footer>
 
-<script src="ikon.js?v=20261218c"></script>
-<script src="lokasi.js?v=20261218c"></script>
-<script src="mirip.js?v=20261218c"></script>
-<script src="keatas.js?v=20261218c"></script>
+<script src="ikon.js?v=20261218d"></script>
+<script src="lokasi.js?v=20261218d"></script>
+<script src="mirip.js?v=20261218d"></script>
+<script src="keatas.js?v=20261218d"></script>
 <script>
 const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -746,6 +746,7 @@ function makeServerDB(cfg, onState) {
       if (!r.ok) throw new Error('Server membalas ' + r.status);
       const j = await r.json();
       if (!j.ok) {
+        if (/tidak memiliki izin untuk memanggil|do not have permission to call|auth\/drive|auth\/spreadsheets|auth\/script\.send_mail/i.test(j.error || '')) throw new Error('server belum diberi izin akses Google (Drive/Spreadsheet/Email). Buka Apps Script server, pilih fungsi "siapkan", klik Jalankan, lalu Tinjau izin → pilih akun → Izinkan. Setelah itu coba lagi');
         if (/Aksi tidak dikenal/i.test(j.error || '')) throw new Error('fitur ini butuh server versi terbaru. Perbarui Code.gs di Apps Script, jalankan "siapkan", lalu Terapkan → Kelola deployment → Edit → Versi baru');
         throw new Error(j.error || 'Server menolak permintaan');
       }
