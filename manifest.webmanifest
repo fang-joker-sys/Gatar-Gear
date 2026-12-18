@@ -1,0 +1,23 @@
+{
+  "name": "Gatar Gear",
+  "short_name": "Gatar Gear",
+  "description": "Stok barang, keuangan, hutang, dan list barang toko Gatar Gear.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#111214",
+  "theme_color": "#0a0a0b",
+  "lang": "id",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "List Barang", "url": "./#barang", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]},
+    {"name": "Stok", "url": "./#stok", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]}
+  ]
+}

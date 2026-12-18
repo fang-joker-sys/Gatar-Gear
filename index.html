@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0a0a0b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gatar Gear">
 <title>Gatar Gear · Stok, Keuangan &amp; Hutang</title>
 <meta name="description" content="Website Gatar Gear untuk mencatat stok barang toko, pendapatan dan pengeluaran bulanan, serta sisa hutang.">
 <style>
@@ -103,6 +111,21 @@ input[type=file]{display:none}
 .seg button[aria-selected=true]:hover{color:#fff;background:#1c1d21}
 #barangList .kpi{background:#1c1d21}
 [hidden]{display:none!important}
+nav a.nav-install{color:var(--accent);font-weight:600}
+nav a.nav-install:hover{color:#111;background:var(--accent)}
+dialog#installDlg{border:0;border-radius:14px;padding:0;width:min(560px,94vw);background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+dialog#installDlg::backdrop{background:rgba(0,0,0,.65)}
+#installDlg .dlg-body{padding:20px;display:grid;gap:14px}
+.install-head{display:flex;gap:14px;align-items:center}
+.install-head img{border-radius:14px;flex:none}
+.install-head h2{margin:0 0 4px;font-size:19px}
+.install-head .sub{margin:0;font-size:13px}
+#installBody ol{margin:0;padding-left:20px;display:grid;gap:6px;font-size:14px}
+#installBody .kotak{background:var(--accent-soft);border:1px solid #fed7aa;border-radius:10px;padding:10px 12px;font-size:14px}
+#installBody .alt{font-size:13px;color:var(--muted);margin-top:8px}
+#installBody b{color:var(--ink)}
+@media (display-mode: standalone){ nav a.nav-install{display:none} }
+@media (min-width:1024px) and (orientation:landscape){ nav a.nav-install{margin-top:auto;border:1px solid var(--panel-line);border-radius:8px;text-align:center} nav{flex:1} }
 dialog#serverDlg{border:0;border-radius:14px;padding:0;width:min(560px,94vw);background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.6)}
 dialog#serverDlg::backdrop{background:rgba(0,0,0,.65)}
 #serverForm{padding:20px;gap:12px}
@@ -183,6 +206,7 @@ dialog#serverDlg::backdrop{background:rgba(0,0,0,.65)}
     <a href="#keuangan">Keuangan</a>
     <a href="#hutang">Hutang</a>
     <a href="#barang">List Barang</a>
+    <a href="#" id="navInstall" class="nav-install">⬇ Install aplikasi</a>
   </nav>
 </div></div>
 
@@ -301,6 +325,13 @@ dialog#serverDlg::backdrop{background:rgba(0,0,0,.65)}
       <button type="submit" id="srvSave">Hubungkan</button>
     </div>
   </form>
+</dialog>
+<dialog id="installDlg">
+  <div class="dlg-body">
+    <div class="install-head"><img src="icons/icon-192.png" alt="" width="56" height="56"><div><h2>Install Gatar Gear</h2><p class="sub">Pasang website ini sebagai aplikasi: punya ikon sendiri, terbuka di jendela sendiri tanpa bilah browser, dan tetap bisa dibuka saat sinyal hilang.</p></div></div>
+    <div id="installBody"></div>
+    <div class="dlg-actions"><span class="spacer"></span><button type="button" class="ghost" id="installClose">Tutup</button><button type="button" id="installNow" hidden>Install sekarang</button></div>
+  </div>
 </dialog>
 <footer>Gatar Gear · List item barang toko</footer>
 
@@ -825,6 +856,53 @@ sf.addEventListener('submit', async e => {
   } catch (err) {
     dlgSay('Gagal terhubung: ' + String(err && err.message ? err.message : err).replace(/\.$/, '') + '. Periksa link (harus diakhiri /exec), kode akses, dan pastikan Web App di-deploy untuk "Siapa saja".', true);
   } finally { $('srvSave').disabled = false; }
+});
+
+// ===== Install sebagai aplikasi (PWA) =====
+let installEvt = null;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const ua = navigator.userAgent;
+const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isAndroid = /Android/.test(ua);
+const isSafariMac = !isIOS && /Macintosh/.test(ua) && /Safari\//.test(ua) && !/Chrome|Chromium|Edg\//.test(ua);
+const isFirefox = /Firefox\//.test(ua);
+const iosBrowser = isIOS && /CriOS|FxiOS|EdgiOS/.test(ua);
+
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+addEventListener('appinstalled', () => {
+  installEvt = null;
+  $('installBody').innerHTML = '<div class="kotak">Gatar Gear sudah terpasang. Buka dari ikon <b>Gatar Gear</b> di layar utama / desktop.</div>';
+  $('installNow').hidden = true;
+});
+
+function installGuide() {
+  if (isStandalone()) return '<div class="kotak">Kamu sedang membuka Gatar Gear sebagai aplikasi. Sudah terpasang.</div>';
+  if (installEvt) return `<div class="kotak">Klik <b>Install sekarang</b>, lalu pilih <b>Install</b> di jendela yang muncul. Ikon Gatar Gear akan ada di ${isAndroid ? 'layar utama HP' : 'desktop / menu Start / Launchpad'}.</div>`;
+  if (isIOS && iosBrowser) return `<ol><li>Ketuk tombol <b>Bagikan</b> (kotak dengan panah ke atas) di bilah alamat.</li><li>Pilih <b>Tambahkan ke Layar Utama</b> / <b>Add to Home Screen</b>.</li><li>Ketuk <b>Tambah</b>.</li></ol><div class="alt">Kalau pilihan itu tidak ada, buka website ini di <b>Safari</b> lalu ikuti langkah yang sama.</div>`;
+  if (isIOS) return `<ol><li>Ketuk tombol <b>Bagikan</b> (kotak dengan panah ke atas) di bawah layar Safari.</li><li>Gulir lalu pilih <b>Tambahkan ke Layar Utama</b> / <b>Add to Home Screen</b>.</li><li>Ketuk <b>Tambah</b>. Ikon Gatar Gear muncul di layar utama iPhone/iPad.</li></ol>`;
+  if (isSafariMac) return `<ol><li>Di menu atas Safari, pilih <b>File → Tambahkan ke Dock</b> / <b>Add to Dock</b>.</li><li>Klik <b>Tambah</b>. Gatar Gear muncul di Dock dan Launchpad.</li></ol>`;
+  if (isAndroid) return `<ol><li>Ketuk menu <b>⋮</b> di pojok kanan atas Chrome.</li><li>Pilih <b>Instal aplikasi</b> atau <b>Tambahkan ke layar utama</b>.</li><li>Ketuk <b>Instal</b>.</li></ol><div class="alt">Paling lancar memakai Google Chrome.</div>`;
+  if (isFirefox) return `<div class="kotak">Firefox di laptop belum bisa memasang aplikasi web. Buka website ini di <b>Google Chrome</b> atau <b>Microsoft Edge</b>, lalu klik <b>Install aplikasi</b> lagi.</div>`;
+  return `<ol><li>Di bilah alamat <b>Chrome</b> / <b>Edge</b>, klik ikon <b>Install</b> (monitor dengan panah ke bawah) di sisi kanan.</li><li>Atau buka menu <b>⋮</b> → <b>Transmisikan, simpan, dan bagikan → Instal halaman sebagai aplikasi</b> (Chrome) / <b>Aplikasi → Instal situs ini sebagai aplikasi</b> (Edge).</li><li>Klik <b>Install</b>. Gatar Gear muncul di desktop dan menu Start.</li></ol><div class="alt">Kalau ikonnya belum muncul, muat ulang halaman sekali lalu coba lagi.</div>`;
+}
+$('navInstall').addEventListener('click', e => {
+  e.preventDefault();
+  $('installBody').innerHTML = installGuide();
+  $('installNow').hidden = !installEvt || isStandalone();
+  $('installDlg').showModal();
+});
+$('installClose').addEventListener('click', () => $('installDlg').close());
+$('installNow').addEventListener('click', async () => {
+  if (!installEvt) return;
+  installEvt.prompt();
+  const {outcome} = await installEvt.userChoice;
+  installEvt = null;
+  $('installNow').hidden = true;
+  if (outcome !== 'accepted') $('installBody').innerHTML = '<div class="kotak">Pemasangan dibatalkan. Kamu bisa mencobanya lagi kapan saja dari menu <b>Install aplikasi</b>.</div>';
+  else $('installDlg').close();
 });
 
 render();
