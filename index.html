@@ -212,6 +212,7 @@ dialog#serverDlg::backdrop{background:rgba(0,0,0,.65)}
 .fimg svg{width:44%;height:44%;color:var(--accent)}
 .fimg .tag{position:absolute;right:8px;top:8px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(10,10,11,.75);color:#fff}
 .fimg .tag.ada{background:#15803d}
+.fimg .tag.contoh{background:#c2410c}
 .fbody{padding:10px;display:grid;gap:4px;flex:1;align-content:start}
 .fbody .fid{font-size:11px;color:#6b6f78;font-weight:600}
 .fbody .fnm{font-size:13px;font-weight:600;line-height:1.3;color:var(--ink)}
@@ -409,14 +410,14 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
 <div id="viewFoto" hidden>
 <div class="hero"><div class="in">
   <h1>Foto barang</h1>
-  <p>Upload foto untuk tiap barang, lalu atur potongan, posisi, putaran, dan warnanya. Foto disimpan di Google Drive (folder "Gatar Gear - Foto Barang") dan langsung tampil di <a href="katalog.html" target="_blank" rel="noopener">Katalog</a>.</p>
+  <p>Upload foto untuk tiap barang, lalu atur potongan, posisi, putaran, dan warnanya. Foto disimpan di Google Drive (folder "Gatar Gear - Foto Barang") dan langsung tampil di <a href="katalog.html" target="_blank" rel="noopener">Katalog</a>. Barang berlabel <b>Foto contoh</b> masih memakai ilustrasi sementara: ganti dengan foto asli dari toko kapan saja.</p>
 </div></div>
 <main>
   <section class="block card" id="fotoSection">
     <div class="filters">
       <input type="search" id="fotoCari" placeholder="Cari nama atau ID barang…" aria-label="Cari barang">
       <select id="fotoJenis" aria-label="Jenis"><option value="">Semua jenis</option></select>
-      <select id="fotoFilter" aria-label="Status foto"><option value="">Semua barang</option><option value="belum">Belum ada foto</option><option value="ada">Sudah ada foto</option></select>
+      <select id="fotoFilter" aria-label="Status foto"><option value="">Semua barang</option><option value="belum">Belum ada foto asli</option><option value="contoh">Masih foto contoh</option><option value="ada">Sudah foto asli</option></select>
       <span class="sub" id="fotoInfo"></span>
       <button type="button" class="ghost small" id="fotoReload">Muat ulang</button>
     </div>
@@ -1308,6 +1309,7 @@ $('navInstall').addEventListener('click', e => {
 });
 
 // ===== Menu Foto barang: upload, crop, dan atur foto =====
+function statusFoto(r) { const k = keyOf(r); if (fotoLokal[k]) return 'ada'; if (!urlGambar(r.gambar)) return 'belum'; return fotoContoh(r.gambar) ? 'contoh' : 'ada'; }
 function fotoBisa() { return bisaEdit() && sheetSource === 'server'; }
 function renderFoto(paksa) {
   const rows = SHEETS.flatMap(sh => sheetData[sh.key] || []).filter(r => r.nama);
@@ -1319,11 +1321,11 @@ function renderFoto(paksa) {
   }
   const q = $('fotoCari').value.trim().toLowerCase(), fj = js.value, ff = $('fotoFilter').value;
   const view = rows.filter(r => (!fj || r.jenis === fj) && (!q || (r.nama + ' ' + r.id).toLowerCase().includes(q)) &&
-    (!ff || (ff === 'ada') === !!(fotoLokal[keyOf(r)] || urlGambar(r.gambar))));
+    (!ff || ff === statusFoto(r) || (ff === 'belum' && statusFoto(r) !== 'ada')));
   const bisa = fotoBisa();
   $('fotoHint').hidden = bisa || !Object.keys(sheetData).length;
-  const ada = rows.filter(r => fotoLokal[keyOf(r)] || urlGambar(r.gambar)).length;
-  $('fotoInfo').textContent = rows.length ? ada + ' dari ' + rows.length + ' barang sudah punya foto' : '';
+  const ada = rows.filter(r => statusFoto(r) === 'ada').length;
+  $('fotoInfo').textContent = rows.length ? ada + ' dari ' + rows.length + ' barang sudah pakai foto asli' : '';
   const sig = JSON.stringify([bisa, view.map(r => [keyOf(r), r.id, r.nama, r.gambar, !!fotoLokal[keyOf(r)]])]);
   if (sig === fotoSig && !paksa) return;
   fotoSig = sig;
@@ -1331,12 +1333,12 @@ function renderFoto(paksa) {
   $('fotoGrid').innerHTML = view.length ? view.map(r => {
     const k = keyOf(r), src = fotoLokal[k] || urlGambar(r.gambar);
     return `<div class="ftile" data-fkey="${esc(k)}">
-      <button type="button" class="fimg" data-fup="${esc(k)}" ${bisa ? '' : 'disabled'} title="${bisa ? 'Upload foto' : 'Hubungkan server untuk upload'}">${src ? `<img src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-j="${esc(r.jenis)}">` : ikonJenis(r.jenis)}<span class="tag${src ? ' ada' : ''}">${src ? 'Ada foto' : 'Belum ada foto'}</span></button>
+      <button type="button" class="fimg" data-fup="${esc(k)}" ${bisa ? '' : 'disabled'} title="${bisa ? 'Upload foto' : 'Hubungkan server untuk upload'}">${src ? `<img src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-j="${esc(r.jenis)}">` : ikonJenis(r.jenis)}<span class="tag ${statusFoto(r)}">${{ada: 'Foto asli', contoh: 'Foto contoh', belum: 'Belum ada foto'}[statusFoto(r)]}</span></button>
       <div class="fbody">
         ${r.id ? `<div class="fid">${esc(r.id)}</div>` : ''}
         <div class="fnm">${esc(r.nama)}</div>
         <div class="facts">
-          <button type="button" class="small" data-fup="${esc(k)}" ${bisa ? '' : 'disabled'}>${src ? 'Ganti foto' : 'Upload foto'}</button>
+          <button type="button" class="small" data-fup="${esc(k)}" ${bisa ? '' : 'disabled'}>${statusFoto(r) === 'ada' ? 'Ganti foto' : 'Upload foto asli'}</button>
           ${src ? `<button type="button" class="ghost small" data-fdel="${esc(k)}" ${bisa ? '' : 'disabled'}>Hapus</button>` : ''}
         </div>
       </div>

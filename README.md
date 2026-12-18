@@ -24,3 +24,7 @@ Supaya data sama di semua perangkat dan ter-backup di Google Drive, pasang serve
 Di GitHub Pages, data tersimpan di browser perangkat yang dipakai (localStorage), jadi tiap perangkat punya datanya sendiri.
 Gunakan tombol **Unduh cadangan** untuk menyimpan file JSON, dan **Pulihkan dari cadangan** untuk memindahkan data ke perangkat lain.
 Jika halaman dibuka sebagai dashboard Claude, data otomatis memakai database dashboard tersebut.
+
+## Foto contoh
+
+Folder `foto-contoh/` berisi 16 foto ilustrasi buatan AI (satu per jenis barang) yang dipakai sementara di kolom Gambar spreadsheet. Di katalog, foto ini diberi label "Foto contoh". Ganti dengan foto asli lewat menu **Foto barang**.

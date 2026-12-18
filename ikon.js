@@ -28,3 +28,6 @@ function urlGambar(u) {
   const m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{20,})/);
   return m ? 'https://lh3.googleusercontent.com/d/' + m[1] + '=w600' : u;
 }
+
+// Foto contoh (ilustrasi sementara di folder foto-contoh/), bukan foto barang asli toko
+const fotoContoh = u => /\/foto-contoh\//.test(String(u || ''));

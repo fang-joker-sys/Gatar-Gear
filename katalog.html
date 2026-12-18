@@ -67,6 +67,7 @@ main{max-width:1400px;margin:auto;padding:4px 20px 30px}
 .img{aspect-ratio:1/1;background:radial-gradient(circle at 30% 25%,#2d2f35,#17181b);display:grid;place-items:center;position:relative}
 .img img{width:100%;height:100%;object-fit:cover;background:#fff}
 .img svg{width:46%;height:46%;color:var(--accent)}
+.img .contoh{position:absolute;right:8px;bottom:8px;font-size:10px;font-weight:600;background:rgba(10,10,11,.6);color:#fff;padding:2px 7px;border-radius:999px}
 .img .jenis{position:absolute;left:10px;top:10px;font-size:11px;font-weight:600;background:rgba(10,10,11,.75);color:#fff;padding:3px 8px;border-radius:999px}
 .body{padding:12px 14px 14px;display:grid;gap:6px;flex:1;align-content:start}
 .id{font-size:11px;color:var(--ink-muted);font-weight:600;letter-spacing:.3px}
@@ -232,7 +233,7 @@ function render() {
       ? (STOK_RINGKAS || r.stok === '' || r.stok == null ? '<span class="badge ok">Tersedia</span>' : `<span class="badge ok">Stok ${Number(r.stok).toLocaleString('id-ID')}</span>`)
       : '<span class="badge bad">Stok habis</span>';
     return `<article class="item${ok ? '' : ' habis'}">
-      <div class="img">${img ? `<img src="${esc(img)}" alt="${esc(r.nama)}" loading="lazy" referrerpolicy="no-referrer" data-j="${esc(r.jenis)}">` : ikonJenis(r.jenis)}${r.jenis ? `<span class="jenis">${esc(r.jenis)}</span>` : ''}</div>
+      <div class="img">${img ? `<img src="${esc(img)}" alt="${esc(r.nama)}" loading="lazy" referrerpolicy="no-referrer" data-j="${esc(r.jenis)}">` : ikonJenis(r.jenis)}${r.jenis ? `<span class="jenis">${esc(r.jenis)}</span>` : ''}${img && fotoContoh(r.gambar) ? '<span class="contoh">Foto contoh</span>' : ''}</div>
       <div class="body">
         ${r.id ? `<div class="id">${esc(r.id)}</div>` : ''}
         <div class="nama">${esc(r.nama)}</div>
@@ -341,6 +342,7 @@ async function buatPdf(onProgres) {
     const x = M + col * (CW + GAP), ok = tersedia(r);
     doc.setDrawColor(222, 222, 226); doc.setLineWidth(0.25); doc.roundedRect(x, y, CW, CH, 2.5, 2.5, 'S');
     if (gambar[i]) doc.addImage(gambar[i], 'JPEG', x + 0.4, y + 0.4, IMG - 0.8, IMG - 0.8, undefined, 'FAST');
+    if (fotoContoh(r.gambar)) { doc.setFont('helvetica', 'normal'); doc.setFontSize(5.5); doc.setTextColor(150, 150, 155); doc.text('Foto contoh', x + IMG - 2, y + IMG - 1.6, {align: 'right'}); }
     let ty = y + IMG + 4;
     doc.setFont('helvetica', 'bold'); doc.setFontSize(6.5); doc.setTextColor(...abu);
     doc.text([r.id, r.jenis].filter(Boolean).join(' · '), x + 2, ty);
@@ -359,7 +361,7 @@ async function buatPdf(onProgres) {
   const total = doc.getNumberOfPages(), link = location.href.split('#')[0];
   for (let i = 1; i <= total; i++) {
     doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...abu);
-    doc.text('Harga dapat berubah sewaktu-waktu. Katalog terbaru: ' + link, M, PH - 7, {maxWidth: PW - 2 * M - 20});
+    doc.text('Harga dapat berubah sewaktu-waktu. "Foto contoh" = ilustrasi, bukan foto barang asli. Katalog: ' + link, M, PH - 7, {maxWidth: PW - 2 * M - 20});
     doc.text(i + ' / ' + total, PW - M, PH - 7, {align: 'right'});
   }
   const tgl = new Date(), nama = 'Katalog-Gatar-Gear-' + tgl.getFullYear() + '-' + String(tgl.getMonth() + 1).padStart(2, '0') + '-' + String(tgl.getDate()).padStart(2, '0') + '.pdf';
