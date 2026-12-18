@@ -265,7 +265,7 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
 #fotoDlg .dlg-body{padding:18px;display:grid;gap:12px}
 #fotoDlg h2{margin:0;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fed-wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
-.fed-stage{position:relative;width:100%;max-width:480px;aspect-ratio:1/1;border-radius:10px;overflow:hidden;touch-action:none;cursor:grab;background:repeating-conic-gradient(#e5e7eb 0 25%,#fff 0 50%) 0 0/20px 20px;justify-self:center}
+.fed-stage{position:relative;width:100%;max-width:480px;aspect-ratio:var(--fed-rasio,1/1);border-radius:10px;overflow:hidden;touch-action:none;cursor:grab;background:repeating-conic-gradient(#e5e7eb 0 25%,#fff 0 50%) 0 0/20px 20px;justify-self:center}
 .fed-stage:active{cursor:grabbing}
 .fed-stage canvas{width:100%;height:100%;display:block}
 .fed-grid{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent calc(33.33% - .5px),rgba(255,255,255,.55) calc(33.33% - .5px),rgba(255,255,255,.55) calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),rgba(255,255,255,.55) calc(66.66% - .5px),rgba(255,255,255,.55) calc(66.66% + .5px),transparent calc(66.66% + .5px)),linear-gradient(transparent calc(33.33% - .5px),rgba(255,255,255,.55) calc(33.33% - .5px),rgba(255,255,255,.55) calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),rgba(255,255,255,.55) calc(66.66% - .5px),rgba(255,255,255,.55) calc(66.66% + .5px),transparent calc(66.66% + .5px));box-shadow:inset 0 0 0 2px var(--accent);border-radius:10px}
@@ -281,6 +281,10 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
 .fed-bg button{width:28px;height:28px;padding:0;border-radius:50%;border:2px solid #d4d4d8}
 .fed-bg button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
 .fed-ctrl .sub{font-size:12px;margin:0}
+.fed-rasio{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;color:#52525b}
+.fed-rasio button{padding:5px 10px;font-size:12px;border-radius:999px}
+.fed-rasio button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#111;font-weight:700}
+.fed-stage.tinggi{max-width:min(480px,calc(50vh * var(--fed-r,1)))}
 @media (max-width:760px){ .fed-wrap{grid-template-columns:1fr} .fed-stage{max-width:none} #fotoDlg .dlg-body{padding:14px} }
 
 /* ===== Request barang ===== */
@@ -544,13 +548,13 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
       <div class="aset-kartu">
         <div class="head"><h2>QRIS</h2></div>
         <div class="aset-prev qris" id="asetPrev-qris"></div>
-        <p class="sub">Pakai gambar QRIS asli dari aplikasi merchant/bank (JPG/PNG), potong rapi supaya kotak QR jelas. Gambar tidak dikompres berlebihan agar tetap mudah di-scan.</p>
+        <p class="sub">Pakai gambar QRIS asli dari aplikasi merchant/bank (JPG/PNG), potong rapi supaya kotak QR jelas. Setelah memilih gambar, kamu bisa crop, zoom, putar, dan atur kecerahan sebelum upload. Gambar tidak dikompres berlebihan agar tetap mudah di-scan.</p>
         <div class="aset-aksi"><button type="button" data-aset-up="qris">📤 Ganti QRIS</button><button type="button" class="ghost" data-aset-del="qris">Hapus</button></div>
       </div>
       <div class="aset-kartu">
         <div class="head"><h2>Foto toko</h2></div>
         <div class="aset-prev" id="asetPrev-foto_toko"></div>
-        <p class="sub">Foto depan toko (lanskap lebih bagus) supaya pembeli mudah mengenali toko. Foto diperkecil otomatis.</p>
+        <p class="sub">Foto depan toko (lanskap lebih bagus) supaya pembeli mudah mengenali toko. Setelah memilih foto, kamu bisa crop (4:3, 16:9, 1:1, 3:4, atau asli), zoom, putar, dan atur warna sebelum upload.</p>
         <div class="aset-aksi"><button type="button" data-aset-up="foto_toko">📤 Ganti foto toko</button><button type="button" class="ghost" data-aset-del="foto_toko">Hapus</button></div>
       </div>
     </div>
@@ -564,6 +568,7 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
     <div class="fed-wrap">
       <div class="fed-stage" id="fedStage"><canvas id="fedCanvas"></canvas><div class="fed-grid"></div></div>
       <div class="fed-ctrl">
+        <div class="fed-rasio" id="fedRasio" hidden>Potongan:</div>
         <label>Zoom <span class="val" id="fedZoomVal"></span><input type="range" id="fedZoom" min="0" max="1000" value="500"></label>
         <div class="fed-btns">
           <button type="button" class="ghost" id="fedRotL" title="Putar ke kiri">⟲ Kiri</button>
@@ -583,7 +588,7 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
           <span class="spacer" style="flex:1"></span>
           <button type="button" class="ghost small" id="fedReset" style="width:auto;height:auto;border-radius:8px;border-width:1px;padding:3px 9px">Reset</button>
         </div>
-        <p class="sub">Geser foto untuk mengatur posisi. Zoom dengan slider, scroll mouse, atau cubit dua jari. Kotak oranye = bagian yang tampil di katalog.</p>
+        <p class="sub">Geser foto untuk mengatur posisi. Zoom dengan slider, scroll mouse, atau cubit dua jari. <span id="fedKet">Kotak oranye = bagian yang tampil di katalog.</span></p>
       </div>
     </div>
     <div id="fedMsg" class="msg" role="status"></div>
@@ -665,10 +670,10 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
 </dialog>
 <footer>Gatar Gear · List item barang toko</footer>
 
-<script src="ikon.js?v=20261218b"></script>
-<script src="lokasi.js?v=20261218b"></script>
-<script src="mirip.js?v=20261218b"></script>
-<script src="keatas.js?v=20261218b"></script>
+<script src="ikon.js?v=20261218c"></script>
+<script src="lokasi.js?v=20261218c"></script>
+<script src="mirip.js?v=20261218c"></script>
+<script src="keatas.js?v=20261218c"></script>
 <script>
 const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1647,41 +1652,63 @@ $('fotoGrid').addEventListener('drop', e => {
 });
 $('fotoFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) bukaFile(f); });
 
-function bukaFile(file) {
-  if (!/^image\//.test(file.type) && !/\.(jpe?g|png|webp|gif|heic|heif|bmp)$/i.test(file.name)) { fotoSay('File itu bukan gambar.', true); return; }
+function bukaFile(file, mode) {
+  fedMode = mode || 'barang';
+  const say = fedMode === 'barang' ? fotoSay : asetSay;
+  if (!/^image\//.test(file.type) && !/\.(jpe?g|png|webp|gif|heic|heif|bmp)$/i.test(file.name)) { say('File itu bukan gambar.', true); return; }
   const url = URL.createObjectURL(file), img = new Image();
   img.onload = () => { fedBuka(img); };
-  img.onerror = () => { URL.revokeObjectURL(url); fotoSay('Foto tidak bisa dibuka di browser ini' + (/heic|heif/i.test(file.type + file.name) ? ' (format HEIC). Di iPhone, ubah Pengaturan → Kamera → Format → "Paling Kompatibel", atau kirim fotonya sebagai JPG.' : '. Coba foto JPG atau PNG.'), true); };
+  img.onerror = () => { URL.revokeObjectURL(url); say('Foto tidak bisa dibuka di browser ini' + (/heic|heif/i.test(file.type + file.name) ? ' (format HEIC). Di iPhone, ubah Pengaturan → Kamera → Format → "Paling Kompatibel", atau kirim fotonya sebagai JPG.' : '. Coba foto JPG atau PNG.'), true); };
   img.src = url;
 }
 
 // ----- Editor foto -----
 const fc = $('fedCanvas');
+// Mode editor: foto barang (persegi 800 px) atau QRIS / foto toko (rasio bisa dipilih)
+const FED_MODE = {
+  barang: {rasio: [['1:1', 1]], panjang: FOTO_OUT, mime: 'image/jpeg', q: 0.86},
+  qris: {rasio: [['1:1', 1], ['Asli', 0]], panjang: 1200, mime: 'image/png', q: 0.95, ket: 'Pastikan seluruh kotak QR dan sudutnya masuk ke kotak oranye.'},
+  foto_toko: {rasio: [['4:3', 4 / 3], ['16:9', 16 / 9], ['1:1', 1], ['3:4', 3 / 4], ['Asli', 0]], panjang: 1600, mime: 'image/jpeg', q: 0.85, ket: 'Kotak oranye = bagian foto toko yang tampil di samping peta.'},
+};
+let fedMode = 'barang';
 const fedDims = () => { const w = fed.img.naturalWidth, h = fed.img.naturalHeight; return fed.rot % 2 ? [h, w] : [w, h]; };
-const fedCoverScale = () => { const [w, h] = fedDims(); return FOTO_OUT / Math.min(w, h); };
-const fedFitScale = () => { const [w, h] = fedDims(); return FOTO_OUT / Math.max(w, h); };
+const fedCoverScale = () => { const [w, h] = fedDims(); return Math.max(fed.W / w, fed.H / h); };
+const fedFitScale = () => { const [w, h] = fedDims(); return Math.min(fed.W / w, fed.H / h); };
+// Atur ukuran hasil sesuai rasio (0 = rasio asli foto)
+function fedAturRasio(r) {
+  const M = FED_MODE[fedMode], [w, h] = fedDims();
+  fed.rasio = r; const rr = r || w / h;
+  if (rr >= 1) { fed.W = M.panjang; fed.H = Math.round(M.panjang / rr); } else { fed.H = M.panjang; fed.W = Math.round(M.panjang * rr); }
+  const st = $('fedStage'); st.style.setProperty('--fed-rasio', fed.W + '/' + fed.H); st.style.setProperty('--fed-r', fed.W / fed.H); st.classList.toggle('tinggi', fed.H > fed.W);
+  $('fedRasio').querySelectorAll('[data-rasio]').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.rasio) === r));
+}
 const fedMin = () => fedFitScale() * 0.5, fedMax = () => fedCoverScale() * 5;
 function fedBuka(img) {
   if (fed && fed.img && fed.img.src.startsWith('blob:') && fed.img !== img) URL.revokeObjectURL(fed.img.src);
-  const r = findRow(fotoKey);
-  fed = {img, rot: 0, flip: false, tx: 0, ty: 0, b: 100, c: 100, s: 100, bg: '#ffffff', scale: 1};
-  fed.scale = fedCoverScale();
-  $('fedJudul').textContent = 'Atur foto: ' + (r ? (r.id ? r.id + ' · ' : '') + r.nama : '');
+  const r = fedMode === 'barang' ? findRow(fotoKey) : null, M = FED_MODE[fedMode];
+  fed = {img, rot: 0, flip: false, tx: 0, ty: 0, b: 100, c: 100, s: 100, bg: '#ffffff', scale: 1, W: FOTO_OUT, H: FOTO_OUT};
+  $('fedRasio').hidden = M.rasio.length < 2;
+  $('fedRasio').innerHTML = 'Potongan:' + M.rasio.map(([t, v]) => `<button type="button" class="ghost" data-rasio="${v}">${t}</button>`).join('');
+  fedAturRasio(M.rasio[0][1]);
+  fed.scale = fedMode === 'qris' ? fedFitScale() : fedCoverScale();
+  $('fedKet').textContent = M.ket || 'Kotak oranye = bagian yang tampil di katalog.';
+  $('fedJudul').textContent = fedMode === 'barang' ? 'Atur foto: ' + (r ? (r.id ? r.id + ' · ' : '') + r.nama : '') : 'Atur ' + ASET_INFO[fedMode].nama;
+  $('fedSimpan').textContent = 'Simpan & upload';
   $('fedMsg').textContent = ''; $('fedMsg').className = 'msg';
   if (!$('fotoDlg').open) $('fotoDlg').showModal();
   fedSync(); fedUkur();
 }
 function fedUkur() {
   const w = $('fedStage').clientWidth || 400, d = Math.min(devicePixelRatio || 1, 2);
-  fc.width = fc.height = Math.round(w * d);
+  fc.width = Math.round(w * d); fc.height = Math.round(w * d * fed.H / fed.W);
   fedGambar();
 }
-function fedLukis(ctx, size) {
-  const k = size / FOTO_OUT;
+function fedLukis(ctx, size, tinggi) {
+  const k = size / fed.W; tinggi = tinggi || Math.round(size * fed.H / fed.W);
   ctx.save();
-  ctx.fillStyle = fed.bg; ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = fed.bg; ctx.fillRect(0, 0, size, tinggi);
   ctx.imageSmoothingQuality = 'high';
-  ctx.translate(size / 2 + fed.tx * k, size / 2 + fed.ty * k);
+  ctx.translate(size / 2 + fed.tx * k, tinggi / 2 + fed.ty * k);
   ctx.rotate(fed.rot * Math.PI / 2);
   ctx.scale((fed.flip ? -1 : 1) * fed.scale * k, fed.scale * k);
   ctx.drawImage(fed.img, -fed.img.naturalWidth / 2, -fed.img.naturalHeight / 2);
@@ -1689,7 +1716,7 @@ function fedLukis(ctx, size) {
 }
 function fedGambar() {
   if (!fed) return;
-  fedLukis(fc.getContext('2d'), fc.width);
+  fedLukis(fc.getContext('2d'), fc.width, fc.height);
   fc.style.filter = `brightness(${fed.b}%) contrast(${fed.c}%) saturate(${fed.s}%)`;
 }
 function fedSync() {
@@ -1702,13 +1729,14 @@ function fedSync() {
 const fedZoomKe = sc => { fed.scale = Math.min(fedMax(), Math.max(fedMin(), sc)); fedSync(); fedGambar(); };
 $('fedZoom').addEventListener('input', e => { const lo = Math.log(fedMin()), hi = Math.log(fedMax()); fed.scale = Math.exp(lo + (hi - lo) * e.target.value / 1000); $('fedZoomVal').textContent = Math.round(fed.scale / fedCoverScale() * 100) + '%'; fedGambar(); });
 ['b', 'c', 's'].forEach(x => $('fed' + x.toUpperCase()).addEventListener('input', e => { fed[x] = Number(e.target.value); $('fed' + x.toUpperCase() + 'Val').textContent = fed[x] + '%'; fedGambar(); }));
-$('fedRotL').addEventListener('click', () => { fed.rot = (fed.rot + 3) % 4; [fed.tx, fed.ty] = [fed.ty, -fed.tx]; fedZoomKe(fed.scale); });
-$('fedRotR').addEventListener('click', () => { fed.rot = (fed.rot + 1) % 4; [fed.tx, fed.ty] = [-fed.ty, fed.tx]; fedZoomKe(fed.scale); });
+const fedRasioAsli = () => { if (fed.rasio === 0) { fedAturRasio(0); fed.tx = fed.ty = 0; fed.scale = fedMode === 'qris' ? fedFitScale() : fedCoverScale(); fedUkur(); } };
+$('fedRotL').addEventListener('click', () => { fed.rot = (fed.rot + 3) % 4; [fed.tx, fed.ty] = [fed.ty, -fed.tx]; fedRasioAsli(); fedZoomKe(fed.scale); });
+$('fedRotR').addEventListener('click', () => { fed.rot = (fed.rot + 1) % 4; [fed.tx, fed.ty] = [-fed.ty, fed.tx]; fedRasioAsli(); fedZoomKe(fed.scale); });
 $('fedFlip').addEventListener('click', () => { fed.flip = !fed.flip; fed.tx = -fed.tx; fedGambar(); });
 $('fedCover').addEventListener('click', () => { fed.tx = fed.ty = 0; fedZoomKe(fedCoverScale()); });
 $('fedFit').addEventListener('click', () => { fed.tx = fed.ty = 0; fedZoomKe(fedFitScale()); });
 $('fedTengah').addEventListener('click', () => { fed.tx = fed.ty = 0; fedGambar(); });
-$('fedReset').addEventListener('click', () => { Object.assign(fed, {rot: 0, flip: false, tx: 0, ty: 0, b: 100, c: 100, s: 100, bg: '#ffffff'}); fed.scale = fedCoverScale(); fedSync(); fedGambar(); });
+$('fedReset').addEventListener('click', () => { Object.assign(fed, {rot: 0, flip: false, tx: 0, ty: 0, b: 100, c: 100, s: 100, bg: '#ffffff'}); fedAturRasio(fed.rasio); fed.scale = fedMode === 'qris' ? fedFitScale() : fedCoverScale(); fedSync(); fedUkur(); });
 document.querySelectorAll('.fed-bg [data-bg]').forEach(b => b.addEventListener('click', () => { fed.bg = b.dataset.bg; fedSync(); fedGambar(); }));
 // Geser dengan mouse/jari, cubit dua jari untuk zoom, scroll mouse untuk zoom
 const fedPtr = new Map(); let fedPinch = null;
@@ -1716,14 +1744,14 @@ const fedStage = $('fedStage');
 fedStage.addEventListener('pointerdown', e => { fedStage.setPointerCapture(e.pointerId); fedPtr.set(e.pointerId, {x: e.clientX, y: e.clientY}); fedPinch = null; });
 fedStage.addEventListener('pointermove', e => {
   if (!fed || !fedPtr.has(e.pointerId)) return;
-  const k = FOTO_OUT / fedStage.clientWidth, prev = fedPtr.get(e.pointerId);
+  const k = fed.W / fedStage.clientWidth, prev = fedPtr.get(e.pointerId);
   fedPtr.set(e.pointerId, {x: e.clientX, y: e.clientY});
   if (fedPtr.size === 1) { fed.tx += (e.clientX - prev.x) * k; fed.ty += (e.clientY - prev.y) * k; fedGambar(); return; }
   const [a, b] = [...fedPtr.values()];
   const dist = Math.hypot(a.x - b.x, a.y - b.y), mid = {x: (a.x + b.x) / 2, y: (a.y + b.y) / 2};
   if (fedPinch) {
     const r = fedStage.getBoundingClientRect(), f = dist / fedPinch.dist;
-    const cx = (mid.x - r.left) * k - FOTO_OUT / 2, cy = (mid.y - r.top) * k - FOTO_OUT / 2;
+    const cx = (mid.x - r.left) * k - fed.W / 2, cy = (mid.y - r.top) * k - fed.H / 2;
     const ns = Math.min(fedMax(), Math.max(fedMin(), fed.scale * f)), rf = ns / fed.scale;
     fed.tx = cx - (cx - fed.tx) * rf + (mid.x - fedPinch.mid.x) * k;
     fed.ty = cy - (cy - fed.ty) * rf + (mid.y - fedPinch.mid.y) * k;
@@ -1736,22 +1764,28 @@ fedStage.addEventListener('pointerup', fedLepas);
 fedStage.addEventListener('pointercancel', fedLepas);
 fedStage.addEventListener('wheel', e => {
   if (!fed) return; e.preventDefault();
-  const r = fedStage.getBoundingClientRect(), k = FOTO_OUT / r.width;
-  const cx = (e.clientX - r.left) * k - FOTO_OUT / 2, cy = (e.clientY - r.top) * k - FOTO_OUT / 2;
+  const r = fedStage.getBoundingClientRect(), k = fed.W / r.width;
+  const cx = (e.clientX - r.left) * k - fed.W / 2, cy = (e.clientY - r.top) * k - fed.H / 2;
   const ns = Math.min(fedMax(), Math.max(fedMin(), fed.scale * Math.exp(-e.deltaY * 0.0015))), rf = ns / fed.scale;
   fed.tx = cx - (cx - fed.tx) * rf; fed.ty = cy - (cy - fed.ty) * rf; fed.scale = ns;
   fedSync(); fedGambar();
 }, {passive: false});
 addEventListener('resize', () => { if ($('fotoDlg').open) fedUkur(); });
-$('fedGanti').addEventListener('click', () => { $('fotoFile').value = ''; $('fotoFile').click(); });
+$('fedGanti').addEventListener('click', () => { const f = fedMode === 'barang' ? $('fotoFile') : $('asetFile'); f.value = ''; f.click(); });
+$('fedRasio').addEventListener('click', e => {
+  const b = e.target.closest('[data-rasio]'); if (!b || !fed) return;
+  fedAturRasio(Number(b.dataset.rasio)); fed.tx = fed.ty = 0;
+  fed.scale = fedMode === 'qris' ? fedFitScale() : fedCoverScale();
+  fedSync(); fedUkur();
+});
 $('fedBatal').addEventListener('click', () => $('fotoDlg').close());
 
 // Hasil akhir: kanvas 800×800 dengan kecerahan/kontras/saturasi yang sama seperti pratinjau (filter CSS)
 function fedHasil() {
-  const cv = document.createElement('canvas'); cv.width = cv.height = FOTO_OUT;
-  const ctx = cv.getContext('2d'); fedLukis(ctx, FOTO_OUT);
+  const cv = document.createElement('canvas'); cv.width = fed.W; cv.height = fed.H;
+  const ctx = cv.getContext('2d'); fedLukis(ctx, fed.W, fed.H);
   if (fed.b !== 100 || fed.c !== 100 || fed.s !== 100) {
-    const im = ctx.getImageData(0, 0, FOTO_OUT, FOTO_OUT), d = im.data;
+    const im = ctx.getImageData(0, 0, fed.W, fed.H), d = im.data;
     const B = fed.b / 100, C = fed.c / 100, S = fed.s / 100, cl = v => v < 0 ? 0 : v > 255 ? 255 : v;
     const m = [0.213 + 0.787 * S, 0.715 - 0.715 * S, 0.072 - 0.072 * S, 0.213 - 0.213 * S, 0.715 + 0.285 * S, 0.072 - 0.072 * S, 0.213 - 0.213 * S, 0.715 - 0.715 * S, 0.072 + 0.928 * S];
     for (let i = 0; i < d.length; i += 4) {
@@ -1761,9 +1795,12 @@ function fedHasil() {
     }
     ctx.putImageData(im, 0, 0);
   }
-  return cv.toDataURL('image/jpeg', 0.86);
+  const M = FED_MODE[fedMode];
+  if (M.mime === 'image/png') { const png = cv.toDataURL('image/png'); if (png.length < 6.5e6) return png; }
+  return cv.toDataURL('image/jpeg', M.q);
 }
 $('fedSimpan').addEventListener('click', async () => {
+  if (fedMode !== 'barang') return simpanAsetEditor();
   const r = findRow(fotoKey); if (!r || !fed) return;
   const btn = $('fedSimpan'); btn.disabled = true;
   $('fedMsg').textContent = 'Mengunggah foto ke Google Drive…'; $('fedMsg').className = 'msg';
@@ -1808,23 +1845,6 @@ async function renderAset(segar) {
     } else cobaGithub(0);
   });
 }
-// Perkecil gambar: QRIS tetap tajam (PNG bila aslinya PNG), foto toko jadi JPEG
-function siapkanGambar(file, jenis) {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file), im = new Image();
-    im.onload = () => {
-      URL.revokeObjectURL(url);
-      const maks = jenis === 'qris' ? 1400 : 1600, sk = Math.min(1, maks / Math.max(im.naturalWidth, im.naturalHeight));
-      const cv = document.createElement('canvas'); cv.width = Math.round(im.naturalWidth * sk); cv.height = Math.round(im.naturalHeight * sk);
-      const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.drawImage(im, 0, 0, cv.width, cv.height);
-      let mime = 'image/jpeg', data = cv.toDataURL(mime, jenis === 'qris' ? 0.95 : 0.85);
-      if (jenis === 'qris' && file.type === 'image/png') { const png = cv.toDataURL('image/png'); if (png.length < 6.5e6) { mime = 'image/png'; data = png; } }
-      resolve({mime, data});
-    };
-    im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('File bukan gambar yang bisa dibuka')); };
-    im.src = url;
-  });
-}
 document.addEventListener('click', async e => {
   const up = e.target.closest('[data-aset-up]');
   if (up) { asetJenis = up.dataset.asetUp; $('asetFile').value = ''; $('asetFile').click(); return; }
@@ -1841,22 +1861,26 @@ document.addEventListener('click', async e => {
   } catch (err) { asetSay('Gagal menghapus: ' + (err.message || err), true); }
   finally { del.disabled = false; renderAset(); }
 });
-$('asetFile').addEventListener('change', async () => {
-  const file = $('asetFile').files[0], j = asetJenis;
-  if (!file || !ASET_INFO[j]) return;
-  const box = $('asetPrev-' + j);
+$('asetFile').addEventListener('change', () => {
+  const file = $('asetFile').files[0];
+  if (file && ASET_INFO[asetJenis]) bukaFile(file, asetJenis);
+});
+// Simpan hasil crop QRIS / foto toko
+async function simpanAsetEditor() {
+  const j = fedMode, box = $('asetPrev-' + j), btn = $('fedSimpan');
+  btn.disabled = true; $('fedMsg').textContent = 'Mengunggah ' + ASET_INFO[j].nama + ' ke Google Drive…'; $('fedMsg').className = 'msg';
   try {
-    const g = await siapkanGambar(file, j);
-    box.innerHTML = '<img alt="">'; box.firstChild.src = g.data; box.classList.add('memuat');
-    asetSay('Mengunggah ' + ASET_INFO[j].nama + ' ke Google Drive…');
+    const data = fedHasil(), g = {data, mime: data.slice(5, data.indexOf(';'))};
     const r = await db.call({action: 'aset-simpan', jenis: j, data: g.data.split(',')[1], mime: g.mime});
     asetLokal[j] = g.data; asetJanji = Promise.resolve(r.data || {});
+    $('fotoDlg').close();
     asetSay(ASET_INFO[j].nama + ' tersimpan dan sudah tampil di katalog' + (j === 'foto_toko' ? ' dan menu Lokasi toko' : '') + '.');
     if (j === 'foto_toko') $('lokasiToko').innerHTML = '';
+    renderAset();
   } catch (err) {
-    asetSay('Gagal upload: ' + String(err.message || err).replace(/\.$/, '') + '.', true);
-  } finally { box.classList.remove('memuat'); renderAset(); }
-});
+    $('fedMsg').textContent = 'Gagal upload: ' + String(err.message || err).replace(/\.$/, '') + '.'; $('fedMsg').className = 'msg err';
+  } finally { btn.disabled = false; }
+}
 
 // ===== Request barang dari pembeli =====
 const reqBuka = r => r.status === 'Baru' || r.status === 'Diproses' || !r.status;
