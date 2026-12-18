@@ -31,11 +31,18 @@ const KOLOM_BARANG = {id: 'ID item', nama: 'Nama item', jenis: 'Jenis', beli: 'H
 const KOLOM_KATALOG = ['id', 'nama', 'jenis', 'jual', 'stok', 'status', 'gambar'];
 const ANGKA_BARANG = {beli: true, jual: true, stok: true, best: true};
 
+// Request barang dari pembeli (form di katalog).
+// Notifikasi dikirim saat sudah ada BATAS_MIRIP request yang mirip (termasuk yang baru).
+const BATAS_MIRIP = 2;
+const KIRIM_EMAIL = true;   // kirim email notifikasi ke pemilik script (akun Google kamu)
+
 /** Jalankan sekali dari editor (pilih "siapkan" lalu Run) untuk membuat tab dan memberi izin. */
 function siapkan() {
   Object.keys(KOLEKSI).forEach(sheetUntuk);
   Object.keys(PRODUK_SHEET).forEach(sheetBarang); // memastikan izin ke spreadsheet list barang
   folderFoto(); // memastikan izin Google Drive untuk foto barang
+  sheetRequest(); // tab "Request" untuk request barang dari pembeli
+  if (KIRIM_EMAIL) MailApp.getRemainingDailyQuota(); // memastikan izin kirim email notifikasi
   if (KODE_AKSES === 'GANTI-KODE-INI' || KODE_AKSES.length < 8) {
     throw new Error('Ganti KODE_AKSES di baris atas dengan kode rahasia minimal 8 karakter, lalu Run lagi.');
   }
@@ -55,12 +62,17 @@ function tangani(req) {
     if (req.action === 'katalog') return keluar({ok: true, data: bacaKatalog()});
     // Foto untuk PDF katalog: hanya file di folder foto barang.
     if (req.action === 'foto') return keluar({ok: true, data: ambilFoto(req.id)});
+    // Request barang dari pembeli: tanpa kode akses (dibatasi jumlah dan panjangnya).
+    if (req.action === 'request') return keluar(Object.assign({ok: true}, tambahRequest(req)));
     if (KODE_AKSES === 'GANTI-KODE-INI') return keluar({ok: false, error: 'Server belum disiapkan: KODE_AKSES belum diganti.'});
     if (String(req.kode || '') !== KODE_AKSES) return keluar({ok: false, error: 'Kode akses salah.'});
     const aksi = req.action || 'semua';
     if (aksi === 'semua') return keluar({ok: true, data: bacaSemua(), versi: versi()});
     if (aksi === 'versi') return keluar({ok: true, versi: versi()});
     if (aksi === 'barang') return keluar({ok: true, data: bacaBarang()});
+    if (aksi === 'request-list') return keluar({ok: true, data: bacaRequest(), batas: BATAS_MIRIP});
+    if (aksi === 'request-ubah') { ubahRequest(req.ids || [req.id], req.status); return keluar({ok: true}); }
+    if (aksi === 'request-hapus') { hapusRequest(req.ids || [req.id]); return keluar({ok: true}); }
 
     const lock = LockService.getScriptLock();
     lock.waitLock(20000);
@@ -386,4 +398,126 @@ function ambilFoto(id) {
   if (!file) throw new Error('Foto tidak ditemukan.');
   const blob = file.getBlob();
   return {mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes())};
+}
+
+// ===== Request barang dari pembeli =====
+const KOLOM_REQUEST = ['id', 'waktu', 'barang', 'jumlah', 'nama', 'kontak', 'catatan', 'status', 'diubah'];
+const STATUS_REQUEST = ['Baru', 'Diproses', 'Sudah tersedia', 'Ditolak'];
+const KATA_UMUM = ('ada mau cari carikan beli minta tolong dong ya yg yang untuk utk buat dan atau juga saya aku gan kak pak bu min ' +
+  'stok stock ready barang jual harga berapa apa ini itu dengan pakai yang tersedia kah gak ga tidak nya').split(' ');
+
+function sheetRequest() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName('Request');
+  if (!sh) sh = ss.insertSheet('Request');
+  if (sh.getLastRow() === 0) {
+    sh.getRange(1, 1, 1, KOLOM_REQUEST.length).setValues([KOLOM_REQUEST]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+const SINONIM = {aki: 'accu', akki: 'accu', aqi: 'accu', laher: 'klaker', bearing: 'klaker', bohlam: 'lampu', bolam: 'lampu', busy: 'busi', pilok: 'pilox', piloks: 'pilox', ster: 'gear', gir: 'gear'};
+function kataRequest(t) {
+  return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ')
+    .filter(w => w && KATA_UMUM.indexOf(w) < 0).map(w => SINONIM[w] || w);
+}
+function kataSama(a, b) {
+  if (a === b) return true;
+  if (/^\d+$/.test(a) || /^\d+$/.test(b)) return false;
+  if (a.length >= 4 && b.length >= 4 && (a.indexOf(b) === 0 || b.indexOf(a) === 0)) return true;
+  if (a.length >= 5 && b.length >= 5 && Math.abs(a.length - b.length) <= 1) {
+    let beda = 0, i = 0, j = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) { i++; j++; continue; }
+      if (++beda > 1) return false;
+      if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+    }
+    return beda + (a.length - i) + (b.length - j) <= 1;
+  }
+  return false;
+}
+// Kemiripan 0..1 (koefisien Dice dengan pencocokan kata longgar). >= 0.6 dianggap mirip.
+function miripRequest(x, y) {
+  const a = kataRequest(x), b = kataRequest(y);
+  if (!a.length || !b.length) return 0;
+  const pakai = {};
+  let sama = 0;
+  a.forEach(w => { for (let k = 0; k < b.length; k++) if (!pakai[k] && kataSama(w, b[k])) { pakai[k] = 1; sama++; break; } });
+  return 2 * sama / (a.length + b.length);
+}
+
+function bacaRequest() {
+  const sh = sheetRequest(), n = sh.getLastRow();
+  if (n < 2) return [];
+  return sh.getRange(2, 1, n - 1, KOLOM_REQUEST.length).getValues().filter(r => r[0] !== '').map(r => {
+    const o = {};
+    KOLOM_REQUEST.forEach((k, i) => { o[k] = r[i] instanceof Date ? r[i].toISOString() : (k === 'jumlah' ? r[i] : teks(r[i])); });
+    return o;
+  });
+}
+
+function tambahRequest(req) {
+  if (req.hp) return {mirip: 1}; // jebakan bot: kolom tersembunyi terisi
+  const potong = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+  const barang = potong(req.barang, 100), nama = potong(req.nama, 60), kontak = potong(req.kontak, 40), catatan = potong(req.catatan, 300);
+  const jumlah = Math.max(0, Math.min(9999, Math.floor(Number(req.jumlah) || 0))) || '';
+  if (barang.length < 2) throw new Error('Tulis nama barang yang dicari.');
+  // Batas: maksimal 30 request per menit untuk semua orang, request kembar dalam 10 menit diabaikan.
+  const cache = CacheService.getScriptCache();
+  const menit = 'rq-menit-' + Math.floor(Date.now() / 60000), jml = Number(cache.get(menit) || 0);
+  if (jml >= 30) throw new Error('Sedang banyak request. Coba lagi sebentar lagi.');
+  cache.put(menit, String(jml + 1), 120);
+  const kunci = 'rq-' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, kataRequest(barang).join(' ') + '|' + kontak.toLowerCase()));
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const semua = bacaRequest();
+    const mirip = semua.filter(r => (r.status === 'Baru' || r.status === 'Diproses') && miripRequest(r.barang, barang) >= 0.6);
+    if (cache.get(kunci)) return {mirip: mirip.length || 1, kembar: true};
+    const id = Utilities.getUuid().slice(0, 8), waktu = new Date();
+    sheetRequest().appendRow([id, waktu, barang, jumlah, nama, kontak, catatan, 'Baru', waktu]);
+    cache.put(kunci, '1', 600);
+    const total = mirip.length + 1;
+    if (KIRIM_EMAIL && total >= BATAS_MIRIP) kirimNotifRequest(barang, mirip.concat([{barang: barang, nama: nama, kontak: kontak, jumlah: jumlah, waktu: waktu.toISOString()}]));
+    return {mirip: total, id: id};
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function kirimNotifRequest(barang, daftar) {
+  const ke = Session.getEffectiveUser().getEmail();
+  if (!ke || MailApp.getRemainingDailyQuota() < 5) return;
+  // Satu email per kelompok request mirip tiap 6 jam
+  const cache = CacheService.getScriptCache();
+  const kunci = 'rq-mail-' + kataRequest(daftar[0].barang).sort().join('-').slice(0, 200);
+  if (cache.get(kunci)) return;
+  cache.put(kunci, '1', 6 * 3600);
+  const e = t => String(t || '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  const baris = daftar.map(r => '<li><b>' + e(r.barang) + '</b>' + (r.jumlah ? ' × ' + e(r.jumlah) : '') +
+    (r.nama || r.kontak ? ' — ' + e([r.nama, r.kontak].filter(String).join(', ')) : '') +
+    ' <span style="color:#888">(' + e(Utilities.formatDate(new Date(r.waktu), Session.getScriptTimeZone(), 'd MMM HH:mm')) + ')</span></li>').join('');
+  MailApp.sendEmail({
+    to: ke,
+    subject: 'Gatar Gear: ' + daftar.length + ' orang meminta barang mirip "' + barang + '"',
+    htmlBody: '<p><b>' + daftar.length + ' request barang yang mirip</b> masuk dari katalog Gatar Gear:</p><ul>' + baris + '</ul>' +
+      '<p>Buka menu <b>Request barang</b> di aplikasi Gatar Gear untuk menindaklanjuti.</p>'
+  });
+}
+
+function cariBarisRequest(sh, ids) {
+  const n = sh.getLastRow();
+  if (n < 2) return [];
+  const v = sh.getRange(2, 1, n - 1, 1).getValues().map(r => String(r[0]));
+  return ids.map(id => v.indexOf(String(id))).filter(i => i >= 0).map(i => i + 2);
+}
+function ubahRequest(ids, status) {
+  if (STATUS_REQUEST.indexOf(status) < 0) throw new Error('Status tidak dikenal.');
+  const sh = sheetRequest(), kol = KOLOM_REQUEST.indexOf('status') + 1;
+  cariBarisRequest(sh, ids || []).forEach(r => { sh.getRange(r, kol).setValue(status); sh.getRange(r, kol + 1).setValue(new Date()); });
+}
+function hapusRequest(ids) {
+  const sh = sheetRequest();
+  cariBarisRequest(sh, ids || []).sort((a, b) => b - a).forEach(r => sh.deleteRow(r));
 }

@@ -24,6 +24,19 @@ header .in{max-width:1400px;margin:auto;padding:12px 20px;display:flex;align-ite
 .aksi button{padding:7px 12px;font-size:14px;font-weight:600;background:var(--accent);border-color:var(--accent);color:#111;cursor:pointer}
 .aksi a{display:inline-flex;align-items:center;padding:7px 12px;font-size:14px;font-weight:600;border-radius:10px;border:1px solid var(--line);color:#fff;text-decoration:none}
 .aksi a:hover{background:var(--accent-strong);border-color:var(--accent-strong)}
+.req-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;max-width:900px}
+.req-form label{display:grid;gap:5px;font-size:13px;color:var(--muted)}
+.req-form .lebar{grid-column:1/-1}
+.req-form textarea{font:inherit;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);color:#fff;resize:vertical}
+.req-form button{font-weight:700;background:var(--accent);border-color:var(--accent);color:#111;cursor:pointer;padding:10px 18px}
+.req-form button:hover{background:var(--accent-strong);color:#fff}
+.req-form button:disabled{opacity:.6;cursor:progress}
+.req-bawah{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.req-msg{font-size:14px;color:#86efac}
+.req-msg.err{color:#fca5a5}
+.jebakan{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.empty .req-cta{display:inline-block;margin-top:10px;color:var(--accent);font-weight:600}
+@media (max-width:600px){.req-form{grid-template-columns:1fr 1fr}.req-form label:nth-of-type(2){grid-column:1/-1}}
 .lokasi-sec{max-width:1400px;margin:auto;padding:6px 20px 30px;scroll-margin-top:70px}
 .lokasi-sec h2{margin:0 0 4px;font-size:20px}
 .lokasi-sec h2::after{content:"";display:block;width:44px;height:3px;background:var(--accent);border-radius:2px;margin-top:8px}
@@ -122,6 +135,7 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
   <span class="logo"><span class="mark">GG</span>Gatar Gear</span>
   <span class="upd" id="upd"></span>
   <div class="aksi">
+    <a href="#request" id="btnRequest" class="ghost" hidden>📝 Request</a>
     <a href="#lokasi" id="btnLokasi" class="ghost">📍 Lokasi</a>
     <button type="button" id="btnPdf" class="ghost" title="Simpan katalog (sesuai filter) sebagai file PDF">⬇ Simpan PDF</button>
     <button type="button" id="btnShare" title="Bagikan link atau PDF katalog">Bagikan</button>
@@ -151,6 +165,19 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
   <p class="info" id="info">Memuat katalog…</p>
   <div class="grid" id="grid"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
 </main>
+<section class="lokasi-sec req-sec" id="request" hidden>
+  <h2>Request barang</h2>
+  <p>Barang yang kamu cari belum ada di katalog? Tulis di sini. Kami catat dan kabari kalau barangnya sudah tersedia.</p>
+  <form id="reqForm" class="req-form" autocomplete="on">
+    <label class="lebar">Barang yang dicari *<input name="barang" required minlength="2" maxlength="100" placeholder="contoh: Busi Iridium Vario 125"></label>
+    <label>Jumlah<input name="jumlah" type="number" min="1" max="9999" inputmode="numeric" placeholder="1"></label>
+    <label>Nama<input name="nama" maxlength="60" autocomplete="name" placeholder="opsional"></label>
+    <label>No. WhatsApp<input name="kontak" maxlength="40" inputmode="tel" autocomplete="tel" placeholder="opsional, supaya bisa dikabari"></label>
+    <label class="lebar">Catatan<textarea name="catatan" maxlength="300" rows="2" placeholder="opsional: merek, ukuran, tipe motor, dll."></textarea></label>
+    <input name="hp" tabindex="-1" autocomplete="off" aria-hidden="true" class="jebakan">
+    <div class="lebar req-bawah"><button type="submit" id="reqKirim">Kirim request</button><span id="reqMsg" class="req-msg" role="status"></span></div>
+  </form>
+</section>
 <section class="lokasi-sec" id="lokasi">
   <h2>Lokasi toko</h2>
   <p>Kunjungi toko kami. Ketuk <b>Petunjuk arah</b> untuk membuka rute di Google Maps.</p>
@@ -209,13 +236,16 @@ function gvizRows(table) {
 async function muat() {
   const pilih = HANYA ? SHEETS.filter(s => s.key === HANYA) : SHEETS;
   try {
-    let data = {};
+    let data = null;
     if (SERVER) {
-      const r = await fetch(SERVER, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({action: 'katalog'})});
-      const j = await r.json();
-      if (!j.ok) throw new Error(j.error || 'Server menolak');
-      data = j.data;
-    } else {
+      try {
+        const r = await fetch(SERVER, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({action: 'katalog'})});
+        const j = await r.json();
+        if (j.ok) data = j.data;
+      } catch {}
+    }
+    if (!data) { // tanpa server, atau server belum versi terbaru: baca spreadsheet langsung
+      data = {};
       const res = await Promise.all(pilih.map(s => fetchGviz(s.name)));
       pilih.forEach((s, i) => { data[s.key] = gvizRows(res[i]); });
     }
@@ -259,7 +289,7 @@ function render() {
         <div class="stok">${stokTxt}</div>
       </div>
     </article>`;
-  }).join('') : '<div class="empty" style="grid-column:1/-1">Tidak ada barang yang cocok.</div>';
+  }).join('') : `<div class="empty" style="grid-column:1/-1">Tidak ada barang yang cocok.${SERVER && $('cari').value.trim() ? `<br><a href="#request" class="req-cta" data-req-isi="${esc($('cari').value.trim())}">📝 Request "${esc($('cari').value.trim())}" ke toko</a>` : ''}</div>`;
   // Foto gagal dimuat: ganti dengan ikon jenis
   $('grid').querySelectorAll('img').forEach(im => im.addEventListener('error', () => { im.outerHTML = ikonJenis(im.dataset.j); }, {once: true}));
 }
@@ -444,6 +474,30 @@ $('chips').addEventListener('click', e => { const b = e.target.closest('[data-j]
 $('cari').addEventListener('input', render);
 $('urut').addEventListener('change', render);
 $('adaSaja').addEventListener('change', render);
+// ===== Request barang (butuh link katalog yang memuat server) =====
+if (SERVER) { $('request').hidden = false; $('btnRequest').hidden = false; }
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-req-isi]'); if (!a) return;
+  $('reqForm').barang.value = a.dataset.reqIsi;
+  setTimeout(() => $('reqForm').jumlah.focus(), 300);
+});
+$('reqForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, msg = $('reqMsg'), btn = $('reqKirim');
+  const data = {action: 'request', barang: f.barang.value.trim(), jumlah: f.jumlah.value, nama: f.nama.value.trim(), kontak: f.kontak.value.trim(), catatan: f.catatan.value.trim(), hp: f.hp.value};
+  if (data.barang.length < 2) return;
+  btn.disabled = true; msg.className = 'req-msg'; msg.textContent = 'Mengirim…';
+  try {
+    const r = await fetch(SERVER, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(data)});
+    const j = await r.json();
+    if (!j.ok) throw new Error(/Aksi tidak dikenal/.test(j.error || '') ? 'Fitur request belum aktif di server toko.' : j.error);
+    const lain = (j.mirip || 1) - 1;
+    msg.textContent = 'Terima kasih! Request "' + data.barang + '" sudah dicatat' + (lain > 0 ? '. ' + lain + ' orang lain juga meminta barang yang mirip' : '') + '.' + (data.kontak ? ' Kami kabari lewat WhatsApp.' : '');
+    f.barang.value = ''; f.jumlah.value = ''; f.catatan.value = '';
+  } catch (err) {
+    msg.className = 'req-msg err'; msg.textContent = 'Gagal mengirim: ' + (err.message || err);
+  } finally { btn.disabled = false; }
+});
 tampilkanLokasi($('lokasiToko'));
 muat();
 setInterval(() => { if (!document.hidden) muat(); }, 30000);

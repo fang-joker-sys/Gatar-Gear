@@ -6,6 +6,7 @@ Website untuk mencatat stok barang, pendapatan & pengeluaran bulanan, serta sisa
 - `index.html` — website (bisa dibuka langsung atau lewat GitHub Pages).
 - `katalog.html` — katalog untuk pembeli: foto, harga jual, dan stok (hanya-lihat). Bisa disimpan/dibagikan sebagai PDF. Linknya dibagikan lewat menu **Bagikan katalog**.
 - `lokasi.js` — lokasi toko (Google Maps) dan foto toko; dipakai menu **Lokasi toko** dan halaman katalog. Foto toko di-upload manual ke folder `toko/`.
+- `mirip.js` — pencocok kemiripan nama barang untuk menu **Request barang** (salinan fungsi yang sama di `server/Code.gs`; ubah keduanya bersamaan).
 - `ikon.js` — ikon jenis barang dan pengubah link foto, dipakai bersama `index.html` dan `katalog.html`.
 - `vendor/jspdf.umd.min.js` — [jsPDF](https://github.com/parallax/jsPDF) 2.5.2 (lisensi MIT) untuk membuat PDF katalog.
 - `Dashboard Gatar Gear.html` — versi dashboard asli untuk Claude.

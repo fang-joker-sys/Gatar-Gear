@@ -268,6 +268,31 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
 .fed-ctrl .sub{font-size:12px;margin:0}
 @media (max-width:760px){ .fed-wrap{grid-template-columns:1fr} .fed-stage{max-width:none} #fotoDlg .dlg-body{padding:14px} }
 
+/* ===== Request barang ===== */
+.nav-badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:var(--accent);color:#111;font-size:12px;font-weight:700;vertical-align:1px}
+.req-list{display:grid;gap:12px}
+.req-grp{border:1px solid #e4e4e7;border-radius:12px;overflow:hidden}
+.req-grp.panas{border-color:#fdba74;box-shadow:0 0 0 3px var(--accent-soft)}
+.req-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;background:#fafafa;border-bottom:1px solid #eee}
+.req-top h3{margin:0;font-size:15px;flex:1;min-width:180px}
+.req-jml{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:#e4e4e7;color:#3f3f46;white-space:nowrap}
+.req-grp.panas .req-jml{background:var(--accent);color:#111}
+.req-top select{padding:4px 8px;font-size:13px}
+.req-top button{padding:4px 9px;font-size:13px}
+.req-items{display:grid}
+.req-it{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.4fr) auto;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid #f1f1f3;font-size:13px}
+.req-it:last-child{border-bottom:0}
+.req-it .rb{font-weight:600;color:var(--ink)}
+.req-it .rk{color:#52525b}
+.req-it .rc{color:#71717a;font-size:12px;grid-column:1/-1;margin-top:-4px}
+.req-it .ra{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.req-it .ra a{font-size:12px;font-weight:600;color:#15803d;text-decoration:none;border:1px solid #bbf7d0;background:#f0fdf4;padding:3px 8px;border-radius:7px}
+.req-it .rw{font-size:11px;color:#a1a1aa;white-space:nowrap}
+.req-toast{position:fixed;right:16px;bottom:16px;z-index:50;max-width:min(380px,92vw);background:#1c1d21;color:#fff;border:1px solid var(--accent);border-radius:12px;padding:12px 14px;box-shadow:0 12px 40px rgba(0,0,0,.5);font-size:14px;display:flex;gap:10px;align-items:flex-start}
+.req-toast a{color:var(--accent);font-weight:700}
+.req-toast button{all:unset;cursor:pointer;color:#a1a1aa;margin-left:auto}
+@media (max-width:600px){ .req-it{grid-template-columns:1fr} .req-it .ra{justify-content:flex-start} }
+
 /* ===== Laptop & tablet layar 16:9 (lanskap) ===== */
 @media (min-width:1024px) and (orientation:landscape){
   html{scroll-padding-top:16px}
@@ -277,7 +302,7 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
   nav{flex-direction:column;margin-left:0;gap:2px}
   nav a{padding:10px 12px;font-size:15px;border-radius:0 8px 8px 0}
   nav a.active{box-shadow:none;border-left-color:var(--accent)}
-  #viewDashboard,#viewBarang,#viewFoto,#viewLokasi,footer{margin-left:var(--side)}
+  #viewDashboard,#viewBarang,#viewFoto,#viewLokasi,#viewRequest,footer{margin-left:var(--side)}
   .foto-grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
   .hero .in{padding:18px 28px;max-width:none;margin:0}
   .hero h1{font-size:22px}
@@ -329,6 +354,7 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
     <a href="#barang">List Barang &amp; Stok</a>
     <a href="#foto">Foto barang</a>
     <a href="katalog.html" target="_blank" rel="noopener" id="navKatalog">Katalog</a>
+    <a href="#request" id="navRequest">Request barang <span class="nav-badge" id="reqBadge" hidden></span></a>
     <a href="#lokasi">Lokasi toko</a>
     <a href="#" id="navShare">Bagikan katalog</a>
     <a href="#" id="navInstall" class="nav-install">⬇ Install aplikasi</a>
@@ -457,6 +483,26 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
   </section>
 </main>
 </div>
+<div id="viewRequest" hidden>
+<div class="hero"><div class="in">
+  <h1>Request barang</h1>
+  <p>Barang yang diminta pembeli lewat form di Katalog. Tersimpan di tab "Request" pada spreadsheet server di Google Drive. Request yang mirip dikelompokkan, dan kamu dapat notifikasi saat <b id="reqBatasTxt">2</b> orang atau lebih meminta barang yang mirip.</p>
+</div></div>
+<main>
+  <section class="block card" id="requestSection">
+    <div class="filters">
+      <select id="reqFilter" aria-label="Status"><option value="buka">Perlu ditindaklanjuti</option><option value="">Semua request</option><option value="Sudah tersedia">Sudah tersedia</option><option value="Ditolak">Ditolak</option></select>
+      <span class="sub" id="reqInfo"></span>
+      <span class="spacer"></span>
+      <button type="button" class="ghost small" id="reqNotif" hidden>🔔 Aktifkan notifikasi</button>
+      <button type="button" class="ghost small" id="reqReload">Muat ulang</button>
+    </div>
+    <div id="reqHint" class="edit-hint" hidden></div>
+    <div id="reqMsg" class="msg" role="status"></div>
+    <div id="reqList" class="req-list"></div>
+  </section>
+</main>
+</div>
 <div id="viewLokasi" hidden>
 <div class="hero"><div class="in">
   <h1>Lokasi toko</h1>
@@ -554,7 +600,7 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
     <div class="share-opts">
       <label>Barang yang ditampilkan<select id="shSheet"><option value="">Semua (Sparepart &amp; Elektronik)</option><option value="sparepart">Sparepart saja</option><option value="elektronik">Elektronik saja</option></select></label>
       <label class="cek"><input type="checkbox" id="shJumlah" checked> Tampilkan jumlah stok (kalau tidak dicentang, hanya "Tersedia" / "Stok habis")</label>
-      <label class="cek" id="shServerWrap" hidden><input type="checkbox" id="shServer"> Ambil data lewat server sinkron (pakai ini kalau spreadsheet tidak dibagikan lewat link)</label>
+      <label class="cek" id="shServerWrap" hidden><input type="checkbox" id="shServer" checked> Aktifkan form <b>Request barang</b> di katalog (lewat server sinkron; kode akses tidak ikut di link)</label>
     </div>
     <div class="share-link"><input id="shLink" readonly aria-label="Link katalog"><button type="button" id="shCopy">Salin link</button></div>
     <div id="shMsg" class="msg" role="status"></div>
@@ -578,6 +624,7 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
 
 <script src="ikon.js"></script>
 <script src="lokasi.js"></script>
+<script src="mirip.js"></script>
 <script>
 const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -870,6 +917,9 @@ const angka = v => { const d = String(v ?? '').replace(/[^\d]/g, ''); return d =
 const ribuan = v => v === '' || v == null || isNaN(Number(v)) ? '' : Number(v).toLocaleString('id-ID');
 const bisaEdit = () => mode === 'server' && db && db.call;
 let sheetSource = '', pendingRender = false;
+// Request barang (dipakai juga oleh route() saat halaman dibuka langsung di #request)
+const REQ_NOTIF_KEY = 'gatar-gear-req-notif-v1';
+let reqData = null, reqBatas = 2, reqLoading = false, reqTimer = null, reqGagal = '';
 // Menu Foto barang (dipakai juga oleh route() saat halaman dibuka langsung di #foto)
 const FOTO_OUT = 800;            // ukuran foto hasil (persegi, px)
 const fotoLokal = {};            // pratinjau foto yang baru diupload (sebelum Drive siap)
@@ -1294,11 +1344,17 @@ $('sheetCari').addEventListener('input', renderSheet);
 
 // Pindah tampilan: #barang = List Barang, selain itu = dashboard
 function route() {
-  const barang = location.hash === '#barang', foto = location.hash === '#foto', lokasi = location.hash === '#lokasi';
+  const barang = location.hash === '#barang', foto = location.hash === '#foto', lokasi = location.hash === '#lokasi', request = location.hash === '#request';
   $('viewBarang').hidden = !barang;
   $('viewFoto').hidden = !foto;
   $('viewLokasi').hidden = !lokasi;
-  $('viewDashboard').hidden = barang || foto || lokasi;
+  $('viewRequest').hidden = !request;
+  $('viewDashboard').hidden = barang || foto || lokasi || request;
+  if (request) {
+    navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#request'));
+    window.scrollTo(0, 0);
+    renderRequest(); muatRequest();
+  }
   if (lokasi) {
     navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#lokasi'));
     window.scrollTo(0, 0);
@@ -1372,6 +1428,7 @@ async function init() {
       }
     } catch {}
     syncTimer = setInterval(() => { if (!document.hidden) srv.cek().catch(() => {}); }, 15000);
+    muatRequest();
     loadSheets();
     return;
   }
@@ -1399,7 +1456,7 @@ $('btnServer').addEventListener('click', () => {
 $('srvCancel').addEventListener('click', () => dlg.close());
 $('srvOff').addEventListener('click', () => {
   if (!confirm('Putuskan perangkat ini dari server? Data di server tetap aman; perangkat ini kembali memakai penyimpanan browser.')) return;
-  serverCfg.set(null); dlg.close(); init();
+  serverCfg.set(null); dlg.close(); updateNavKatalog(); reqData = null; $('reqBadge').hidden = true; init();
 });
 $('srvLink').addEventListener('click', async () => {
   const c = serverCfg.get(); if (!c) return;
@@ -1418,7 +1475,7 @@ sf.addEventListener('submit', async e => {
     const r = await fetch(c.url, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({kode: c.kode, action: 'versi'})});
     const j = await r.json();
     if (!j.ok) throw new Error(j.error || 'Server menolak');
-    serverCfg.set(c); dlg.close(); await init();
+    serverCfg.set(c); dlg.close(); updateNavKatalog(); await init();
     statusEl.textContent = 'Perangkat ini terhubung ke server sinkron.'; statusEl.className = 'msg';
   } catch (err) {
     dlgSay('Gagal terhubung: ' + String(err && err.message ? err.message : err).replace(/\.$/, '') + '. Periksa link (harus diakhiri /exec), kode akses, dan pastikan Web App di-deploy untuk "Siapa saja".', true);
@@ -1660,7 +1717,142 @@ $('fedSimpan').addEventListener('click', async () => {
 });
 $('fotoDlg').addEventListener('close', () => { if (fed && fed.img.src.startsWith('blob:')) URL.revokeObjectURL(fed.img.src); fedPtr.clear(); });
 
+
+// ===== Request barang dari pembeli =====
+const reqBuka = r => r.status === 'Baru' || r.status === 'Diproses' || !r.status;
+// Kelompokkan request yang mirip (kemiripan >= 0.6 dengan salah satu anggota kelompok)
+function kelompokRequest(rows) {
+  const urut = rows.slice().sort((a, b) => String(a.waktu).localeCompare(String(b.waktu)));
+  const grup = [];
+  urut.forEach(r => {
+    const g = grup.find(x => x.rows.some(y => miripRequest(y.barang, r.barang) >= 0.6));
+    g ? g.rows.push(r) : grup.push({rows: [r]});
+  });
+  grup.forEach(g => {
+    const hit = {}; g.rows.forEach(r => { const k = r.barang.trim().toLowerCase(); hit[k] = (hit[k] || 0) + 1; });
+    g.judul = g.rows.slice().sort((a, b) => hit[b.barang.trim().toLowerCase()] - hit[a.barang.trim().toLowerCase()] || a.barang.length - b.barang.length)[0].barang;
+    g.terakhir = g.rows.map(r => r.waktu).sort().pop();
+    g.buka = g.rows.filter(reqBuka);
+  });
+  return grup.sort((a, b) => b.buka.length - a.buka.length || String(b.terakhir).localeCompare(String(a.terakhir)));
+}
+async function muatRequest(manual) {
+  if (mode !== 'server' || !db || !db.call || reqLoading) { renderRequest(); return; }
+  reqLoading = true;
+  try {
+    const j = await db.call({action: 'request-list'});
+    reqData = j.data || []; reqBatas = j.batas || 2; reqGagal = '';
+    cekNotifRequest();
+    if (manual) { $('reqMsg').textContent = 'Data request terbaru sudah dimuat.'; $('reqMsg').className = 'msg'; }
+  } catch (e) { reqGagal = String(e.message || e); }
+  reqLoading = false;
+  renderRequest();
+  clearTimeout(reqTimer);
+  reqTimer = setTimeout(() => { if (!document.hidden) muatRequest(); else reqTimer = setTimeout(muatRequest, 60000); }, 60000);
+}
+// Notifikasi: kelompok request mirip yang mencapai batas, dan ada anggota baru sejak notifikasi terakhir
+function cekNotifRequest() {
+  const baru = reqData.filter(r => r.status === 'Baru').length;
+  $('reqBadge').hidden = !baru; $('reqBadge').textContent = baru;
+  let sudah = null; try { sudah = JSON.parse(localStorage.getItem(REQ_NOTIF_KEY)); } catch {}
+  const grup = kelompokRequest(reqData.filter(reqBuka)).filter(g => g.rows.length >= reqBatas);
+  const semuaId = grup.flatMap(g => g.rows.map(r => r.id));
+  if (!sudah) { localStorage.setItem(REQ_NOTIF_KEY, JSON.stringify(semuaId)); return; } // pertama kali: tidak membanjiri notifikasi lama
+  const set = new Set(sudah);
+  grup.filter(g => g.rows.some(r => !set.has(r.id))).forEach(g => tampilNotifRequest(g));
+  localStorage.setItem(REQ_NOTIF_KEY, JSON.stringify([...new Set([...sudah, ...semuaId])].slice(-500)));
+}
+function tampilNotifRequest(g) {
+  const judul = g.rows.length + ' orang meminta barang mirip', isi = '"' + g.judul + '" — buka menu Request barang untuk menindaklanjuti.';
+  if ('Notification' in window && Notification.permission === 'granted') {
+    const opsi = {body: isi, icon: 'icons/icon-192.png', badge: 'icons/favicon-32.png', tag: 'req-' + g.rows[0].id, data: {url: location.href.split('#')[0] + '#request'}};
+    (navigator.serviceWorker && navigator.serviceWorker.controller ? navigator.serviceWorker.ready.then(reg => reg.showNotification(judul, opsi)) : Promise.reject())
+      .catch(() => { try { new Notification(judul, opsi); } catch {} });
+  }
+  const t = document.createElement('div');
+  t.className = 'req-toast'; t.setAttribute('role', 'alert');
+  t.innerHTML = `<span>🔔</span><div><b>${esc(judul)}</b><br>"${esc(g.judul)}"<br><a href="#request">Lihat request</a></div><button type="button" aria-label="Tutup">✕</button>`;
+  t.addEventListener('click', e => { if (e.target.closest('button,a')) t.remove(); });
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 15000);
+}
+const waNomor = k => { let d = String(k || '').replace(/[^\d]/g, ''); if (d.startsWith('0')) d = '62' + d.slice(1); else if (d.startsWith('8')) d = '62' + d; return d.length >= 9 ? d : ''; };
+const waktuReq = w => { const d = new Date(w); return isNaN(d) ? '' : d.toLocaleString('id-ID', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}); };
+function renderRequest() {
+  if ($('viewRequest').hidden) return;
+  $('reqBatasTxt').textContent = reqBatas;
+  const bisa = mode === 'server';
+  $('reqNotif').hidden = !('Notification' in window) || Notification.permission !== 'default';
+  $('reqHint').hidden = bisa && !reqGagal;
+  $('reqHint').innerHTML = !bisa
+    ? 'Request barang tersimpan lewat <b>Server sinkron</b>. Hubungkan server dulu.<span class="spacer"></span><button type="button" class="small" data-open-server>Hubungkan server</button>'
+    : 'Gagal membaca request: ' + esc(reqGagal);
+  if (!reqData) { $('reqList').innerHTML = bisa && !reqGagal ? '<div class="empty">Memuat request…</div>' : ''; $('reqInfo').textContent = ''; return; }
+  const f = $('reqFilter').value;
+  const rows = reqData.filter(r => f === 'buka' ? reqBuka(r) : !f || r.status === f);
+  const grup = kelompokRequest(rows);
+  $('reqInfo').textContent = reqData.length ? rows.length + ' request dalam ' + grup.length + ' kelompok · ' + reqData.filter(reqBuka).length + ' perlu ditindaklanjuti' : '';
+  const katalog = $('navKatalog').href;
+  $('reqList').innerHTML = !reqData.length ? '<div class="empty">Belum ada request. Request dari pembeli muncul di sini setelah mereka mengisi form di Katalog (bagikan link katalog lewat menu Bagikan katalog).</div>'
+    : !grup.length ? '<div class="empty">Tidak ada request di filter ini.</div>'
+    : grup.map(g => {
+      const ids = g.rows.map(r => r.id).join(','), panas = g.buka.length >= reqBatas, totalJml = sum(g.rows.map(r => Number(r.jumlah) || 0));
+      return `<div class="req-grp${panas ? ' panas' : ''}">
+        <div class="req-top"><h3>${esc(g.judul)}</h3><span class="req-jml">${panas ? '🔥 ' : ''}${g.rows.length} orang${totalJml ? ' · ' + totalJml + ' pcs' : ''}</span>
+          <select data-req-status="${esc(ids)}" aria-label="Ubah status kelompok"><option value="">Ubah status…</option><option>Diproses</option><option>Sudah tersedia</option><option>Ditolak</option><option>Baru</option></select>
+          <button type="button" class="small" data-req-tambah="${esc(g.judul)}" title="Tambah ke List Barang">+ List Barang</button>
+          <button type="button" class="ghost small" data-req-hapus="${esc(ids)}">Hapus</button></div>
+        <div class="req-items">${g.rows.slice().reverse().map(r => {
+          const wa = waNomor(r.kontak), pesan = 'Halo' + (r.nama ? ' ' + r.nama : '') + ', ini Gatar Gear. Barang yang kamu request ("' + r.barang + '") ' + (r.status === 'Sudah tersedia' ? 'sudah tersedia di toko.' : 'sedang kami carikan.') + ' Katalog: ' + katalog;
+          return `<div class="req-it"><div><span class="rb">${esc(r.barang)}</span>${r.jumlah ? ' × ' + esc(r.jumlah) : ''}</div>
+            <div class="rk">${esc(r.nama || 'Tanpa nama')}${r.kontak ? ' · ' + esc(r.kontak) : ''}</div>
+            <div class="ra"><span class="tag ${r.status === 'Sudah tersedia' ? 'ok' : r.status === 'Ditolak' ? 'bad' : r.status === 'Diproses' ? '' : 'warn'}">${esc(r.status || 'Baru')}</span>${wa ? `<a href="https://wa.me/${wa}?text=${encodeURIComponent(pesan)}" target="_blank" rel="noopener">Kabari WA</a>` : ''}<span class="rw">${esc(waktuReq(r.waktu))}</span></div>
+            ${r.catatan ? `<div class="rc">Catatan: ${esc(r.catatan)}</div>` : ''}</div>`;
+        }).join('')}</div></div>`;
+    }).join('');
+}
+$('reqFilter').addEventListener('change', renderRequest);
+$('reqReload').addEventListener('click', () => muatRequest(true));
+$('reqNotif').addEventListener('click', async () => {
+  const hasil = await Notification.requestPermission();
+  $('reqMsg').textContent = hasil === 'granted' ? 'Notifikasi aktif. Kamu akan diberi tahu saat ' + reqBatas + ' orang atau lebih meminta barang yang mirip (selama aplikasi terbuka; email tetap dikirim walau aplikasi tertutup).' : 'Notifikasi tidak diizinkan. Kamu masih dapat notifikasi di dalam aplikasi dan lewat email.';
+  $('reqMsg').className = 'msg'; renderRequest();
+});
+$('reqList').addEventListener('change', async e => {
+  const sel = e.target.closest('[data-req-status]'); if (!sel || !sel.value) return;
+  const ids = sel.dataset.reqStatus.split(','), status = sel.value; sel.disabled = true;
+  try {
+    await db.call({action: 'request-ubah', ids, status});
+    reqData.forEach(r => { if (ids.includes(r.id)) r.status = status; });
+    $('reqMsg').textContent = ids.length + ' request ditandai "' + status + '".'; $('reqMsg').className = 'msg';
+    cekNotifRequest(); renderRequest();
+  } catch (err) { sel.disabled = false; $('reqMsg').textContent = 'Gagal mengubah status: ' + (err.message || err); $('reqMsg').className = 'msg err'; }
+});
+$('reqList').addEventListener('click', async e => {
+  const t = e.target.closest('[data-req-tambah]');
+  if (t) { location.hash = '#barang'; setTimeout(() => { bukaTambah('', 'sparepart'); const f = $('tambahForm'); f.nama.value = t.dataset.reqTambah; f.nama.dispatchEvent(new Event('input')); }, 400); return; }
+  const h = e.target.closest('[data-req-hapus]'); if (!h) return;
+  const ids = h.dataset.reqHapus.split(',');
+  if (!confirm('Hapus ' + ids.length + ' request ini dari spreadsheet?')) return;
+  h.disabled = true;
+  try {
+    await db.call({action: 'request-hapus', ids});
+    reqData = reqData.filter(r => !ids.includes(r.id));
+    $('reqMsg').textContent = ids.length + ' request dihapus.'; $('reqMsg').className = 'msg';
+    cekNotifRequest(); renderRequest();
+  } catch (err) { h.disabled = false; $('reqMsg').textContent = 'Gagal menghapus: ' + (err.message || err); $('reqMsg').className = 'msg err'; }
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'server') muatRequest(); });
+
 // ===== Bagikan katalog (link hanya-lihat; tidak pernah memuat kode akses) =====
+// Link Katalog di menu ikut membawa server (untuk form request), tanpa kode akses
+function updateNavKatalog() {
+  const c = serverCfg.get(), u = new URL('katalog.html', location.href);
+  u.hash = ''; u.search = '';
+  if (c) u.searchParams.set('s', c.url);
+  $('navKatalog').href = u.toString();
+}
+updateNavKatalog();
 function linkKatalog() {
   const u = new URL('katalog.html', location.href);
   u.hash = ''; u.search = '';
