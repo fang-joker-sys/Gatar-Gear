@@ -116,6 +116,7 @@ a.kpi-link:hover{border-color:var(--accent)}
 /* Sel tabel yang bisa diedit (harga & stok) */
 .cell-in{width:112px;text-align:right;padding:4px 7px;border:1px solid #e4e4e7;border-radius:7px;background:#fff;font-variant-numeric:tabular-nums}
 .cell-in.stok-in{width:56px;text-align:center}
+.cell-in.id-in{width:80px;text-align:left;text-transform:uppercase;font-weight:600}
 .cell-in:hover{border-color:#a1a1aa}
 .cell-in:focus{border-color:var(--accent);outline:2px solid var(--accent-soft)}
 .cell-in.saving{border-color:var(--accent);background:var(--accent-soft)}
@@ -811,7 +812,7 @@ function renderSheet() {
   const grup = [];
   view.forEach(r => { const g = r.jenis || 'Tanpa jenis'; let x = grup.find(y => y.g === g); if (!x) grup.push(x = {g, rows: []}); x.rows.push(r); });
   const barisItem = r => `<tr>
-      <td>${esc(r.id) || '-'}</td>
+      <td>${editable ? `<input class="cell-in id-in" data-k="${esc(keyOf(r))}" data-f="id" value="${esc(r.id)}" placeholder="-" maxlength="20" autocomplete="off" spellcheck="false" aria-label="ID item ${esc(r.nama)}">` : (esc(r.id) || '-')}</td>
       <td>${esc(r.nama) || '-'}${showSumber ? `<br><span class="sub">${esc(r.sumber)}</span>` : ''}</td>
       <td>${esc(r.jenis) || '-'}</td>
       <td class="num">${cellHarga(r, 'beli')}</td><td class="num">${cellHarga(r, 'jual')}</td>
@@ -862,7 +863,7 @@ const list = $('sheetList');
 list.addEventListener('focusin', e => {
   const el = e.target.closest('.cell-in'); if (!el) return;
   el.dataset.awal = el.value;
-  if (el.dataset.f !== 'stok') el.value = el.value.replace(/[^\d]/g, '');
+  if (el.dataset.f === 'beli' || el.dataset.f === 'jual') el.value = el.value.replace(/[^\d]/g, '');
   setTimeout(() => el.select(), 0);
 });
 list.addEventListener('keydown', e => {
@@ -874,6 +875,17 @@ list.addEventListener('focusout', async e => {
   const el = e.target.closest('.cell-in'); if (!el) return;
   const r = findRow(el.dataset.k), f = el.dataset.f;
   const batal = el.dataset.batal; delete el.dataset.batal;
+  if (f === 'id') {
+    const id = el.value.trim().toUpperCase().replace(/\s+/g, '');
+    el.value = id;
+    if (r && !batal && id !== (r.id || '')) {
+      const kembar = SHEETS.flatMap(sh => sheetData[sh.key] || []).filter(x => x !== r && x.id && x.id.toUpperCase() === id);
+      if (kembar.length && !confirm('ID "' + id + '" sudah dipakai oleh "' + kembar[0].nama + '". Tetap pakai ID yang sama?')) { el.value = r.id || ''; }
+      else await simpanBarang(r, {id}, el);
+    }
+    if (pendingRender && !list.contains(document.activeElement)) renderSheet();
+    return;
+  }
   const v = angka(el.value);
   if (f !== 'stok') el.value = ribuan(v);
   if (r && !batal && String(v) !== String(r[f] ?? '')) {
@@ -922,6 +934,11 @@ bf.addEventListener('submit', async e => {
   ['beli', 'jual', 'stok', 'best'].forEach(f => { const v = angka(bf[f].value); if (String(v) !== String(r[f] ?? '')) data[f] = v; });
   if (bf.status.value !== bf.status.dataset.awal) data.status = bf.status.value;
   if (!data.nama && 'nama' in data) return bfSay('Nama item wajib diisi.', true);
+  if ('id' in data) {
+    data.id = data.id.toUpperCase().replace(/\s+/g, '');
+    const kembar = SHEETS.flatMap(sh => sheetData[sh.key] || []).filter(x => x !== r && x.id && x.id.toUpperCase() === data.id);
+    if (data.id && kembar.length && !confirm('ID "' + data.id + '" sudah dipakai oleh "' + kembar[0].nama + '". Tetap pakai ID yang sama?')) return;
+  }
   if (!Object.keys(data).length) { $('barangDlg').close(); return; }
   $('barangSimpan').disabled = true; bfSay('Menyimpan ke spreadsheet…');
   const ok = await simpanBarang(r, data);
