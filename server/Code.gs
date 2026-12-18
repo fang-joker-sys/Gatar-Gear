@@ -6,7 +6,8 @@
  * backup di Google Drive. Semua perangkat yang terhubung memakai data yang sama.
  *
  * Server ini juga dipakai tab "List Barang & Stok" di website untuk mengubah
- * harga beli, harga jual, stok, dan item di spreadsheet "Gatar Gear - Product".
+ * harga beli, harga jual, stok, dan item di spreadsheet "Gatar Gear - Product",
+ * serta menyimpan foto barang ke folder "Gatar Gear - Foto Barang" di Google Drive.
  *
  * Cara pasang: lihat server/README.md di repo Gatar-Gear.
  */
@@ -34,6 +35,7 @@ const ANGKA_BARANG = {beli: true, jual: true, stok: true, best: true};
 function siapkan() {
   Object.keys(KOLEKSI).forEach(sheetUntuk);
   Object.keys(PRODUK_SHEET).forEach(sheetBarang); // memastikan izin ke spreadsheet list barang
+  folderFoto(); // memastikan izin Google Drive untuk foto barang
   if (KODE_AKSES === 'GANTI-KODE-INI' || KODE_AKSES.length < 8) {
     throw new Error('Ganti KODE_AKSES di baris atas dengan kode rahasia minimal 8 karakter, lalu Run lagi.');
   }
@@ -51,6 +53,8 @@ function tangani(req) {
   try {
     // Katalog publik: tanpa kode akses, hanya kolom KOLOM_KATALOG (harga beli tidak dikirim).
     if (req.action === 'katalog') return keluar({ok: true, data: bacaKatalog()});
+    // Foto untuk PDF katalog: hanya file di folder foto barang.
+    if (req.action === 'foto') return keluar({ok: true, data: ambilFoto(req.id)});
     if (KODE_AKSES === 'GANTI-KODE-INI') return keluar({ok: false, error: 'Server belum disiapkan: KODE_AKSES belum diganti.'});
     if (String(req.kode || '') !== KODE_AKSES) return keluar({ok: false, error: 'Kode akses salah.'});
     const aksi = req.action || 'semua';
@@ -67,6 +71,8 @@ function tangani(req) {
       else if (aksi === 'barang-ubah') { ubahBarang(req.sheet, req.row, req.nama, req.data); return keluar({ok: true}); }
       else if (aksi === 'barang-tambah') { return keluar({ok: true, row: tambahBarang(req.sheet, req.data)}); }
       else if (aksi === 'barang-hapus') { hapusBarang(req.sheet, req.row, req.nama); return keluar({ok: true}); }
+      else if (aksi === 'barang-foto') { const url = simpanFoto(req.sheet, req.row, req.nama, req.data, req.mime); naikkanVersi(); return keluar({ok: true, url: url}); }
+      else if (aksi === 'barang-foto-hapus') { hapusFoto(req.sheet, req.row, req.nama); naikkanVersi(); return keluar({ok: true}); }
       else if (aksi === 'impor') {
         const data = req.data || {};
         Object.keys(data).forEach(col => Object.keys(data[col] || {}).forEach(id => tulis(col, id, data[col][id], false)));
@@ -265,4 +271,82 @@ function tambahBarang(key, data) {
 function hapusBarang(key, row, nama) {
   const s = sheetBarang(key);
   s.sh.deleteRow(cekBaris(s, row, nama));
+}
+
+// ===== Foto barang (Google Drive) =====
+const NAMA_FOLDER_FOTO = 'Gatar Gear - Foto Barang';
+const MAKS_FOTO = 5 * 1024 * 1024;
+
+function folderFoto() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('folderFoto');
+  if (id) {
+    try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {}
+  }
+  const ada = DriveApp.getFoldersByName(NAMA_FOLDER_FOTO);
+  const folder = ada.hasNext() ? ada.next() : DriveApp.createFolder(NAMA_FOLDER_FOTO);
+  props.setProperty('folderFoto', folder.getId());
+  return folder;
+}
+
+function idDrive(url) {
+  const m = String(url || '').match(/(?:\/d\/|[?&]id=)([\w-]{20,})/);
+  return m ? m[1] : '';
+}
+
+// File hanya dianggap milik website kalau ada di folder foto barang.
+function fileFoto(id) {
+  if (!id) return null;
+  try {
+    const file = DriveApp.getFileById(id);
+    const folderId = folderFoto().getId();
+    const parents = file.getParents();
+    while (parents.hasNext()) if (parents.next().getId() === folderId) return file;
+  } catch (e) {}
+  return null;
+}
+
+function kolomGambar(s) {
+  if (s.kol.gambar) return s.kol.gambar;
+  const c = s.sh.getLastColumn() + 1;
+  s.sh.getRange(1, c).setValue(KOLOM_BARANG.gambar).setFontWeight('bold');
+  s.kol.gambar = c;
+  return c;
+}
+
+function simpanFoto(key, row, nama, data, mime) {
+  mime = String(mime || 'image/jpeg');
+  if (!/^image\/(jpeg|png|webp)$/.test(mime)) throw new Error('Format foto harus JPG, PNG, atau WEBP.');
+  const bytes = Utilities.base64Decode(String(data || '').replace(/^data:[^,]*,/, ''));
+  if (!bytes.length) throw new Error('Foto kosong.');
+  if (bytes.length > MAKS_FOTO) throw new Error('Foto terlalu besar (maksimal 5 MB).');
+  const s = sheetBarang(key);
+  row = cekBaris(s, row, nama);
+  const kol = kolomGambar(s);
+  const id = s.kol.id ? teks(s.sh.getRange(row, s.kol.id).getValue()).trim() : '';
+  const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
+  const nm = ((id ? id + ' - ' : '') + String(nama || 'barang')).replace(/[\\/:*?"<>|]/g, ' ').slice(0, 90) + '.' + ext;
+  const file = folderFoto().createFile(Utilities.newBlob(bytes, mime, nm));
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  const lama = fileFoto(idDrive(s.sh.getRange(row, kol).getValue()));
+  const url = 'https://drive.google.com/file/d/' + file.getId() + '/view';
+  s.sh.getRange(row, kol).setValue(url);
+  if (lama && lama.getId() !== file.getId()) lama.setTrashed(true);
+  return url;
+}
+
+function hapusFoto(key, row, nama) {
+  const s = sheetBarang(key);
+  row = cekBaris(s, row, nama);
+  if (!s.kol.gambar) return;
+  const lama = fileFoto(idDrive(s.sh.getRange(row, s.kol.gambar).getValue()));
+  s.sh.getRange(row, s.kol.gambar).setValue('');
+  if (lama) lama.setTrashed(true);
+}
+
+function ambilFoto(id) {
+  const file = fileFoto(String(id || ''));
+  if (!file) throw new Error('Foto tidak ditemukan.');
+  const blob = file.getBlob();
+  return {mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes())};
 }

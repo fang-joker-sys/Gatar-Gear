@@ -20,6 +20,28 @@ header{background:#0a0a0b;border-bottom:1px solid var(--line);position:sticky;to
 header .in{max-width:1400px;margin:auto;padding:12px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;color:#fff;text-decoration:none}
 .logo .mark{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--accent);color:#111;font-size:14px;font-weight:800}
+.aksi{display:flex;gap:8px}
+.aksi button{padding:7px 12px;font-size:14px;font-weight:600;background:var(--accent);border-color:var(--accent);color:#111;cursor:pointer}
+.aksi button.ghost{background:transparent;color:#fff;border-color:var(--line)}
+.aksi button:hover{background:var(--accent-strong);border-color:var(--accent-strong);color:#fff}
+.aksi button:disabled{opacity:.6;cursor:progress}
+dialog{border:0;border-radius:14px;padding:0;width:min(480px,94vw);background:#fff;color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+dialog::backdrop{background:rgba(0,0,0,.65)}
+.dlg{padding:20px;display:grid;gap:12px}
+.dlg h2{margin:0;font-size:19px}
+.dlg h3{margin:6px 0 0;font-size:14px}
+.dlg p{margin:0;font-size:13px;color:var(--ink-muted)}
+.dlg input{background:#fff;color:var(--ink);border-color:#d4d4d8;font-size:13px}
+.dlg .baris{display:flex;gap:8px;flex-wrap:wrap}
+.dlg .baris input{flex:1 1 200px}
+.dlg button,.dlg a.btn{padding:8px 12px;border-radius:8px;border:1px solid #d4d4d8;background:#fff;color:var(--ink);font:inherit;font-size:14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.dlg button.utama{background:var(--accent);border-color:var(--accent);color:#111;font-weight:600}
+.dlg button:hover,.dlg a.btn:hover{border-color:var(--accent);color:var(--accent-strong)}
+.dlg button.utama:hover{background:var(--accent-strong);color:#fff}
+.dlg button:disabled{opacity:.6;cursor:progress}
+.dlg .msg{font-size:13px;color:var(--ok);min-height:1em}
+.dlg .msg.err{color:var(--bad)}
+.dlg .tutup{justify-content:flex-end}
 .upd{margin-left:auto;color:var(--muted);font-size:12px;display:flex;align-items:center;gap:6px}
 .dot{width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block}
 .dot.off{background:#ef4444}
@@ -61,13 +83,24 @@ main{max-width:1400px;margin:auto;padding:4px 20px 30px}
 footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-size:12px}
 .skel{height:300px;border-radius:14px;background:linear-gradient(90deg,var(--panel) 25%,var(--panel-2) 50%,var(--panel) 75%);background-size:200% 100%;animation:sk 1.2s infinite}
 @keyframes sk{to{background-position:-200% 0}}
+@media print{
+  body{background:#fff;color:#000}
+  header,.tools,footer,dialog,.hero p{display:none!important}
+  .hero{padding:0 0 8px}.hero h1{color:#000}
+  main{padding:0}.info{color:#333}
+  .grid{grid-template-columns:repeat(4,1fr);gap:8px}
+  .item{box-shadow:none;border:1px solid #ddd;break-inside:avoid}
+}
 @media (max-width:600px){
+  .aksi{width:100%}.aksi button{flex:1}
+  .upd{margin-left:auto}
   .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .body{padding:10px}
   .nama{font-size:14px}
   .harga{font-size:16px}
   .hero h1{font-size:20px}
-  .tools{top:57px}
+  header{position:static}
+  .tools{top:0}
 }
 @media (min-width:1024px) and (orientation:landscape){
   .grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
@@ -78,6 +111,10 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
 <header><div class="in">
   <span class="logo"><span class="mark">GG</span>Gatar Gear</span>
   <span class="upd" id="upd"></span>
+  <div class="aksi">
+    <button type="button" id="btnPdf" class="ghost" title="Simpan katalog (sesuai filter) sebagai file PDF">⬇ Simpan PDF</button>
+    <button type="button" id="btnShare" title="Bagikan link atau PDF katalog">Bagikan</button>
+  </div>
 </div></header>
 
 <div class="hero">
@@ -103,8 +140,23 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
   <p class="info" id="info">Memuat katalog…</p>
   <div class="grid" id="grid"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
 </main>
+<dialog id="shareDlg">
+  <div class="dlg">
+    <h2>Bagikan katalog</h2>
+    <h3>Link katalog</h3>
+    <p>Yang membuka link ini melihat harga jual dan stok terbaru.</p>
+    <div class="baris"><input id="shLink" readonly aria-label="Link katalog"><button type="button" class="utama" id="shCopy">Salin link</button></div>
+    <div class="baris"><a class="btn" id="shWa" target="_blank" rel="noopener">Kirim via WhatsApp</a><button type="button" id="shNative" hidden>Bagikan link…</button></div>
+    <h3>File PDF</h3>
+    <p id="pdfKet">PDF berisi barang sesuai filter yang sedang dipilih.</p>
+    <div class="baris"><button type="button" class="utama" id="shPdf">Bagikan PDF</button><button type="button" id="shPdfDl">Unduh PDF</button><button type="button" id="shPrint">Cetak</button></div>
+    <div class="msg" id="shMsg" role="status"></div>
+    <div class="baris tutup"><button type="button" id="shClose">Tutup</button></div>
+  </div>
+</dialog>
 <footer>Gatar Gear · Harga dapat berubah sewaktu-waktu. Hubungi toko untuk memastikan ketersediaan.</footer>
 
+<script src="ikon.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -115,37 +167,7 @@ const SHEETS = [{key: 'sparepart', name: 'List Barang Sparepart'}, {key: 'elektr
 const SERVER = /^https:\/\/script\.google(usercontent)?\.com\//.test(params.get('s') || '') ? params.get('s') : '';
 const HANYA = SHEETS.some(s => s.key === params.get('sheet')) ? params.get('sheet') : '';
 const STOK_RINGKAS = params.get('stok') === 'ringkas';
-let items = [], jenisAktif = '', updated = null;
-
-// Ikon per jenis barang (dipakai kalau belum ada foto)
-const IKON = {
-  oli: '<path d="M22 14h14l4 6v34a4 4 0 0 1-4 4H22a4 4 0 0 1-4-4V20z"/><path d="M26 8h8v6h-8z"/><path d="M40 22l8-4 4 6-12 6"/><path d="M24 34h12M24 42h12"/>',
-  gear: '<circle cx="32" cy="32" r="9"/><path d="M32 6v8M32 50v8M6 32h8M50 32h8M13.6 13.6l5.7 5.7M44.7 44.7l5.7 5.7M13.6 50.4l5.7-5.7M44.7 19.3l5.7-5.7"/><circle cx="32" cy="32" r="18"/>',
-  accu: '<rect x="8" y="18" width="48" height="34" rx="4"/><path d="M16 12h8v6h-8zM40 12h8v6h-8z"/><path d="M17 32h8M21 28v8M39 32h8"/>',
-  sparepart: '<path d="M40 8a12 12 0 0 0-11 16L10 43a5 5 0 0 0 7 7l19-19a12 12 0 0 0 16-11l-7 7-7-2-2-7z"/>',
-  ban: '<circle cx="32" cy="32" r="24"/><circle cx="32" cy="32" r="12"/><circle cx="32" cy="32" r="3"/><path d="M32 8v6M32 50v6M8 32h6M50 32h6M15 15l4 4M45 45l4 4M15 49l4-4M45 19l4-4"/>',
-  pilox: '<rect x="20" y="20" width="22" height="38" rx="4"/><path d="M24 20v-6h14v6M28 14V8h6"/><path d="M40 10l6-2M40 6l6-4M40 14l6 2"/><path d="M20 32h22"/>',
-  lampu: '<path d="M32 6a16 16 0 0 0-9 29c2 2 3 4 3 7v4h12v-4c0-3 1-5 3-7A16 16 0 0 0 32 6z"/><path d="M26 52h12M28 58h8"/>',
-  kabel: '<path d="M10 50c10 0 10-14 22-14s12-14 22-14"/><rect x="44" y="12" width="12" height="14" rx="2"/><path d="M48 6v6M52 6v6"/><circle cx="10" cy="50" r="4"/>',
-  saklar: '<rect x="14" y="8" width="36" height="48" rx="5"/><rect x="24" y="20" width="16" height="24" rx="3"/><path d="M24 32h16"/>',
-  fitting: '<path d="M22 8h20v10H22z"/><path d="M20 18h24l-4 16H24z"/><path d="M26 34h12v10a6 6 0 0 1-12 0z"/><path d="M27 40h10"/>',
-  mcb: '<rect x="18" y="6" width="28" height="52" rx="3"/><rect x="26" y="22" width="12" height="18" rx="2"/><path d="M26 30h12M32 6v8M32 50v8"/>',
-  tambahan: '<rect x="10" y="22" width="44" height="26" rx="5"/><circle cx="24" cy="35" r="4"/><circle cx="40" cy="35" r="4"/><path d="M20 14v8M44 14v8"/>',
-  lain: '<path d="M8 20l24-12 24 12v24L32 56 8 44z"/><path d="M8 20l24 12 24-12M32 32v24"/>',
-};
-const ikonJenis = j => {
-  const k = String(j || '').toLowerCase();
-  const key = Object.keys(IKON).find(x => k.includes(x)) || (k.includes('aki') ? 'accu' : 'lain');
-  return `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IKON[key]}</svg>`;
-};
-
-// Link foto: link Google Drive diubah ke link gambar langsung
-function urlGambar(u) {
-  u = String(u || '').trim();
-  if (!/^https:\/\//i.test(u)) return '';
-  const m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{20,})/);
-  return m ? 'https://lh3.googleusercontent.com/d/' + m[1] + '=w600' : u;
-}
+let items = [], jenisAktif = '', updated = null, lastView = [];
 
 function fetchGviz(name) {
   return new Promise((resolve, reject) => {
@@ -202,6 +224,7 @@ function render() {
   if (urut === 'nama') view = [...view].sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
   if (urut === 'murah') view = [...view].sort((a, b) => harga(a) - harga(b));
   if (urut === 'mahal') view = [...view].sort((a, b) => (harga(b) === Infinity ? -1 : harga(b)) - (harga(a) === Infinity ? -1 : harga(a)));
+  lastView = view;
   $('info').textContent = view.length + ' barang' + (jenisAktif ? ' · ' + jenisAktif : '') + (ada ? ' · hanya yang tersedia' : '');
   $('grid').innerHTML = view.length ? view.map(r => {
     const ok = tersedia(r), img = urlGambar(r.gambar);
@@ -221,6 +244,181 @@ function render() {
   // Foto gagal dimuat: ganti dengan ikon jenis
   $('grid').querySelectorAll('img').forEach(im => im.addEventListener('error', () => { im.outerHTML = ikonJenis(im.dataset.j); }, {once: true}));
 }
+
+
+// ===== PDF katalog & bagikan =====
+const tglIni = () => new Date().toLocaleDateString('id-ID', {day: 'numeric', month: 'long', year: 'numeric'});
+const ketFilter = () => [jenisAktif, $('cari').value.trim() && 'cari "' + $('cari').value.trim() + '"', $('adaSaja').checked && 'hanya yang tersedia'].filter(Boolean).join(' · ');
+let jspdfMuat = null;
+function muatJsPDF() {
+  if (window.jspdf) return Promise.resolve(window.jspdf);
+  return jspdfMuat = jspdfMuat || new Promise((ok, gagal) => {
+    const el = document.createElement('script'); el.src = 'vendor/jspdf.umd.min.js';
+    el.onload = () => window.jspdf ? ok(window.jspdf) : gagal(new Error('PDF tidak bisa dibuat'));
+    el.onerror = () => { jspdfMuat = null; gagal(new Error('Pembuat PDF gagal dimuat. Periksa internet lalu coba lagi.')); };
+    document.head.appendChild(el);
+  });
+}
+function muatGambar(src, cors) {
+  return new Promise((ok, gagal) => {
+    const im = new Image(); if (cors) im.crossOrigin = 'anonymous';
+    const t = setTimeout(() => gagal(new Error('timeout')), 10000);
+    im.onload = () => { clearTimeout(t); ok(im); }; im.onerror = () => { clearTimeout(t); gagal(new Error('gagal')); };
+    im.referrerPolicy = 'no-referrer'; im.src = src;
+  });
+}
+// Ubah gambar jadi JPEG persegi (dipotong tengah) untuk PDF
+function keJpeg(im, latar) {
+  const N = 360, cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const ctx = cv.getContext('2d'); ctx.fillStyle = latar || '#ffffff'; ctx.fillRect(0, 0, N, N);
+  const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, sc = N / Math.min(w, h);
+  ctx.drawImage(im, (N - w * sc) / 2, (N - h * sc) / 2, w * sc, h * sc);
+  return cv.toDataURL('image/jpeg', 0.82);
+}
+const ikonCache = {};
+async function ikonJpeg(jenis) {
+  const key = String(jenis || '').toLowerCase();
+  if (ikonCache[key]) return ikonCache[key];
+  const svg = ikonJenis(jenis).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" color="#f97316" ');
+  const im = await muatGambar('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
+  const N = 360, cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const ctx = cv.getContext('2d'), g = ctx.createRadialGradient(N * .3, N * .25, 10, N * .5, N * .5, N * .8);
+  g.addColorStop(0, '#2d2f35'); g.addColorStop(1, '#17181b'); ctx.fillStyle = g; ctx.fillRect(0, 0, N, N);
+  ctx.drawImage(im, N * .27, N * .27, N * .46, N * .46);
+  return ikonCache[key] = cv.toDataURL('image/jpeg', 0.85);
+}
+async function fotoJpeg(r) {
+  const src = urlGambar(r.gambar);
+  if (src) {
+    try { return keJpeg(await muatGambar(src, true)); } catch {}
+    const id = (String(r.gambar).match(/(?:\/d\/|[?&]id=)([\w-]{20,})/) || [])[1];
+    if (SERVER && id) {
+      try {
+        const j = await (await fetch(SERVER, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({action: 'foto', id})})).json();
+        if (j.ok) return keJpeg(await muatGambar('data:' + j.data.mime + ';base64,' + j.data.data));
+      } catch {}
+    }
+  }
+  return ikonJpeg(r.jenis);
+}
+let pdfCache = null;
+async function buatPdf(onProgres) {
+  const daftar = lastView.slice(), sig = JSON.stringify(daftar.map(r => [r.id, r.nama, r.jual, r.stok, r.gambar])) + STOK_RINGKAS;
+  if (pdfCache && pdfCache.sig === sig) return pdfCache.file;
+  if (!daftar.length) throw new Error('Tidak ada barang untuk dibuat PDF.');
+  const {jsPDF} = await muatJsPDF();
+  const gambar = new Array(daftar.length); let selesai = 0;
+  for (let i = 0; i < daftar.length; i += 6) {
+    await Promise.all(daftar.slice(i, i + 6).map(async (r, j) => { gambar[i + j] = await fotoJpeg(r).catch(() => null); onProgres && onProgres(++selesai, daftar.length); }));
+  }
+  const doc = new jsPDF({unit: 'mm', format: 'a4'});
+  const PW = 210, PH = 297, M = 12, COLS = 4, GAP = 5, CW = (PW - 2 * M - (COLS - 1) * GAP) / COLS, IMG = CW, CH = IMG + 19;
+  const oranye = [234, 88, 12], abu = [107, 111, 120], tinta = [26, 27, 31];
+  let y = 0, hal = 0;
+  const halamanBaru = () => {
+    if (hal) doc.addPage();
+    hal++;
+    if (hal === 1) {
+      doc.setFillColor(17, 18, 20); doc.rect(0, 0, PW, 30, 'F');
+      doc.setFillColor(249, 115, 22); doc.roundedRect(M, 8, 14, 14, 2, 2, 'F');
+      doc.setTextColor(17, 17, 17); doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text('GG', M + 7, 16.6, {align: 'center'});
+      doc.setTextColor(255, 255, 255); doc.setFontSize(17); doc.text('Katalog Gatar Gear', M + 19, 15);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(200, 202, 207);
+      doc.text('Sparepart motor & elektronik · harga & stok per ' + tglIni(), M + 19, 21);
+      const ket = ketFilter();
+      doc.text(daftar.length + ' barang' + (ket ? ' · ' + ket : ''), PW - M, 21, {align: 'right'});
+      y = 38;
+    } else {
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...abu);
+      doc.text('Katalog Gatar Gear · ' + tglIni(), M, 10); y = 15;
+    }
+  };
+  halamanBaru();
+  daftar.forEach((r, i) => {
+    const col = i % COLS;
+    if (col === 0 && i > 0) y += CH + GAP;
+    if (col === 0 && y + CH > PH - 14) halamanBaru();
+    const x = M + col * (CW + GAP), ok = tersedia(r);
+    doc.setDrawColor(222, 222, 226); doc.setLineWidth(0.25); doc.roundedRect(x, y, CW, CH, 2.5, 2.5, 'S');
+    if (gambar[i]) doc.addImage(gambar[i], 'JPEG', x + 0.4, y + 0.4, IMG - 0.8, IMG - 0.8, undefined, 'FAST');
+    let ty = y + IMG + 4;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(6.5); doc.setTextColor(...abu);
+    doc.text([r.id, r.jenis].filter(Boolean).join(' · '), x + 2, ty);
+    doc.setFontSize(8.2); doc.setTextColor(...tinta);
+    let baris = doc.splitTextToSize(r.nama, CW - 4);
+    if (baris.length > 2) { baris = baris.slice(0, 2); baris[1] = baris[1].replace(/\s*\S{0,3}$/, '') + '...'; }
+    doc.text(baris, x + 2, ty + 3.6, {lineHeightFactor: 1.1});
+    ty = y + CH - 2.4;
+    const kosong = r.jual === '' || r.jual == null || isNaN(Number(r.jual));
+    doc.setFontSize(kosong ? 7 : 9.5); doc.setTextColor(...(kosong ? abu : oranye));
+    doc.text(kosong ? 'Tanya toko' : rp(r.jual), x + 2, ty);
+    const st = ok ? (STOK_RINGKAS || r.stok === '' || r.stok == null ? 'Tersedia' : 'Stok ' + Number(r.stok).toLocaleString('id-ID')) : 'Habis';
+    doc.setFontSize(6.8); doc.setTextColor(...(ok ? [21, 128, 61] : [185, 28, 28]));
+    doc.text(st, x + CW - 2, ty, {align: 'right'});
+  });
+  const total = doc.getNumberOfPages(), link = location.href.split('#')[0];
+  for (let i = 1; i <= total; i++) {
+    doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...abu);
+    doc.text('Harga dapat berubah sewaktu-waktu. Katalog terbaru: ' + link, M, PH - 7, {maxWidth: PW - 2 * M - 20});
+    doc.text(i + ' / ' + total, PW - M, PH - 7, {align: 'right'});
+  }
+  const tgl = new Date(), nama = 'Katalog-Gatar-Gear-' + tgl.getFullYear() + '-' + String(tgl.getMonth() + 1).padStart(2, '0') + '-' + String(tgl.getDate()).padStart(2, '0') + '.pdf';
+  const file = new File([doc.output('blob')], nama, {type: 'application/pdf'});
+  pdfCache = {sig, file};
+  return file;
+}
+function unduh(file) {
+  const a = document.createElement('a'), u = URL.createObjectURL(file);
+  a.href = u; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 30000);
+}
+async function denganProgres(btn, label, kerja) {
+  const asli = btn.textContent; btn.disabled = true; btn.textContent = 'Menyiapkan…';
+  try { return await kerja((a, b) => { btn.textContent = label + ' ' + Math.round(a / b * 100) + '%'; }); }
+  finally { btn.disabled = false; btn.textContent = asli; }
+}
+const shSay = (t, err) => { $('shMsg').textContent = t; $('shMsg').className = 'msg' + (err ? ' err' : ''); };
+$('btnPdf').addEventListener('click', async () => {
+  try { unduh(await denganProgres($('btnPdf'), 'Membuat PDF', buatPdf)); }
+  catch (e) { alert(e.message || e); }
+});
+$('shPdfDl').addEventListener('click', async () => {
+  try { unduh(await denganProgres($('shPdfDl'), 'Membuat', buatPdf)); shSay('PDF tersimpan di folder Unduhan.'); }
+  catch (e) { shSay(e.message || String(e), true); }
+});
+$('shPdf').addEventListener('click', async () => {
+  const siap = pdfCache && pdfCache.sig === JSON.stringify(lastView.map(r => [r.id, r.nama, r.jual, r.stok, r.gambar])) + STOK_RINGKAS;
+  let file;
+  try { file = await denganProgres($('shPdf'), 'Membuat', buatPdf); } catch (e) { return shSay(e.message || String(e), true); }
+  if (!(navigator.canShare && navigator.canShare({files: [file]}))) {
+    unduh(file);
+    return shSay('Perangkat ini belum bisa membagikan file langsung. PDF sudah diunduh, lampirkan dari folder Unduhan ke WhatsApp/email.');
+  }
+  try { await navigator.share({files: [file], title: 'Katalog Gatar Gear', text: 'Katalog Gatar Gear: harga & stok per ' + tglIni()}); shSay(''); }
+  catch (e) {
+    if (e.name === 'AbortError') return;
+    // Browser menolak karena pembuatan PDF terlalu lama: PDF sudah siap, tinggal ketuk lagi.
+    shSay(siap ? 'Gagal membagikan: ' + (e.message || e) : 'PDF sudah siap. Ketuk "Bagikan PDF" sekali lagi.', siap);
+  }
+});
+$('shPrint').addEventListener('click', () => { $('shareDlg').close(); setTimeout(() => print(), 100); });
+$('btnShare').addEventListener('click', () => {
+  const link = location.href.split('#')[0];
+  $('shLink').value = link;
+  $('shWa').href = 'https://wa.me/?text=' + encodeURIComponent('Katalog Gatar Gear (harga & stok terbaru): ' + link);
+  $('shNative').hidden = !navigator.share;
+  const ket = ketFilter();
+  $('pdfKet').textContent = 'PDF berisi ' + lastView.length + ' barang' + (ket ? ' (' + ket + ')' : '') + ' sesuai filter yang sedang dipilih, lengkap dengan foto, harga jual, dan stok.';
+  shSay('');
+  $('shareDlg').showModal();
+});
+$('shCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('shLink').value); } catch { $('shLink').select(); document.execCommand('copy'); }
+  shSay('Link disalin.');
+});
+$('shLink').addEventListener('focus', e => e.target.select());
+$('shNative').addEventListener('click', () => navigator.share({title: 'Katalog Gatar Gear', text: 'Harga & stok terbaru Gatar Gear', url: $('shLink').value}).catch(() => {}));
+$('shClose').addEventListener('click', () => $('shareDlg').close());
 
 $('chips').addEventListener('click', e => { const b = e.target.closest('[data-j]'); if (b) { jenisAktif = b.dataset.j; render(); } });
 $('cari').addEventListener('input', render);
