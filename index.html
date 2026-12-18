@@ -126,6 +126,16 @@ a.kpi-link:hover{border-color:var(--accent)}
 .edit-hint{background:var(--accent-soft);border:1px solid #fed7aa;border-radius:10px;padding:8px 12px;font-size:13px;color:#7c2d12;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .edit-hint .spacer{flex:1}
 details.tambah{border-top:1px dashed #d9d9de;padding-top:10px}
+.filters .spacer{flex:1}
+tbody.grp-head td{padding:0;border-bottom:1px solid var(--line);background:#fafafa}
+tr:hover td.grp-cell{background:#fff7ef}
+.grp-btn{all:unset;box-sizing:border-box;width:100%;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:9px 8px;cursor:pointer;font-weight:600;color:var(--ink);font-size:14px}
+.grp-btn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.grp-btn .caret{display:inline-block;width:12px;color:var(--accent-strong);transition:transform .15s}
+.grp-btn[aria-expanded=true] .caret{transform:rotate(90deg)}
+.grp-btn .meta{font-weight:400;color:var(--muted);font-size:12px}
+.grp-btn .meta b{color:var(--warn);font-weight:600}
+.list-min{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px;border:1px dashed #d4d4d8;border-radius:10px;color:var(--muted);font-size:14px}
 details.tambah summary{cursor:pointer;font-weight:600;color:var(--accent-strong);list-style:none}
 details.tambah summary::-webkit-details-marker{display:none}
 details.tambah summary::before{content:"+ "}
@@ -210,6 +220,8 @@ dialog#serverDlg::backdrop{background:rgba(0,0,0,.65)}
   #viewBarang:has(details.tambah[open]){height:auto;min-height:100vh}
   #barangList:has(details.tambah[open]){height:auto;grid-template-rows:none}
   #barangList:has(details.tambah[open]) #sheetList{height:auto;max-height:60vh}
+  #barangList.list-hidden{height:auto;grid-template-rows:none}
+  #barangList.list-hidden #sheetList{height:auto}
 }
 /* Tablet 16:9 (lebar 1024–1366): sedikit lebih rapat */
 @media (min-width:1024px) and (max-width:1366px) and (orientation:landscape){
@@ -312,6 +324,10 @@ dialog#serverDlg::backdrop{background:rgba(0,0,0,.65)}
       <input type="search" id="sheetCari" placeholder="Cari ID atau nama item" aria-label="Cari item">
       <select id="sheetJenis" aria-label="Filter jenis"><option value="">Semua jenis</option></select>
       <select id="sheetStatus" aria-label="Filter status"><option value="">Semua status</option></select>
+      <span class="spacer"></span>
+      <button type="button" class="ghost small" id="grpTutup">Ciutkan semua</button>
+      <button type="button" class="ghost small" id="grpBuka">Buka semua</button>
+      <button type="button" class="small" id="listToggle" aria-expanded="true">Sembunyikan daftar</button>
     </div>
     <div id="editHint" class="edit-hint" hidden></div>
     <div id="sheetMsg" class="msg" role="status"></div>
@@ -320,9 +336,9 @@ dialog#serverDlg::backdrop{background:rgba(0,0,0,.65)}
       <summary>Tambah barang baru</summary>
       <form id="tambahForm" class="row">
         <label>Masuk ke sheet<select name="sheet"><option value="sparepart">Sparepart</option><option value="elektronik">Elektronik</option></select></label>
-        <label>ID item<input name="id"></label>
+        <label>Jenis<input name="jenis" list="jenisList" required></label>
+        <label>ID item<input name="id" placeholder="otomatis"></label>
         <label>Nama item<input name="nama" required></label>
-        <label>Jenis<input name="jenis" list="jenisList"></label>
         <label>Harga beli (Rp)<input name="beli" inputmode="numeric"></label>
         <label>Harga jual (Rp)<input name="jual" inputmode="numeric"></label>
         <label>Stok<input name="stok" type="number" min="0" value="0"></label>
@@ -670,6 +686,29 @@ const angka = v => { const d = String(v ?? '').replace(/[^\d]/g, ''); return d =
 const ribuan = v => v === '' || v == null || isNaN(Number(v)) ? '' : Number(v).toLocaleString('id-ID');
 const bisaEdit = () => mode === 'server' && db && db.call;
 let sheetSource = '', pendingRender = false;
+const GRP_KEY = 'gatar-gear-grup-tutup-v1', LIST_KEY = 'gatar-gear-daftar-sembunyi-v1';
+let grpTutup = new Set(JSON.parse(localStorage.getItem(GRP_KEY) || '[]'));
+let listHidden = localStorage.getItem(LIST_KEY) === '1', listHiddenAuto = false;
+const simpanCiut = () => { localStorage.setItem(GRP_KEY, JSON.stringify([...grpTutup])); localStorage.setItem(LIST_KEY, listHidden ? '1' : '0'); };
+
+// ID otomatis: 3 huruf dari jenis + nomor berikutnya (contoh OLI8, GER15)
+const PREFIX = {oli: 'OLI', gear: 'GER', accu: 'ACU', aki: 'ACU', sparepart: 'SPR', ban: 'BAN', pilox: 'PLX', lampu: 'LMP', kabel: 'KBL', saklar: 'SKL', fitting: 'FTG', mcb: 'MCB', tambahan: 'TMB'};
+function prefixJenis(jenis) {
+  const j = String(jenis || '').trim().toLowerCase();
+  if (!j) return '';
+  if (PREFIX[j]) return PREFIX[j];
+  // Jenis lain: pakai prefix yang sudah dipakai barang lain dengan jenis yang sama, kalau tidak huruf pertama + konsonan
+  const ada = SHEETS.flatMap(sh => sheetData[sh.key] || []).find(r => r.jenis.toLowerCase() === j && /^[A-Z]{3}\d+$/.test(r.id));
+  if (ada) return ada.id.slice(0, 3);
+  const huruf = j.toUpperCase().replace(/[^A-Z]/g, '');
+  const kons = huruf[0] + huruf.slice(1).replace(/[AIUEO]/g, '');
+  return (kons.length >= 3 ? kons : huruf).padEnd(3, 'X').slice(0, 3);
+}
+function idBerikutnya(jenis) {
+  const p = prefixJenis(jenis); if (!p) return '';
+  const nomor = SHEETS.flatMap(sh => sheetData[sh.key] || []).map(r => (r.id.match(new RegExp('^' + p + '(\\d+)$')) || [])[1]).filter(Boolean).map(Number);
+  return p + ((nomor.length ? Math.max(...nomor) : 0) + 1);
+}
 
 // Baca list barang: lewat server (bisa diedit, selalu terbaru) bila terhubung, kalau tidak lewat gviz (hanya baca).
 let reloadAfter = false;
@@ -761,12 +800,17 @@ function renderSheet() {
     : (r.stok === '' ? '-' : esc(r.stok));
   const statusTag = r => { const st = r.status || (perluBeli(r) ? 'Perlu pembelian ulang' : ''); return st ? `<span class="tag ${perluBeli(r) && statusCls(st) === 'ok' ? 'bad' : statusCls(st)}">${esc(st)}</span>` : '-'; };
 
-  $('sheetList').innerHTML = !Object.keys(sheetData).length ? ''
-    : !named.length ? `<div class="empty">Belum ada item bernama di sheet ini.${hiddenCount ? ' ' + hiddenCount + ' baris tanpa ID dan nama tidak ditampilkan.' : ''}</div>`
-    : !view.length ? '<div class="empty">Tidak ada item yang cocok.</div>'
-    : `<table>
-    <tr><th>ID item</th><th>Nama item</th><th>Jenis</th><th class="num">Harga beli</th><th class="num">Harga jual</th><th class="num">Stok</th><th>Status</th><th class="num">Best seller</th>${editable ? '<th></th>' : ''}</tr>
-    ${view.map(r => `<tr>
+  const cols = editable ? 9 : 8;
+  const cari = !!(q || fj || fs);
+  $('listToggle').textContent = listHidden ? 'Tampilkan daftar' : 'Sembunyikan daftar';
+  $('listToggle').setAttribute('aria-expanded', String(!listHidden));
+  $('grpTutup').hidden = $('grpBuka').hidden = listHidden;
+  $('barangList').classList.toggle('list-hidden', listHidden);
+
+  // Kelompokkan per jenis (urutan sesuai spreadsheet)
+  const grup = [];
+  view.forEach(r => { const g = r.jenis || 'Tanpa jenis'; let x = grup.find(y => y.g === g); if (!x) grup.push(x = {g, rows: []}); x.rows.push(r); });
+  const barisItem = r => `<tr>
       <td>${esc(r.id) || '-'}</td>
       <td>${esc(r.nama) || '-'}${showSumber ? `<br><span class="sub">${esc(r.sumber)}</span>` : ''}</td>
       <td>${esc(r.jenis) || '-'}</td>
@@ -775,8 +819,23 @@ function renderSheet() {
       <td>${statusTag(r)}</td>
       <td class="num">${r.best === '' ? '-' : esc(r.best)}</td>
       ${editable ? `<td class="actions"><button type="button" class="ghost small" data-bact="edit" data-k="${esc(keyOf(r))}">Edit</button></td>` : ''}
-    </tr>`).join('')}
-  </table>${hiddenCount ? `<div class="sub" style="margin-top:8px">${hiddenCount} baris tanpa ID dan nama tidak ditampilkan.</div>` : ''}`;
+    </tr>`;
+
+  $('sheetList').innerHTML = !Object.keys(sheetData).length ? ''
+    : !named.length ? `<div class="empty">Belum ada item bernama di sheet ini.${hiddenCount ? ' ' + hiddenCount + ' baris tanpa ID dan nama tidak ditampilkan.' : ''}</div>`
+    : listHidden ? `<div class="list-min">Daftar disembunyikan · ${view.length} item dalam ${grup.length} jenis<span class="spacer" style="flex:1"></span><button type="button" class="small" data-list-show>Tampilkan daftar</button></div>`
+    : !view.length ? '<div class="empty">Tidak ada item yang cocok.</div>'
+    : `<table>
+    <thead><tr><th>ID item</th><th>Nama item</th><th>Jenis</th><th class="num">Harga beli</th><th class="num">Harga jual</th><th class="num">Stok</th><th>Status</th><th class="num">Best seller</th>${editable ? '<th></th>' : ''}</tr></thead>
+    ${grup.map(x => {
+      const buka = cari || !grpTutup.has(x.g);
+      const perlu = x.rows.filter(perluBeli).length;
+      const stokG = sum(x.rows.map(r => Number(r.stok) || 0));
+      return `<tbody class="grp-head"><tr><td class="grp-cell" colspan="${cols}"><button type="button" class="grp-btn" data-grp="${esc(x.g)}" aria-expanded="${buka}"><span class="caret">▶</span>${esc(x.g)}<span class="meta">${x.rows.length} item · stok ${stokG.toLocaleString('id-ID')}${perlu ? ` · <b>${perlu} perlu beli</b>` : ''}</span></button></td></tr></tbody>`
+        + (buka ? `<tbody>${x.rows.map(barisItem).join('')}</tbody>` : '');
+    }).join('')}
+  </table>${cari ? '<div class="sub" style="margin-top:8px">Pencarian/filter aktif: semua kelompok yang cocok ditampilkan terbuka.</div>' : ''}${hiddenCount ? `<div class="sub" style="margin-top:8px">${hiddenCount} baris tanpa ID dan nama tidak ditampilkan.</div>` : ''}`;
+  updateIdSaran();
 }
 
 // Simpan perubahan satu barang ke spreadsheet lewat server
@@ -876,8 +935,8 @@ $('barangHapus').addEventListener('click', async () => {
   try {
     await db.call({action: 'barang-hapus', sheet: r.sheet, row: r.row, nama: r.nama});
     $('barangDlg').close();
-    $('sheetMsg').textContent = '"' + r.nama + '" dihapus dari spreadsheet.'; $('sheetMsg').className = 'msg';
     await loadSheets();
+    $('sheetMsg').textContent = '"' + r.nama + '" dihapus dari spreadsheet.'; $('sheetMsg').className = 'msg';
   } catch (e) { bfSay('Gagal menghapus: ' + (e.message || e), true); }
 });
 
@@ -885,14 +944,14 @@ $('barangHapus').addEventListener('click', async () => {
 $('tambahForm').addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target, btn = f.querySelector('button[type=submit]');
-  const data = {id: f.id.value.trim(), nama: f.nama.value.trim(), jenis: f.jenis.value.trim(), beli: angka(f.beli.value), jual: angka(f.jual.value), stok: angka(f.stok.value)};
+  const data = {id: f.id.value.trim().toUpperCase() || idBerikutnya(f.jenis.value), nama: f.nama.value.trim(), jenis: f.jenis.value.trim(), beli: angka(f.beli.value), jual: angka(f.jual.value), stok: angka(f.stok.value)};
   if (!data.nama) return;
   btn.disabled = true;
   try {
     await db.call({action: 'barang-tambah', sheet: f.sheet.value, data});
-    $('sheetMsg').textContent = '"' + data.nama + '" ditambahkan ke spreadsheet.'; $('sheetMsg').className = 'msg';
     const sheet = f.sheet.value; f.reset(); f.sheet.value = sheet;
     await loadSheets();
+    $('sheetMsg').textContent = '"' + data.nama + '" (' + data.id + ') ditambahkan ke spreadsheet.'; $('sheetMsg').className = 'msg';
   } catch (err) {
     $('sheetMsg').textContent = 'Gagal menambah barang: ' + (err.message || err); $('sheetMsg').className = 'msg err';
   } finally { btn.disabled = false; }
@@ -900,6 +959,26 @@ $('tambahForm').addEventListener('submit', async e => {
 ['beli', 'jual'].forEach(n => [$('tambahForm')[n], bf[n]].forEach(inp => inp.addEventListener('blur', () => { inp.value = ribuan(angka(inp.value)); })));
 
 $('sheetTabs').addEventListener('click', e => { const b = e.target.closest('[data-sheet]'); if (b) { sheetActive = b.dataset.sheet; renderSheet(); } });
+list.addEventListener('click', e => {
+  const g = e.target.closest('[data-grp]');
+  if (g) { const k = g.dataset.grp; grpTutup.has(k) ? grpTutup.delete(k) : grpTutup.add(k); simpanCiut(); renderSheet(); return; }
+  if (e.target.closest('[data-list-show]')) { listHidden = false; listHiddenAuto = false; simpanCiut(); renderSheet(); }
+});
+$('listToggle').addEventListener('click', () => { listHidden = !listHidden; listHiddenAuto = false; simpanCiut(); renderSheet(); });
+const semuaJenis = () => [...new Set(SHEETS.flatMap(sh => sheetData[sh.key] || []).filter(r => r.nama || r.id).map(r => r.jenis || 'Tanpa jenis'))];
+$('grpTutup').addEventListener('click', () => { grpTutup = new Set(semuaJenis()); simpanCiut(); renderSheet(); });
+$('grpBuka').addEventListener('click', () => { grpTutup.clear(); simpanCiut(); renderSheet(); });
+// Saat form tambah dibuka, daftar diciutkan otomatis supaya halaman tidak panjang; dikembalikan saat ditutup.
+$('tambahWrap').addEventListener('toggle', () => {
+  if ($('tambahWrap').open) { if (!listHidden) { listHidden = true; listHiddenAuto = true; renderSheet(); } $('tambahForm').jenis.focus(); }
+  else if (listHiddenAuto) { listHidden = false; listHiddenAuto = false; renderSheet(); }
+});
+function updateIdSaran() {
+  const f = $('tambahForm'), saran = idBerikutnya(f.jenis.value);
+  f.id.placeholder = saran ? 'otomatis: ' + saran : 'otomatis (isi Jenis dulu)';
+
+}
+$('tambahForm').jenis.addEventListener('input', updateIdSaran);
 $('sheetReload').addEventListener('click', () => loadSheets(true));
 $('sheetCari').addEventListener('input', renderSheet);
 ['sheetJenis', 'sheetStatus'].forEach(id => $(id).addEventListener('change', renderSheet));
