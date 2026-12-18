@@ -126,6 +126,19 @@ a.kpi-link:hover{border-color:var(--accent)}
 .cell-in.failed{border-color:var(--bad);background:#fef2f2}
 .stok-edit{display:inline-flex;gap:4px;align-items:center;justify-content:flex-end}
 .stok-edit button{padding:2px 8px}
+.aset-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:8px}
+.aset-kartu{border:1px solid var(--line, #e4e4e7);border-radius:12px;padding:14px;display:grid;gap:10px;align-content:start}
+.aset-kartu h2{margin:0;font-size:17px}
+.aset-prev{position:relative;aspect-ratio:4/3;border-radius:10px;overflow:hidden;background:repeating-linear-gradient(45deg,#f4f4f5 0 12px,#ececee 12px 24px);display:grid;place-items:center;text-align:center;color:#52525b;font-size:13px;padding:0}
+.aset-prev.qris{aspect-ratio:1/1;max-width:340px;width:100%;justify-self:center;background-color:#fff}
+.aset-prev img{width:100%;height:100%;object-fit:cover;display:block}
+.aset-prev.qris img{object-fit:contain;background:#fff}
+.aset-prev .asal{position:absolute;left:8px;bottom:8px;background:rgba(10,10,11,.72);color:#fff;font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px}
+.aset-prev .kosong b{display:block;color:#1a1b1f;font-size:15px;margin-bottom:4px}
+.aset-prev.memuat::after{content:"Mengunggah…";position:absolute;inset:0;display:grid;place-items:center;background:rgba(255,255,255,.75);font-weight:700;color:#c2410c}
+.aset-aksi{display:flex;gap:8px;flex-wrap:wrap}
+.btn-link{font-size:14px;font-weight:600;text-decoration:none;padding:6px 12px;border-radius:8px;border:1px solid var(--accent);color:var(--accent-strong, #ea580c)}
+.btn-link:hover{background:var(--accent);color:#111}
 .edit-hint{background:var(--accent-soft);border:1px solid #fed7aa;border-radius:10px;padding:8px 12px;font-size:13px;color:#7c2d12;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .edit-hint .spacer{flex:1}
 details.tambah{border-top:1px dashed #d9d9de;padding-top:10px}
@@ -304,7 +317,7 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
   nav{flex-direction:column;margin-left:0;gap:2px}
   nav a{padding:10px 12px;font-size:15px;border-radius:0 8px 8px 0}
   nav a.active{box-shadow:none;border-left-color:var(--accent)}
-  #viewDashboard,#viewBarang,#viewFoto,#viewLokasi,#viewRequest,footer{margin-left:var(--side)}
+  #viewDashboard,#viewBarang,#viewFoto,#viewLokasi,#viewRequest,#viewAset,footer{margin-left:var(--side)}
   .foto-grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
   .hero .in{padding:18px 28px;max-width:none;margin:0}
   .hero h1{font-size:22px}
@@ -358,6 +371,7 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
     <a href="katalog.html" target="_blank" rel="noopener" id="navKatalog">Katalog</a>
     <a href="#request" id="navRequest">Request barang <span class="nav-badge" id="reqBadge" hidden></span></a>
     <a href="#lokasi">Lokasi toko</a>
+    <a href="#aset">QRIS &amp; foto toko</a>
     <a href="#" id="navShare">Bagikan katalog</a>
     <a href="#" id="navInstall" class="nav-install">⬇ Install aplikasi</a>
   </nav>
@@ -512,8 +526,35 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
 </div></div>
 <main>
   <section class="block card" id="lokasiSection">
-    <div class="head"><h2>Peta &amp; foto toko</h2></div>
+    <div class="head"><h2>Peta &amp; foto toko</h2><span class="spacer" style="flex:1"></span><a class="btn-link" href="#aset">📷 Ganti foto toko</a></div>
     <div id="lokasiToko"></div>
+  </section>
+</main>
+</div>
+<div id="viewAset" hidden>
+<div class="hero"><div class="in">
+  <h1>QRIS &amp; foto toko</h1>
+  <p>Ganti gambar <b>QRIS</b> (tampil di Katalog → Pesan online → Pembayaran) dan <b>foto toko</b> (tampil di samping peta Lokasi toko). Gambar disimpan di Google Drive (folder "Gatar Gear - Foto Barang") dan langsung tampil di <a href="katalog.html" target="_blank" rel="noopener">Katalog</a>.</p>
+</div></div>
+<main>
+  <section class="block card" id="asetSection">
+    <div id="asetHint" class="edit-hint" hidden>Ganti gambar butuh <b>Server sinkron</b> (gambar disimpan ke Google Drive kamu lewat server itu).<span class="spacer"></span><button type="button" class="small" data-open-server>Hubungkan server</button></div>
+    <div id="asetMsg" class="msg" role="status"></div>
+    <div class="aset-grid">
+      <div class="aset-kartu">
+        <div class="head"><h2>QRIS</h2></div>
+        <div class="aset-prev qris" id="asetPrev-qris"></div>
+        <p class="sub">Pakai gambar QRIS asli dari aplikasi merchant/bank (JPG/PNG), potong rapi supaya kotak QR jelas. Gambar tidak dikompres berlebihan agar tetap mudah di-scan.</p>
+        <div class="aset-aksi"><button type="button" data-aset-up="qris">📤 Ganti QRIS</button><button type="button" class="ghost" data-aset-del="qris">Hapus</button></div>
+      </div>
+      <div class="aset-kartu">
+        <div class="head"><h2>Foto toko</h2></div>
+        <div class="aset-prev" id="asetPrev-foto_toko"></div>
+        <p class="sub">Foto depan toko (lanskap lebih bagus) supaya pembeli mudah mengenali toko. Foto diperkecil otomatis.</p>
+        <div class="aset-aksi"><button type="button" data-aset-up="foto_toko">📤 Ganti foto toko</button><button type="button" class="ghost" data-aset-del="foto_toko">Hapus</button></div>
+      </div>
+    </div>
+    <input type="file" id="asetFile" accept="image/jpeg,image/png,image/webp,image/*" hidden>
   </section>
 </main>
 </div>
@@ -624,10 +665,10 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
 </dialog>
 <footer>Gatar Gear · List item barang toko</footer>
 
-<script src="ikon.js?v=20261218"></script>
-<script src="lokasi.js?v=20261218"></script>
-<script src="mirip.js?v=20261218"></script>
-<script src="keatas.js?v=20261218"></script>
+<script src="ikon.js?v=20261218b"></script>
+<script src="lokasi.js?v=20261218b"></script>
+<script src="mirip.js?v=20261218b"></script>
+<script src="keatas.js?v=20261218b"></script>
 <script>
 const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -919,6 +960,10 @@ const perluBeli = r => ['warn', 'bad'].includes(statusCls(r.status)) || (r.stok 
 const angka = v => { const d = String(v ?? '').replace(/[^\d]/g, ''); return d === '' ? '' : Number(d); };
 const ribuan = v => v === '' || v == null || isNaN(Number(v)) ? '' : Number(v).toLocaleString('id-ID');
 const bisaEdit = () => mode === 'server' && db && db.call;
+// QRIS & foto toko (dideklarasikan di atas karena route() bisa memakainya saat halaman dibuka)
+const ASET_INFO = {qris: {nama: 'QRIS', github: ['pembayaran/qris.jpg', 'pembayaran/qris.jpeg', 'pembayaran/qris.png', 'pembayaran/qris.webp']}, foto_toko: {nama: 'Foto toko', github: LOKASI.foto}};
+let asetJenis = '';
+const asetLokal = {};
 let sheetSource = '', pendingRender = false;
 // Request barang (dipakai juga oleh route() saat halaman dibuka langsung di #request)
 const REQ_NOTIF_KEY = 'gatar-gear-req-notif-v1';
@@ -1347,12 +1392,18 @@ $('sheetCari').addEventListener('input', renderSheet);
 
 // Pindah tampilan: #barang = List Barang, selain itu = dashboard
 function route() {
-  const barang = location.hash === '#barang', foto = location.hash === '#foto', lokasi = location.hash === '#lokasi', request = location.hash === '#request';
+  const barang = location.hash === '#barang', foto = location.hash === '#foto', lokasi = location.hash === '#lokasi', request = location.hash === '#request', aset = location.hash === '#aset';
   $('viewBarang').hidden = !barang;
   $('viewFoto').hidden = !foto;
   $('viewLokasi').hidden = !lokasi;
   $('viewRequest').hidden = !request;
-  $('viewDashboard').hidden = barang || foto || lokasi || request;
+  $('viewAset').hidden = !aset;
+  $('viewDashboard').hidden = barang || foto || lokasi || request || aset;
+  if (aset) {
+    navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#aset'));
+    window.scrollTo(0, 0);
+    renderAset();
+  }
   if (request) {
     navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#request'));
     window.scrollTo(0, 0);
@@ -1382,7 +1433,7 @@ document.addEventListener('click', e => {
   const a = e.target.closest('a[href^="#"]');
   if (!a || a.getAttribute('href') !== location.hash || !location.hash) return;
   e.preventDefault();
-  const t = /^#(barang|foto|lokasi|request)$/.test(location.hash) ? null : document.querySelector(location.hash);
+  const t = /^#(barang|foto|lokasi|request|aset)$/.test(location.hash) ? null : document.querySelector(location.hash);
   if (t) t.scrollIntoView({behavior: 'smooth'}); else window.scrollTo({top: 0, behavior: 'smooth'});
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && (location.hash === '#barang' || location.hash === '#foto')) loadSheets(); });
@@ -1440,6 +1491,7 @@ async function init() {
     } catch {}
     syncTimer = setInterval(() => { if (!document.hidden) srv.cek().catch(() => {}); }, 15000);
     muatRequest();
+    if (location.hash === '#aset') renderAset();
     loadSheets();
     return;
   }
@@ -1467,7 +1519,7 @@ $('btnServer').addEventListener('click', () => {
 $('srvCancel').addEventListener('click', () => dlg.close());
 $('srvOff').addEventListener('click', () => {
   if (!confirm('Putuskan perangkat ini dari server? Data di server tetap aman; perangkat ini kembali memakai penyimpanan browser.')) return;
-  serverCfg.set(null); dlg.close(); updateNavKatalog(); reqData = null; $('reqBadge').hidden = true; init();
+  serverCfg.set(null); dlg.close(); updateNavKatalog(); reqData = null; $('reqBadge').hidden = true; init().then(() => { if (location.hash === '#aset') renderAset(); });
 });
 $('srvLink').addEventListener('click', async () => {
   const c = serverCfg.get(); if (!c) return;
@@ -1728,6 +1780,83 @@ $('fedSimpan').addEventListener('click', async () => {
 });
 $('fotoDlg').addEventListener('close', () => { if (fed && fed.img.src.startsWith('blob:')) URL.revokeObjectURL(fed.img.src); fedPtr.clear(); });
 
+
+// ===== QRIS & foto toko =====
+const asetSay = (t, err) => { $('asetMsg').textContent = t; $('asetMsg').className = 'msg' + (err ? ' err' : ''); };
+async function renderAset(segar) {
+  const bisa = bisaEdit();
+  $('asetHint').hidden = bisa;
+  document.querySelectorAll('[data-aset-up],[data-aset-del]').forEach(b => { b.disabled = !bisa; });
+  const a = await muatAset(segar);
+  Object.keys(ASET_INFO).forEach(j => {
+    const box = $('asetPrev-' + j), del = document.querySelector('[data-aset-del="' + j + '"]');
+    if (box.classList.contains('memuat')) return;
+    del.hidden = !a[j];
+    const kosong = () => { box.innerHTML = '<div class="kosong"><b>' + ASET_INFO[j].nama + ' belum ada</b>Tekan tombol Ganti untuk upload.</div>'; };
+    const cobaGithub = (k) => {
+      if (k >= ASET_INFO[j].github.length) return kosong();
+      const im = new Image();
+      im.onload = () => { box.innerHTML = ''; box.appendChild(im); box.insertAdjacentHTML('beforeend', '<span class="asal">Dari folder GitHub</span>'); };
+      im.onerror = () => cobaGithub(k + 1);
+      im.src = ASET_INFO[j].github[k] + '?v=' + Math.floor(Date.now() / 600000);
+    };
+    if (a[j]) {
+      const im = new Image(); im.referrerPolicy = 'no-referrer'; im.alt = ASET_INFO[j].nama;
+      im.onload = () => { box.innerHTML = ''; box.appendChild(im); box.insertAdjacentHTML('beforeend', '<span class="asal">Tampil di katalog</span>'); };
+      im.onerror = () => cobaGithub(0);
+      im.src = asetLokal[j] || asetUrl(a[j], 1000);
+    } else cobaGithub(0);
+  });
+}
+// Perkecil gambar: QRIS tetap tajam (PNG bila aslinya PNG), foto toko jadi JPEG
+function siapkanGambar(file, jenis) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      URL.revokeObjectURL(url);
+      const maks = jenis === 'qris' ? 1400 : 1600, sk = Math.min(1, maks / Math.max(im.naturalWidth, im.naturalHeight));
+      const cv = document.createElement('canvas'); cv.width = Math.round(im.naturalWidth * sk); cv.height = Math.round(im.naturalHeight * sk);
+      const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.drawImage(im, 0, 0, cv.width, cv.height);
+      let mime = 'image/jpeg', data = cv.toDataURL(mime, jenis === 'qris' ? 0.95 : 0.85);
+      if (jenis === 'qris' && file.type === 'image/png') { const png = cv.toDataURL('image/png'); if (png.length < 6.5e6) { mime = 'image/png'; data = png; } }
+      resolve({mime, data});
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('File bukan gambar yang bisa dibuka')); };
+    im.src = url;
+  });
+}
+document.addEventListener('click', async e => {
+  const up = e.target.closest('[data-aset-up]');
+  if (up) { asetJenis = up.dataset.asetUp; $('asetFile').value = ''; $('asetFile').click(); return; }
+  const del = e.target.closest('[data-aset-del]');
+  if (!del) return;
+  const j = del.dataset.asetDel;
+  if (!confirm('Hapus ' + ASET_INFO[j].nama + '? Gambar dipindah ke Sampah Google Drive dan tidak tampil lagi di katalog.')) return;
+  del.disabled = true;
+  try {
+    const r = await db.call({action: 'aset-hapus', jenis: j});
+    delete asetLokal[j]; asetJanji = Promise.resolve(r.data || {});
+    asetSay(ASET_INFO[j].nama + ' dihapus.');
+    if (j === 'foto_toko') $('lokasiToko').innerHTML = '';
+  } catch (err) { asetSay('Gagal menghapus: ' + (err.message || err), true); }
+  finally { del.disabled = false; renderAset(); }
+});
+$('asetFile').addEventListener('change', async () => {
+  const file = $('asetFile').files[0], j = asetJenis;
+  if (!file || !ASET_INFO[j]) return;
+  const box = $('asetPrev-' + j);
+  try {
+    const g = await siapkanGambar(file, j);
+    box.innerHTML = '<img alt="">'; box.firstChild.src = g.data; box.classList.add('memuat');
+    asetSay('Mengunggah ' + ASET_INFO[j].nama + ' ke Google Drive…');
+    const r = await db.call({action: 'aset-simpan', jenis: j, data: g.data.split(',')[1], mime: g.mime});
+    asetLokal[j] = g.data; asetJanji = Promise.resolve(r.data || {});
+    asetSay(ASET_INFO[j].nama + ' tersimpan dan sudah tampil di katalog' + (j === 'foto_toko' ? ' dan menu Lokasi toko' : '') + '.');
+    if (j === 'foto_toko') $('lokasiToko').innerHTML = '';
+  } catch (err) {
+    asetSay('Gagal upload: ' + String(err.message || err).replace(/\.$/, '') + '.', true);
+  } finally { box.classList.remove('memuat'); renderAset(); }
+});
 
 // ===== Request barang dari pembeli =====
 const reqBuka = r => r.status === 'Baru' || r.status === 'Diproses' || !r.status;

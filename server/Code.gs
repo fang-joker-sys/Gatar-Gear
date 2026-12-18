@@ -42,6 +42,7 @@ function siapkan() {
   Object.keys(PRODUK_SHEET).forEach(sheetBarang); // memastikan izin ke spreadsheet list barang
   folderFoto(); // memastikan izin Google Drive untuk foto barang
   sheetRequest(); // tab "Request" untuk request barang dari pembeli
+  sheetPengaturan(); // tab "Pengaturan" (QRIS & foto toko) di spreadsheet Gatar Gear - Product
   if (KIRIM_EMAIL) MailApp.getRemainingDailyQuota(); // memastikan izin kirim email notifikasi
   if (KODE_AKSES === 'GANTI-KODE-INI' || KODE_AKSES.length < 8) {
     throw new Error('Ganti KODE_AKSES di baris atas dengan kode rahasia minimal 8 karakter, lalu Run lagi.');
@@ -64,6 +65,8 @@ function tangani(req) {
     if (req.action === 'foto') return keluar({ok: true, data: ambilFoto(req.id)});
     // Request barang dari pembeli: tanpa kode akses (dibatasi jumlah dan panjangnya).
     if (req.action === 'request') return keluar(Object.assign({ok: true}, tambahRequest(req)));
+    // QRIS & foto toko untuk katalog
+    if (req.action === 'aset') return keluar({ok: true, data: bacaAset()});
     if (KODE_AKSES === 'GANTI-KODE-INI') return keluar({ok: false, error: 'Server belum disiapkan: KODE_AKSES belum diganti.'});
     if (String(req.kode || '') !== KODE_AKSES) return keluar({ok: false, error: 'Kode akses salah.'});
     const aksi = req.action || 'semua';
@@ -85,6 +88,8 @@ function tangani(req) {
       else if (aksi === 'jenis-ganti') { const n = gantiJenis(req.sheets, req.lama, req.baru); naikkanVersi(); return keluar({ok: true, jumlah: n}); }
       else if (aksi === 'barang-hapus') { hapusBarang(req.sheet, req.row, req.nama); return keluar({ok: true}); }
       else if (aksi === 'barang-foto') { const url = simpanFoto(req.sheet, req.row, req.nama, req.data, req.mime); naikkanVersi(); return keluar({ok: true, url: url}); }
+      else if (aksi === 'aset-simpan') { const url = simpanAset(req.jenis, req.data, req.mime); return keluar({ok: true, url: url, data: bacaAset()}); }
+      else if (aksi === 'aset-hapus') { hapusAset(req.jenis); return keluar({ok: true, data: bacaAset()}); }
       else if (aksi === 'barang-foto-hapus') { hapusFoto(req.sheet, req.row, req.nama); naikkanVersi(); return keluar({ok: true}); }
       else if (aksi === 'impor') {
         const data = req.data || {};
@@ -398,6 +403,73 @@ function ambilFoto(id) {
   if (!file) throw new Error('Foto tidak ditemukan.');
   const blob = file.getBlob();
   return {mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes())};
+}
+
+// ===== QRIS & foto toko =====
+// Gambar disimpan di folder foto barang (Google Drive); link-nya ditulis ke tab "Pengaturan"
+// di spreadsheet Gatar Gear - Product (kolom kunci | nilai | diubah) supaya katalog bisa membacanya.
+const NAMA_SHEET_PENGATURAN = 'Pengaturan';
+const ASET = {qris: 'QRIS', foto_toko: 'Foto toko'};
+
+function sheetPengaturan() {
+  const ss = SpreadsheetApp.openById(PRODUK_ID);
+  let sh = ss.getSheetByName(NAMA_SHEET_PENGATURAN);
+  if (!sh) {
+    sh = ss.insertSheet(NAMA_SHEET_PENGATURAN);
+    sh.getRange(1, 1, 1, 3).setValues([['kunci', 'nilai', 'diubah']]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function barisPengaturan(sh, kunci) {
+  const n = sh.getLastRow();
+  if (n < 2) return 0;
+  const v = sh.getRange(2, 1, n - 1, 1).getValues();
+  for (let i = 0; i < v.length; i++) if (String(v[i][0]).trim() === kunci) return i + 2;
+  return 0;
+}
+
+function bacaAset() {
+  const sh = SpreadsheetApp.openById(PRODUK_ID).getSheetByName(NAMA_SHEET_PENGATURAN);
+  const hasil = {};
+  if (!sh || sh.getLastRow() < 2) return hasil;
+  sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().forEach(r => {
+    const k = String(r[0]).trim();
+    if (ASET[k] && r[1]) hasil[k] = String(r[1]).trim();
+  });
+  return hasil;
+}
+
+function simpanAset(jenis, data, mime) {
+  if (!ASET[jenis]) throw new Error('Jenis gambar tidak dikenal: ' + jenis);
+  mime = String(mime || 'image/jpeg');
+  if (!/^image\/(jpeg|png|webp)$/.test(mime)) throw new Error('Format gambar harus JPG, PNG, atau WEBP.');
+  const bytes = Utilities.base64Decode(String(data || '').replace(/^data:[^,]*,/, ''));
+  if (!bytes.length) throw new Error('Gambar kosong.');
+  if (bytes.length > MAKS_FOTO) throw new Error('Gambar terlalu besar (maksimal 5 MB).');
+  const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
+  const tgl = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'Asia/Jakarta', 'yyyy-MM-dd HH.mm');
+  const file = folderFoto().createFile(Utilities.newBlob(bytes, mime, 'Gatar Gear - ' + ASET[jenis] + ' ' + tgl + '.' + ext));
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  const url = 'https://drive.google.com/file/d/' + file.getId() + '/view';
+  const sh = sheetPengaturan();
+  let r = barisPengaturan(sh, jenis);
+  if (!r) { r = sh.getLastRow() + 1; sh.getRange(r, 1).setValue(jenis); }
+  const lama = fileFoto(idDrive(sh.getRange(r, 2).getValue()));
+  sh.getRange(r, 2, 1, 2).setValues([[url, new Date()]]);
+  if (lama && lama.getId() !== file.getId()) lama.setTrashed(true);
+  return url;
+}
+
+function hapusAset(jenis) {
+  if (!ASET[jenis]) throw new Error('Jenis gambar tidak dikenal: ' + jenis);
+  const sh = sheetPengaturan();
+  const r = barisPengaturan(sh, jenis);
+  if (!r) return;
+  const lama = fileFoto(idDrive(sh.getRange(r, 2).getValue()));
+  sh.getRange(r, 2, 1, 2).setValues([['', new Date()]]);
+  if (lama) lama.setTrashed(true);
 }
 
 // ===== Request barang dari pembeli =====

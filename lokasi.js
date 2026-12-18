@@ -7,6 +7,40 @@ const LOKASI = {
   foto: ['toko/foto-toko.jpg', 'toko/foto-toko.jpeg', 'toko/foto-toko.png', 'toko/foto-toko.webp'],
   uploadUrl: 'https://github.com/fang-joker-sys/Gatar-Gear/upload/main/toko',
 };
+// QRIS & foto toko yang diganti dari menu "QRIS & foto toko" di aplikasi toko.
+// Link-nya ada di tab "Pengaturan" spreadsheet Gatar Gear - Product (dibaca tanpa login).
+const ASET_SHEET_ID = '10BPc-57hbCEhMs1jY3Naoy1Vi1XOhqA2YHTxQHAYdag';
+let asetJanji = null;
+function muatAset(segar) {
+  if (asetJanji && !segar) return asetJanji;
+  asetJanji = new Promise(resolve => {
+    const cb = '__aset_' + Math.random().toString(36).slice(2), el = document.createElement('script');
+    let selesai = false;
+    const fin = v => { if (selesai) return; selesai = true; clearTimeout(t); delete window[cb]; el.remove(); resolve(v); };
+    const t = setTimeout(() => fin({}), 15000);
+    window[cb] = res => {
+      try {
+        const cols = res.table.cols.map(c => String(c.label || '').trim().toLowerCase());
+        const ik = cols.indexOf('kunci'), iv = cols.indexOf('nilai');
+        if (ik < 0 || iv < 0) return fin({});
+        const o = {};
+        (res.table.rows || []).forEach(r => { const k = r.c && r.c[ik] && r.c[ik].v, v = r.c && r.c[iv] && r.c[iv].v; if (k && v) o[String(k).trim()] = String(v).trim(); });
+        fin(o);
+      } catch (e) { fin({}); }
+    };
+    el.onerror = () => fin({});
+    el.onload = () => setTimeout(() => fin({}), 0);
+    el.src = 'https://docs.google.com/spreadsheets/d/' + ASET_SHEET_ID + '/gviz/tq?headers=1&tqx=responseHandler:' + cb + '&sheet=Pengaturan&_=' + Date.now();
+    document.head.appendChild(el);
+  });
+  return asetJanji;
+}
+// Link Google Drive -> link gambar langsung (lebar w piksel)
+function asetUrl(u, w) {
+  const m = String(u || '').match(/(?:\/d\/|[?&]id=)([\w-]{20,})/);
+  return m ? 'https://lh3.googleusercontent.com/d/' + m[1] + '=w' + (w || 1200) : (/^https?:\/\//.test(u || '') ? u : '');
+}
+
 LOKASI.embed = 'https://maps.google.com/maps?q=' + LOKASI.lat + ',' + LOKASI.lng + '&z=17&hl=id&output=embed';
 LOKASI.arah = 'https://www.google.com/maps/dir/?api=1&destination=' + LOKASI.lat + ',' + LOKASI.lng;
 
@@ -43,7 +77,7 @@ function tampilkanLokasi(el, opsi) {
     <div class="lok">
       <div class="lok-peta"><iframe src="${e(LOKASI.embed)}" title="Peta lokasi ${e(LOKASI.nama)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe></div>
       <div class="lok-foto"><img alt="Foto toko ${e(LOKASI.nama)}" hidden><span class="lok-cap" hidden>Foto toko</span>
-        <div class="lok-kosong" hidden><div><b>Foto toko belum ada</b>Upload foto ke folder <code>toko/</code> di GitHub (nama file bebas). Foto muncul di sini ±1 menit setelah diupload.<br><a href="${e(LOKASI.uploadUrl)}" target="_blank" rel="noopener">Upload lewat GitHub</a></div></div>
+        <div class="lok-kosong" hidden><div><b>Foto toko belum ada</b>Upload foto toko lewat menu <b>QRIS &amp; foto toko</b>.<br><a href="#aset">Ganti foto toko</a></div></div>
       </div>
     </div>
     <div class="lok-aksi">
@@ -55,7 +89,8 @@ function tampilkanLokasi(el, opsi) {
     </div>
     <div class="lok-msg" role="status"></div>`;
   const wrap = el.querySelector('.lok'), img = el.querySelector('.lok-foto img'), cap = el.querySelector('.lok-cap'), kosong = el.querySelector('.lok-kosong');
-  let i = 0, daftar = LOKASI.foto.slice(), sudahCari = false;
+  let i = 0, daftar = [], sudahCari = false;
+  img.referrerPolicy = 'no-referrer';
   const gagal = () => { img.remove(); if (opsi.admin) kosong.hidden = false; else wrap.classList.add('tanpa-foto'); };
   const coba = async () => {
     if (i >= daftar.length) {
@@ -70,11 +105,12 @@ function tampilkanLokasi(el, opsi) {
       } catch { daftar = []; }
       if (!daftar.length) return gagal();
     }
-    img.src = daftar[i++] + '?v=' + Math.floor(Date.now() / 600000);
+    const src = daftar[i++]; img.src = /^https?:/.test(src) ? src : src + '?v=' + Math.floor(Date.now() / 600000);
   };
   img.onload = () => { img.hidden = false; cap.hidden = false; };
   img.onerror = coba;
-  coba();
+  // Urutan: foto dari menu "QRIS & foto toko" (Drive), lalu file di folder toko/ GitHub
+  muatAset().then(a => { daftar = (a.foto_toko ? [asetUrl(a.foto_toko, 1400)] : []).concat(LOKASI.foto); coba(); });
   const msg = el.querySelector('.lok-msg');
   el.querySelector('.lok-aksi').addEventListener('click', async ev => {
     const b = ev.target.closest('[data-lok]'); if (!b) return;

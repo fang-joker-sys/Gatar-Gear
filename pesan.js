@@ -283,9 +283,9 @@ function cekForm() {
 // ===== QRIS (gambar diupload menyusul) =====
 function muatQris() {
   const box = $('qrisBox');
-  let i = 0, daftar = PEMBAYARAN.qris.slice(), sudahCari = false;
+  let i = 0, daftar = [], sudahCari = false;
   const img = new Image();
-  img.alt = 'QRIS Gatar Gear';
+  img.alt = 'QRIS Gatar Gear'; img.referrerPolicy = 'no-referrer';
   const kosong = () => {
     box.innerHTML = '<div class="qris-kosong"><b>QRIS segera tersedia</b>Sementara gunakan transfer bank, atau minta QRIS ke penjual lewat WhatsApp.</div>';
     const opsi = document.querySelector('#bayarOpsi [value=qris]');
@@ -303,11 +303,12 @@ function muatQris() {
       } catch { daftar = []; }
       if (!daftar.length) return kosong();
     }
-    img.src = daftar[i++] + '?v=' + Math.floor(Date.now() / 600000);
+    const src = daftar[i++]; img.src = /^https?:/.test(src) ? src : src + '?v=' + Math.floor(Date.now() / 600000);
   };
   img.onload = () => { box.innerHTML = '<div class="qris"></div>'; box.firstChild.appendChild(img); box.firstChild.insertAdjacentHTML('beforeend', '<div class="catatan" style="color:#52525b;margin-top:6px">Scan dengan aplikasi bank / e-wallet. Bayar sesuai total yang dikonfirmasi penjual.</div>'); };
   img.onerror = coba;
-  coba();
+  // Urutan: QRIS dari menu "QRIS & foto toko" (Drive), lalu file di folder pembayaran/ GitHub
+  muatAset().then(a => { daftar = (a.qris ? [asetUrl(a.qris, 1000)] : []).concat(PEMBAYARAN.qris); coba(); });
 }
 
 // ===== Pasang =====

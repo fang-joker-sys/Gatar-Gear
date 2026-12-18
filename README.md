@@ -5,7 +5,7 @@ Website untuk mencatat stok barang, pendapatan & pengeluaran bulanan, serta sisa
 
 - `index.html` — website (bisa dibuka langsung atau lewat GitHub Pages).
 - `katalog.html` — katalog untuk pembeli: foto, harga jual, dan stok (hanya-lihat). Bisa disimpan/dibagikan sebagai PDF. Linknya dibagikan lewat menu **Bagikan katalog**.
-- `lokasi.js` — lokasi toko (Google Maps) dan foto toko; dipakai menu **Lokasi toko** dan halaman katalog. Foto toko di-upload manual ke folder `toko/`.
+- `lokasi.js` — lokasi toko (Google Maps) dan foto toko; dipakai menu **Lokasi toko** dan halaman katalog. Foto toko diganti lewat menu **QRIS & foto toko** (disimpan di Drive, link di tab "Pengaturan" spreadsheet produk); folder `toko/` dipakai sebagai cadangan.
 - `pesan.js` — menu **Pesan online** di katalog: keranjang, estimasi ongkir (kurir lokal per km & ekspedisi per zona/berat — angka perkiraan, atur di `ONGKIR`), pembayaran (QRIS dari folder `pembayaran/`, nomor rekening di `PEMBAYARAN`), dan kirim pesanan ke WhatsApp kontak toko.
 - `keatas.js` — tombol **↑ Ke atas** yang muncul saat halaman digulir (aplikasi & katalog).
 - `mirip.js` — pencocok kemiripan nama barang untuk menu **Request barang** (salinan fungsi yang sama di `server/Code.gs`; ubah keduanya bersamaan).
