@@ -302,8 +302,8 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
 </dialog>
 <footer>Gatar Gear · Harga dapat berubah sewaktu-waktu. Hubungi toko untuk memastikan ketersediaan.</footer>
 
-<script src="ikon.js?v=20261218g"></script>
-<script src="lokasi.js?v=20261218g"></script>
+<script src="ikon.js?v=20261219a"></script>
+<script src="lokasi.js?v=20261219a"></script>
 <script>
 // ===== Kontak person (pesan lewat WhatsApp)
 const KONTAK = [
@@ -381,9 +381,11 @@ async function muat() {
     $('upd').innerHTML = '<span class="dot"></span>Diperbarui ' + updated.toLocaleTimeString('id-ID', {hour: '2-digit', minute: '2-digit'});
     $('info').classList.remove('err');
     render();
+    return true;
   } catch (e) {
     $('upd').innerHTML = '<span class="dot off"></span>Gagal memuat';
     if (!items.length) { $('grid').innerHTML = ''; $('info').textContent = 'Katalog belum bisa dimuat. Periksa koneksi internet lalu muat ulang halaman.'; $('info').classList.add('err'); }
+    return false;
   }
 }
 
@@ -480,7 +482,15 @@ async function fotoJpeg(r) {
   return ikonJpeg(r.jenis);
 }
 let pdfCache = null;
+const tglJam = d => d.toLocaleDateString('id-ID', {day: 'numeric', month: 'long', year: 'numeric'}) + ', ' + d.toLocaleTimeString('id-ID', {hour: '2-digit', minute: '2-digit'});
+// Sebelum membuat PDF, ambil data terbaru dari spreadsheet/server supaya PDF selalu sama dengan katalog terbaru.
+// (Kalau baru diperbarui < 45 detik lalu, tidak perlu ambil lagi: supaya tombol "Bagikan PDF" tetap cepat.)
+async function segarkanUntukPdf() {
+  if (updated && Date.now() - updated < 45000) return;
+  if (!(await muat())) throw new Error('Data katalog terbaru belum bisa diambil. Periksa koneksi internet lalu coba lagi.');
+}
 async function buatPdf(onProgres) {
+  await segarkanUntukPdf();
   const daftar = lastView.slice(), sig = JSON.stringify(daftar.map(r => [r.id, r.nama, r.jual, r.stok, r.gambar])) + STOK_RINGKAS;
   if (pdfCache && pdfCache.sig === sig) return pdfCache.file;
   if (!daftar.length) throw new Error('Tidak ada barang untuk dibuat PDF.');
@@ -502,7 +512,7 @@ async function buatPdf(onProgres) {
       doc.setTextColor(17, 17, 17); doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text('GG', M + 7, 16.6, {align: 'center'});
       doc.setTextColor(255, 255, 255); doc.setFontSize(17); doc.text('Katalog Gatar Gear', M + 19, 15); { const w = doc.getTextWidth('Katalog Gatar Gear'); doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(170, 172, 178); doc.text('(Fadhil Motor)', M + 21 + w, 15); doc.setFont('helvetica', 'bold'); }
       doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(200, 202, 207);
-      doc.text('Sparepart motor & elektronik · harga & stok per ' + tglIni(), M + 19, 21);
+      doc.text('Sparepart motor & elektronik · harga & stok per ' + tglJam(updated || new Date()), M + 19, 21);
       const ket = ketFilter();
       doc.text(daftar.length + ' barang' + (ket ? ' · ' + ket : ''), PW - M, 21, {align: 'right'});
       doc.setFontSize(8); doc.setTextColor(249, 115, 22);
@@ -540,9 +550,15 @@ async function buatPdf(onProgres) {
   const total = doc.getNumberOfPages(), link = location.href.split('#')[0];
   for (let i = 1; i <= total; i++) {
     doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...abu);
-    doc.text('Harga dapat berubah sewaktu-waktu. "Foto contoh" = ilustrasi, bukan foto barang asli. Katalog: ' + link, M, PH - 7, {maxWidth: PW - 2 * M - 20});
+    doc.text('Harga & stok dapat berubah sewaktu-waktu. "Foto contoh" = ilustrasi, bukan foto barang asli.', M, PH - 9);
+    doc.setTextColor(...oranye);
+    doc.textWithLink('Lihat katalog terbaru (klik di sini): ' + location.host + location.pathname, M, PH - 5.5, {url: link});
+    doc.setTextColor(...abu);
     doc.text(i + ' / ' + total, PW - M, PH - 7, {align: 'right'});
   }
+  // tautan juga di kepala halaman pertama
+  doc.setPage(1); doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(255, 255, 255);
+  { const t = 'Katalog online terbaru >', w = doc.getTextWidth(t); doc.text(t, PW - M - w, 13); doc.link(PW - M - w, 10, w, 4, {url: link}); }
   const tgl = new Date(), nama = 'Katalog-Gatar-Gear-' + tgl.getFullYear() + '-' + String(tgl.getMonth() + 1).padStart(2, '0') + '-' + String(tgl.getDate()).padStart(2, '0') + '.pdf';
   const file = new File([doc.output('blob')], nama, {type: 'application/pdf'});
   pdfCache = {sig, file};
@@ -631,8 +647,8 @@ $('reqForm').addEventListener('submit', async e => {
 });
 tampilkanLokasi($('lokasiToko'));
 </script>
-<script src="pesan.js?v=20261218g"></script>
-<script src="keatas.js?v=20261218g"></script>
+<script src="pesan.js?v=20261219a"></script>
+<script src="keatas.js?v=20261219a"></script>
 <script>
 muat();
 setInterval(() => { if (!document.hidden) muat(); }, 30000);
