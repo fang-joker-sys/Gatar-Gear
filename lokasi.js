@@ -53,6 +53,7 @@ LOKASI.arah = 'https://www.google.com/maps/dir/?api=1&destination=' + LOKASI.lat
 .lok-foto .lok-kosong{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:18px;color:#52525b;font-size:13px;background:repeating-linear-gradient(45deg,#f4f4f5 0 12px,#ececee 12px 24px)}
 .lok-foto .lok-kosong b{display:block;font-size:15px;color:#1a1b1f;margin-bottom:4px}
 .lok-foto .lok-kosong a{color:#ea580c;font-weight:600}
+.lok-foto [hidden]{display:none!important}
 .lok-cap{position:absolute;left:10px;bottom:10px;background:rgba(10,10,11,.7);color:#fff;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px}
 .lok-aksi{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .lok-aksi a,.lok-aksi button{display:inline-flex;align-items:center;gap:6px;text-decoration:none;font:inherit;font-size:14px;padding:8px 12px;border-radius:8px;border:1px solid #d4d4d8;background:#fff;color:#1a1b1f;cursor:pointer;font-weight:500}
