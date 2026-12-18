@@ -126,6 +126,28 @@ a.kpi-link:hover{border-color:var(--accent)}
 .cell-in.failed{border-color:var(--bad);background:#fef2f2}
 .stok-edit{display:inline-flex;gap:4px;align-items:center;justify-content:flex-end}
 .stok-edit button{padding:2px 8px}
+.onl-kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.onl-kpi div{border:1px solid #e4e4e7;border-radius:10px;padding:10px 12px}
+.onl-kpi small{display:block;color:#71717a;font-size:12px}
+.onl-kpi b{font-size:17px;font-variant-numeric:tabular-nums}
+.onl-kpi .perlu{border-color:var(--accent);background:var(--accent-soft)}
+.onl-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;border:1px solid #fed7aa;background:#fffaf5;border-radius:10px;padding:12px;margin:10px 0}
+.onl-form label{display:grid;gap:4px;font-size:13px;color:#52525b}
+.onl-form .lebar{grid-column:1/-1}
+.onl-form-aksi{display:flex;gap:8px}
+.onl-list{display:grid;gap:10px;margin-top:8px}
+.onl-it{border:1px solid #e4e4e7;border-radius:12px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:start}
+.onl-it.perlu{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.onl-it .judul{font-weight:700;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.onl-it .meta{font-size:13px;color:#52525b}
+.onl-it .jml{font-size:18px;font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
+.onl-it details{grid-column:1/-1;font-size:13px;color:#3f3f46}
+.onl-it details pre{white-space:pre-wrap;font:inherit;margin:6px 0 0;background:#f4f4f5;border-radius:8px;padding:8px}
+.onl-aksi{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.onl-aksi a{font-size:13px;font-weight:600}
+.tag.mtd{background:#eef2ff;color:#3730a3}
+.bukti-isi img{max-width:100%;max-height:70vh;display:block;margin:auto;border-radius:8px}
+@media (max-width:600px){.onl-form{grid-template-columns:1fr 1fr}.onl-it{grid-template-columns:1fr}.onl-it .jml{text-align:left}}
 .aset-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:8px}
 .aset-kartu{border:1px solid var(--line, #e4e4e7);border-radius:12px;padding:14px;display:grid;gap:10px;align-content:start}
 .aset-kartu h2{margin:0;font-size:17px}
@@ -263,6 +285,9 @@ dialog#serverDlg::backdrop{background:rgba(0,0,0,.65)}
 dialog#fotoDlg{border:0;border-radius:14px;padding:0;width:min(880px,96vw);max-height:96vh;background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.6)}
 dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
 #fotoDlg .dlg-body{padding:18px;display:grid;gap:12px}
+dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-height:96vh;background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#buktiDlg .dlg-body{padding:18px;display:grid;gap:12px}
+#buktiDlg h2{margin:0;font-size:17px}
 #fotoDlg h2{margin:0;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fed-wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
 .fed-stage{position:relative;width:100%;max-width:480px;aspect-ratio:var(--fed-rasio,1/1);border-radius:10px;overflow:hidden;touch-action:none;cursor:grab;background:repeating-conic-gradient(#e5e7eb 0 25%,#fff 0 50%) 0 0/20px 20px;justify-self:center}
@@ -321,7 +346,7 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
   nav{flex-direction:column;margin-left:0;gap:2px}
   nav a{padding:10px 12px;font-size:15px;border-radius:0 8px 8px 0}
   nav a.active{box-shadow:none;border-left-color:var(--accent)}
-  #viewDashboard,#viewBarang,#viewFoto,#viewLokasi,#viewRequest,#viewAset,footer{margin-left:var(--side)}
+  #viewDashboard,#viewBarang,#viewFoto,#viewLokasi,#viewRequest,#viewAset,#viewOnline,footer{margin-left:var(--side)}
   .foto-grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
   .hero .in{padding:18px 28px;max-width:none;margin:0}
   .hero h1{font-size:22px}
@@ -373,6 +398,7 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
     <a href="#barang">List Barang &amp; Stok</a>
     <a href="#foto">Foto barang</a>
     <a href="katalog.html" target="_blank" rel="noopener" id="navKatalog">Katalog</a>
+    <a href="#online" id="navOnline">Pemasukan online <span class="nav-badge" id="onlBadge" hidden></span></a>
     <a href="#request" id="navRequest">Request barang <span class="nav-badge" id="reqBadge" hidden></span></a>
     <a href="#lokasi">Lokasi toko</a>
     <a href="#aset">QRIS &amp; foto toko</a>
@@ -535,6 +561,41 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
   </section>
 </main>
 </div>
+<div id="viewOnline" hidden>
+<div class="hero"><div class="in">
+  <h1>Pemasukan online</h1>
+  <p>Pesanan dan pembayaran <b>QRIS</b>, <b>transfer BRI</b>, dan <b>transfer Mandiri</b> dari Katalog tercatat otomatis di sini (tab "Pemasukan Online" di spreadsheet server). Cek mutasi rekening / aplikasi QRIS, lalu tandai <b>Lunas</b>: otomatis masuk ke <a href="#keuangan">Keuangan</a> sebagai pendapatan.</p>
+</div></div>
+<main>
+  <section class="block card" id="onlineSection">
+    <div class="onl-kpi" id="onlKpi"></div>
+    <div class="filters">
+      <input type="month" id="onlBulan" aria-label="Bulan">
+      <select id="onlStatus" aria-label="Status"><option value="">Semua status</option><option value="perlu" selected>Perlu dicek</option><option>Belum bayar</option><option>Menunggu verifikasi</option><option>Lunas</option><option>Ditolak</option><option>Batal</option></select>
+      <select id="onlMetode" aria-label="Metode"><option value="">Semua metode</option><option>QRIS</option><option>BRI</option><option>Mandiri</option><option>Tunai</option><option>Lainnya</option></select>
+      <span class="sub" id="onlInfo"></span>
+      <span class="spacer"></span>
+      <button type="button" class="ghost small" id="onlNotif" hidden>🔔 Aktifkan notifikasi</button>
+      <button type="button" class="small" id="onlTambah">+ Catat pemasukan</button>
+      <button type="button" class="ghost small" id="onlReload">Muat ulang</button>
+    </div>
+    <div id="onlHint" class="edit-hint" hidden></div>
+    <form id="onlForm" class="onl-form" hidden>
+      <label>Tanggal<input type="date" name="tanggal" required></label>
+      <label>Metode<select name="metode"><option>QRIS</option><option>BRI</option><option>Mandiri</option><option>Tunai</option><option>Lainnya</option></select></label>
+      <label>Jumlah (Rp)<input name="jumlah" inputmode="numeric" required placeholder="150000"></label>
+      <label>Nama pembeli<input name="nama" maxlength="60"></label>
+      <label>No. WA<input name="wa" maxlength="20" inputmode="tel"></label>
+      <label>No. pesanan<input name="no" maxlength="30"></label>
+      <label class="lebar">Catatan<input name="catatan" maxlength="300" placeholder="mis. transfer dari Budi untuk oli 2 botol"></label>
+      <div class="lebar onl-form-aksi"><button type="submit">Simpan (Lunas)</button><button type="button" class="ghost" id="onlBatal">Batal</button></div>
+    </form>
+    <div id="onlMsg" class="msg" role="status"></div>
+    <div id="onlList" class="onl-list"></div>
+  </section>
+</main>
+</div>
+<dialog id="buktiDlg"><div class="dlg-body"><h2 id="buktiJudul">Bukti pembayaran</h2><div id="buktiIsi" class="bukti-isi"></div><div class="dlg-actions"><span class="spacer"></span><button type="button" id="buktiTutup">Tutup</button></div></div></dialog>
 <div id="viewAset" hidden>
 <div class="hero"><div class="in">
   <h1>QRIS &amp; foto toko</h1>
@@ -670,10 +731,10 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
 </dialog>
 <footer>Gatar Gear · List item barang toko</footer>
 
-<script src="ikon.js?v=20261218e"></script>
-<script src="lokasi.js?v=20261218e"></script>
-<script src="mirip.js?v=20261218e"></script>
-<script src="keatas.js?v=20261218e"></script>
+<script src="ikon.js?v=20261218f"></script>
+<script src="lokasi.js?v=20261218f"></script>
+<script src="mirip.js?v=20261218f"></script>
+<script src="keatas.js?v=20261218f"></script>
 <script>
 const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -966,6 +1027,9 @@ const perluBeli = r => ['warn', 'bad'].includes(statusCls(r.status)) || (r.stok 
 const angka = v => { const d = String(v ?? '').replace(/[^\d]/g, ''); return d === '' ? '' : Number(d); };
 const ribuan = v => v === '' || v == null || isNaN(Number(v)) ? '' : Number(v).toLocaleString('id-ID');
 const bisaEdit = () => mode === 'server' && db && db.call;
+// Pemasukan online (dideklarasikan di atas karena route() bisa memakainya saat halaman dibuka)
+const ONL_NOTIF_KEY = 'gatar-gear-onl-notif-v1';
+let onlData = null, onlLoading = false, onlTimer = null, onlGagal = '';
 // QRIS & foto toko (dideklarasikan di atas karena route() bisa memakainya saat halaman dibuka)
 const ASET_INFO = {qris: {nama: 'QRIS', github: ['pembayaran/qris.jpg', 'pembayaran/qris.jpeg', 'pembayaran/qris.png', 'pembayaran/qris.webp']}, foto_toko: {nama: 'Foto toko', github: LOKASI.foto}};
 let asetJenis = '';
@@ -1398,13 +1462,19 @@ $('sheetCari').addEventListener('input', renderSheet);
 
 // Pindah tampilan: #barang = List Barang, selain itu = dashboard
 function route() {
-  const barang = location.hash === '#barang', foto = location.hash === '#foto', lokasi = location.hash === '#lokasi', request = location.hash === '#request', aset = location.hash === '#aset';
+  const barang = location.hash === '#barang', foto = location.hash === '#foto', lokasi = location.hash === '#lokasi', request = location.hash === '#request', aset = location.hash === '#aset', online = location.hash === '#online';
   $('viewBarang').hidden = !barang;
   $('viewFoto').hidden = !foto;
   $('viewLokasi').hidden = !lokasi;
   $('viewRequest').hidden = !request;
   $('viewAset').hidden = !aset;
-  $('viewDashboard').hidden = barang || foto || lokasi || request || aset;
+  $('viewOnline').hidden = !online;
+  $('viewDashboard').hidden = barang || foto || lokasi || request || aset || online;
+  if (online) {
+    navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#online'));
+    window.scrollTo(0, 0);
+    renderOnline(); muatOnline();
+  }
   if (aset) {
     navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#aset'));
     window.scrollTo(0, 0);
@@ -1439,7 +1509,7 @@ document.addEventListener('click', e => {
   const a = e.target.closest('a[href^="#"]');
   if (!a || a.getAttribute('href') !== location.hash || !location.hash) return;
   e.preventDefault();
-  const t = /^#(barang|foto|lokasi|request|aset)$/.test(location.hash) ? null : document.querySelector(location.hash);
+  const t = /^#(barang|foto|lokasi|request|aset|online)$/.test(location.hash) ? null : document.querySelector(location.hash);
   if (t) t.scrollIntoView({behavior: 'smooth'}); else window.scrollTo({top: 0, behavior: 'smooth'});
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && (location.hash === '#barang' || location.hash === '#foto')) loadSheets(); });
@@ -1496,7 +1566,7 @@ async function init() {
       }
     } catch {}
     syncTimer = setInterval(() => { if (!document.hidden) srv.cek().catch(() => {}); }, 15000);
-    muatRequest();
+    muatRequest(); muatOnline();
     if (location.hash === '#aset') renderAset();
     loadSheets();
     return;
@@ -1525,7 +1595,7 @@ $('btnServer').addEventListener('click', () => {
 $('srvCancel').addEventListener('click', () => dlg.close());
 $('srvOff').addEventListener('click', () => {
   if (!confirm('Putuskan perangkat ini dari server? Data di server tetap aman; perangkat ini kembali memakai penyimpanan browser.')) return;
-  serverCfg.set(null); dlg.close(); updateNavKatalog(); reqData = null; $('reqBadge').hidden = true; init().then(() => { if (location.hash === '#aset') renderAset(); });
+  serverCfg.set(null); dlg.close(); updateNavKatalog(); reqData = null; $('reqBadge').hidden = true; onlData = null; $('onlBadge').hidden = true; init().then(() => { if (location.hash === '#aset') renderAset(); });
 });
 $('srvLink').addEventListener('click', async () => {
   const c = serverCfg.get(); if (!c) return;
@@ -1818,6 +1888,170 @@ $('fedSimpan').addEventListener('click', async () => {
 });
 $('fotoDlg').addEventListener('close', () => { if (fed && fed.img.src.startsWith('blob:')) URL.revokeObjectURL(fed.img.src); fedPtr.clear(); });
 
+
+// ===== Pemasukan online =====
+const ONL_PERLU = r => r.status === 'Belum bayar' || r.status === 'Menunggu verifikasi';
+const onlSay = (t, err) => { $('onlMsg').textContent = t; $('onlMsg').className = 'msg' + (err ? ' err' : ''); };
+async function muatOnline(manual) {
+  if (mode !== 'server' || !db || !db.call || onlLoading) { renderOnline(); return; }
+  onlLoading = true;
+  try {
+    const j = await db.call({action: 'bayar-list'});
+    onlData = j.data || []; onlGagal = '';
+    cekNotifOnline();
+    if (manual) onlSay('Data terbaru sudah dimuat.');
+  } catch (e) { onlGagal = String(e.message || e); }
+  onlLoading = false;
+  renderOnline();
+  clearTimeout(onlTimer);
+  onlTimer = setTimeout(() => { if (!document.hidden) muatOnline(); else onlTimer = setTimeout(muatOnline, 60000); }, 60000);
+}
+// Notifikasi: pesanan baru (Belum bayar) dan bukti bayar baru (Menunggu verifikasi)
+function cekNotifOnline() {
+  const cek = onlData.filter(r => r.status === 'Menunggu verifikasi').length, baru = onlData.filter(r => r.status === 'Belum bayar').length;
+  $('onlBadge').hidden = !(cek + baru); $('onlBadge').textContent = cek + baru;
+  const kunci = r => r.id + ':' + r.status;
+  const semua = onlData.filter(ONL_PERLU).map(kunci);
+  let sudah = null; try { sudah = JSON.parse(localStorage.getItem(ONL_NOTIF_KEY)); } catch {}
+  if (!sudah) { localStorage.setItem(ONL_NOTIF_KEY, JSON.stringify(semua)); return; }
+  const set = new Set(sudah);
+  onlData.filter(r => ONL_PERLU(r) && !set.has(kunci(r))).slice(0, 5).forEach(r => {
+    const bukti = r.status === 'Menunggu verifikasi';
+    notifToko(bukti ? '💸 Bukti bayar ' + r.metode + ' ' + rp(r.jumlah) : '🛒 Pesanan baru ' + (r.no || ''),
+      (r.nama || 'Pembeli') + (bukti ? ' mengirim bukti pembayaran. Cek mutasi lalu tandai Lunas.' : ' memesan lewat katalog (estimasi ' + rp(r.jumlah) + ').'), '#online', 'onl-' + r.id);
+  });
+  localStorage.setItem(ONL_NOTIF_KEY, JSON.stringify([...new Set([...sudah, ...semua])].slice(-500)));
+}
+// Notifikasi umum: notifikasi browser/HP (kalau diizinkan) + kotak notifikasi di aplikasi
+function notifToko(judul, isi, hash, tag) {
+  if ('Notification' in window && Notification.permission === 'granted') {
+    const opsi = {body: isi, icon: 'icons/icon-192.png', badge: 'icons/favicon-32.png', tag, data: {url: location.href.split('#')[0] + hash}};
+    (navigator.serviceWorker && navigator.serviceWorker.controller ? navigator.serviceWorker.ready.then(reg => reg.showNotification(judul, opsi)) : Promise.reject())
+      .catch(() => { try { new Notification(judul, opsi); } catch {} });
+  }
+  const ada = document.querySelectorAll('.req-toast').length;
+  const t = document.createElement('div');
+  t.className = 'req-toast'; t.setAttribute('role', 'alert'); t.style.bottom = (16 + ada * 96) + 'px';
+  t.innerHTML = `<span>🔔</span><div><b>${esc(judul)}</b><br>${esc(isi)}<br><a href="${esc(hash)}">Buka</a></div><button type="button" aria-label="Tutup">✕</button>`;
+  t.addEventListener('click', e => { if (e.target.closest('button,a')) t.remove(); });
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 20000);
+}
+function renderOnline() {
+  if ($('viewOnline').hidden) return;
+  const bisa = mode === 'server';
+  if (!$('onlBulan').value) { const d = new Date(); $('onlBulan').value = d.getFullYear() + '-' + pad(d.getMonth() + 1); }
+  $('onlNotif').hidden = !('Notification' in window) || Notification.permission !== 'default';
+  $('onlTambah').disabled = !bisa;
+  $('onlHint').hidden = bisa && !onlGagal;
+  $('onlHint').innerHTML = !bisa
+    ? 'Pemasukan online tersimpan lewat <b>Server sinkron</b>. Hubungkan server dulu.<span class="spacer"></span><button type="button" class="small" data-open-server>Hubungkan server</button>'
+    : 'Gagal membaca pemasukan online: ' + esc(onlGagal);
+  if (!onlData) { $('onlList').innerHTML = bisa && !onlGagal ? '<div class="empty">Memuat…</div>' : ''; $('onlKpi').innerHTML = ''; $('onlInfo').textContent = ''; return; }
+  const bulan = $('onlBulan').value, st = $('onlStatus').value, mt = $('onlMetode').value;
+  const bln = w => { const d = new Date(w); return isNaN(d) ? '' : d.getFullYear() + '-' + pad(d.getMonth() + 1); };
+  const diBulan = onlData.filter(r => bln(r.waktu) === bulan || (st === 'perlu' && ONL_PERLU(r)));
+  const lunas = onlData.filter(r => r.status === 'Lunas' && bln(r.waktu) === bulan);
+  const per = m => sum(lunas.filter(r => r.metode === m).map(r => r.jumlah));
+  const nCek = onlData.filter(r => r.status === 'Menunggu verifikasi').length, nBaru = onlData.filter(r => r.status === 'Belum bayar').length;
+  $('onlKpi').innerHTML = `<div><small>Lunas bulan ini</small><b>${rp(sum(lunas.map(r => r.jumlah)))}</b></div>
+    <div><small>QRIS</small><b>${rp(per('QRIS'))}</b></div><div><small>Transfer BRI</small><b>${rp(per('BRI'))}</b></div><div><small>Transfer Mandiri</small><b>${rp(per('Mandiri'))}</b></div>
+    <div class="${nCek ? 'perlu' : ''}"><small>Bukti perlu dicek</small><b>${nCek}</b></div><div class="${nBaru ? 'perlu' : ''}"><small>Pesanan belum bayar</small><b>${nBaru}</b></div>`;
+  const rows = diBulan.filter(r => (!st || (st === 'perlu' ? ONL_PERLU(r) : r.status === st)) && (!mt || r.metode === mt))
+    .sort((a, b) => (b.status === 'Menunggu verifikasi') - (a.status === 'Menunggu verifikasi') || String(b.waktu).localeCompare(String(a.waktu)));
+  $('onlInfo').textContent = rows.length + ' data · total ' + rp(sum(rows.map(r => r.jumlah)));
+  const tagSt = {'Lunas': 'ok', 'Menunggu verifikasi': 'warn', 'Belum bayar': '', 'Ditolak': 'bad', 'Batal': 'bad'};
+  $('onlList').innerHTML = !onlData.length ? '<div class="empty">Belum ada pemasukan online. Pesanan dari Katalog (link dari menu Bagikan katalog) dan bukti pembayaran pembeli akan muncul di sini. Transfer di luar katalog bisa dicatat dengan tombol <b>+ Catat pemasukan</b>.</div>'
+    : !rows.length ? '<div class="empty">Tidak ada data di filter ini.</div>'
+    : rows.map(r => {
+      const wa = waNomor(r.wa), sapa = 'Halo' + (r.nama ? ' ' + r.nama : '') + ', ini Gatar Gear. ';
+      const pesanWa = r.status === 'Lunas' ? sapa + 'Pembayaran ' + rp(r.jumlah) + (r.no ? ' untuk pesanan ' + r.no : '') + ' sudah kami terima. Terima kasih!' : sapa + (r.no ? 'Terkait pesanan ' + r.no + ', ' : '') ;
+      return `<div class="onl-it${ONL_PERLU(r) ? ' perlu' : ''}">
+        <div><div class="judul">${esc(r.nama || 'Tanpa nama')} <span class="tag mtd">${esc(r.metode)}</span> <span class="tag ${tagSt[r.status] || ''}">${esc(r.status)}</span></div>
+          <div class="meta">${esc(waktuReq(r.waktu))}${r.no ? ' · ' + esc(r.no) : ''}${r.wa ? ' · ' + esc(r.wa) : ''} · ${esc(r.sumber || '')}</div></div>
+        <div class="jml">${rp(r.jumlah)}</div>
+        ${r.rincian || r.catatan ? `<details><summary>Rincian${r.catatan ? ' & catatan' : ''}</summary><pre>${esc([r.rincian, r.catatan && 'Catatan: ' + r.catatan].filter(Boolean).join('\n'))}</pre></details>` : ''}
+        <div class="onl-aksi">
+          ${r.status !== 'Lunas' ? `<button type="button" class="small" data-onl-lunas="${esc(r.id)}">✓ Tandai Lunas</button>` : ''}
+          ${r.adaBukti ? `<button type="button" class="ghost small" data-onl-bukti="${esc(r.id)}">🧾 Lihat bukti</button>` : ''}
+          <select data-onl-status="${esc(r.id)}" aria-label="Ubah status"><option value="">Ubah status…</option>${['Belum bayar', 'Menunggu verifikasi', 'Lunas', 'Ditolak', 'Batal'].filter(x => x !== r.status).map(x => `<option>${x}</option>`).join('')}</select>
+          <button type="button" class="ghost small" data-onl-jumlah="${esc(r.id)}">Ubah jumlah</button>
+          <button type="button" class="ghost small" data-onl-hapus="${esc(r.id)}">Hapus</button>
+          ${wa ? `<a href="https://wa.me/${wa}?text=${encodeURIComponent(pesanWa)}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}
+        </div></div>`;
+    }).join('');
+}
+async function ubahOnline(id, data, pesanOk) {
+  try {
+    const j = await db.call({action: 'bayar-ubah', id, data});
+    onlData = j.data || onlData; cekNotifOnline(); renderOnline(); onlSay(pesanOk);
+    if (db.cek) db.cek().catch(() => {}); // ambil transaksi Keuangan yang baru dicatat server
+  } catch (err) { onlSay('Gagal menyimpan: ' + (err.message || err), true); renderOnline(); }
+}
+['onlBulan', 'onlStatus', 'onlMetode'].forEach(id => $(id).addEventListener('change', renderOnline));
+$('onlReload').addEventListener('click', () => muatOnline(true));
+$('onlNotif').addEventListener('click', async () => {
+  const h = await Notification.requestPermission();
+  onlSay(h === 'granted' ? 'Notifikasi aktif: kamu diberi tahu saat ada pesanan atau bukti bayar baru (selama aplikasi terbuka; email tetap dikirim walau aplikasi tertutup).' : 'Notifikasi tidak diizinkan. Kamu masih dapat notifikasi di dalam aplikasi dan lewat email.');
+  renderOnline();
+});
+$('onlTambah').addEventListener('click', () => { const f = $('onlForm'); f.hidden = !f.hidden; if (!f.hidden) { const d = new Date(); f.tanggal.value = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); f.jumlah.focus(); } });
+$('onlBatal').addEventListener('click', () => { $('onlForm').hidden = true; });
+$('onlForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, jumlah = Number(String(f.jumlah.value).replace(/\D/g, ''));
+  if (!jumlah) { onlSay('Isi jumlah pemasukan.', true); return; }
+  const data = {tanggal: f.tanggal.value, metode: f.metode.value, jumlah, nama: f.nama.value.trim(), wa: f.wa.value.trim(), no: f.no.value.trim(), catatan: f.catatan.value.trim(), status: 'Lunas'};
+  f.querySelector('[type=submit]').disabled = true;
+  try {
+    const j = await db.call({action: 'bayar-tambah', data});
+    onlData = j.data || onlData; f.reset(); f.hidden = true;
+    onlSay('Pemasukan ' + data.metode + ' ' + rp(jumlah) + ' dicatat dan masuk ke Keuangan.'); renderOnline();
+    if (db.cek) db.cek().catch(() => {});
+  } catch (err) { onlSay('Gagal mencatat: ' + (err.message || err), true); }
+  finally { f.querySelector('[type=submit]').disabled = false; }
+});
+$('onlList').addEventListener('click', async e => {
+  const cari = id => (onlData || []).find(r => r.id === id);
+  const l = e.target.closest('[data-onl-lunas]');
+  if (l) {
+    const r = cari(l.dataset.onlLunas); if (!r) return;
+    const v = prompt('Jumlah yang benar-benar diterima (' + r.metode + ')' + (r.no ? ' untuk ' + r.no : '') + ':\nCek dulu di mutasi rekening / aplikasi QRIS.', String(r.jumlah || ''));
+    if (v == null) return;
+    const jumlah = Number(String(v).replace(/\D/g, ''));
+    if (!jumlah) { onlSay('Jumlah harus diisi.', true); return; }
+    l.disabled = true;
+    return ubahOnline(r.id, {status: 'Lunas', jumlah}, 'Ditandai Lunas ' + rp(jumlah) + ' dan dicatat sebagai pendapatan di Keuangan.');
+  }
+  const j = e.target.closest('[data-onl-jumlah]');
+  if (j) {
+    const r = cari(j.dataset.onlJumlah); if (!r) return;
+    const v = prompt('Jumlah (Rp):', String(r.jumlah || '')); if (v == null) return;
+    return ubahOnline(r.id, {jumlah: Number(String(v).replace(/\D/g, ''))}, 'Jumlah diperbarui' + (r.status === 'Lunas' ? ' (Keuangan ikut diperbarui).' : '.'));
+  }
+  const h = e.target.closest('[data-onl-hapus]');
+  if (h) {
+    const r = cari(h.dataset.onlHapus); if (!r || !confirm('Hapus data ' + (r.no || r.nama || '') + '?' + (r.status === 'Lunas' ? ' Pendapatan di Keuangan ikut dihapus.' : ''))) return;
+    try { const x = await db.call({action: 'bayar-hapus', id: r.id}); onlData = x.data || onlData; cekNotifOnline(); renderOnline(); onlSay('Data dihapus.'); if (db.cek) db.cek().catch(() => {}); }
+    catch (err) { onlSay('Gagal menghapus: ' + (err.message || err), true); }
+    return;
+  }
+  const b = e.target.closest('[data-onl-bukti]');
+  if (b) {
+    const r = cari(b.dataset.onlBukti); if (!r) return;
+    $('buktiJudul').textContent = 'Bukti ' + r.metode + ' · ' + rp(r.jumlah) + (r.no ? ' · ' + r.no : '');
+    $('buktiIsi').innerHTML = '<div class="empty">Memuat bukti…</div>'; $('buktiDlg').showModal();
+    try { const x = await db.call({action: 'bayar-bukti', id: r.id}); $('buktiIsi').innerHTML = '<img alt="Bukti pembayaran">'; $('buktiIsi').firstChild.src = 'data:' + x.data.mime + ';base64,' + x.data.data; }
+    catch (err) { $('buktiIsi').innerHTML = '<div class="empty">Gagal memuat bukti: ' + esc(err.message || err) + '</div>'; }
+  }
+});
+$('onlList').addEventListener('change', e => {
+  const sel = e.target.closest('[data-onl-status]'); if (!sel || !sel.value) return;
+  const st = sel.value; sel.disabled = true;
+  ubahOnline(sel.dataset.onlStatus, {status: st}, 'Status diubah ke "' + st + '".' + (st === 'Lunas' ? ' Dicatat sebagai pendapatan di Keuangan.' : ''));
+});
+$('buktiTutup').addEventListener('click', () => $('buktiDlg').close());
+document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'server' && onlData) muatOnline(); });
 
 // ===== QRIS & foto toko =====
 const asetSay = (t, err) => { $('asetMsg').textContent = t; $('asetMsg').className = 'msg' + (err ? ' err' : ''); };

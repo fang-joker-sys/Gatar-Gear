@@ -126,6 +126,9 @@ function batasEkspedisi(r) {
 .kirim-wa:disabled{opacity:.5;cursor:not-allowed}
 .psn-msg{font-size:13px;color:#86efac;min-height:1em}
 .psn-msg.err{color:#fca5a5}
+.konf{margin-top:16px;max-width:900px;scroll-margin-top:80px}
+.konf-prev img{max-height:220px;max-width:100%;border-radius:8px;display:block}
+.konf-prev:empty{display:none}
 .kr-float{position:fixed;right:16px;bottom:16px;z-index:6;display:flex;align-items:center;gap:10px;padding:11px 16px;border-radius:999px;background:var(--accent);color:#111;font-weight:800;text-decoration:none;box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:14px}
 .kr-float:hover{background:var(--accent-strong);color:#fff}
 .kr-float[hidden]{display:none}
@@ -239,11 +242,18 @@ function renderPesan() {
 }
 
 // ===== Pesan WhatsApp =====
-function teksPesanan() {
+const METODE_SERVER = {qris: 'QRIS', bri: 'BRI', mandiri: 'Mandiri', tunai: 'Tunai'};
+const LAST_KEY = 'gatar-gear-pesanan-terakhir-v1';
+function nomorPesanan() {
+  const d = new Date(), p2 = n => String(n).padStart(2, '0');
+  const acak = Math.random().toString(36).slice(2, 5).toUpperCase().replace(/[^A-Z0-9]/g, 'X');
+  return 'GG-' + p2(d.getDate()) + p2(d.getMonth() + 1) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + '-' + acak;
+}
+const linkKonfirmasi = () => location.href.split('#')[0] + '#konfirmasi';
+function teksPesanan(no) {
   const f = $('psnForm'), daftar = isiKeranjang().filter(x => x.r);
   const subtotal = daftar.reduce((s, x) => s + Number(x.r.jual) * x.q, 0);
-  const o = hitungOngkir(daftar), d = new Date(), p2 = n => String(n).padStart(2, '0');
-  const no = 'GG-' + p2(d.getDate()) + p2(d.getMonth() + 1) + '-' + p2(d.getHours()) + p2(d.getMinutes());
+  const o = hitungOngkir(daftar);
   const bayar = {qris: 'QRIS', tunai: 'Tunai saat ambil di toko'};
   PEMBAYARAN.rekening.forEach(r => { bayar[r.kode] = 'Transfer ' + r.bank + ' ' + r.no + ' a.n. ' + r.an; });
   const baris = [
@@ -267,6 +277,7 @@ function teksPesanan() {
     '',
     '*Estimasi total*: ' + (o.kosong ? rp(subtotal) + ' + ongkir' : rentang({min: subtotal + o.min, max: subtotal + o.max})),
     'Mohon konfirmasi ketersediaan barang, ongkir resmi, dan total pembayarannya. Terima kasih.',
+    ...(SERVER && pesan.bayar !== 'tunai' ? ['', 'Setelah bayar, bukti pembayaran saya kirim lewat: ' + linkKonfirmasi()] : []),
   ];
   return baris.join('\n');
 }
@@ -365,16 +376,97 @@ let pesanTerlihat = false;
     e.preventDefault();
     const m = $('psnMsg'), salah = cekForm();
     if (salah) { m.className = 'psn-msg err'; m.textContent = salah; return; }
-    const k = KONTAK[$('psnKontak').value] || KONTAK[0];
-    window.open('https://wa.me/' + noWa(k.no) + '?text=' + encodeURIComponent(teksPesanan()), '_blank', 'noopener');
+    const k = KONTAK[$('psnKontak').value] || KONTAK[0], no = nomorPesanan();
+    window.open('https://wa.me/' + noWa(k.no) + '?text=' + encodeURIComponent(teksPesanan(no)), '_blank', 'noopener');
+    catatPesananServer(no);
     m.className = 'psn-msg';
     m.innerHTML = 'WhatsApp dibuka. Tekan <b>Kirim</b> di WhatsApp, lalu tunggu konfirmasi total &amp; ongkir dari penjual sebelum membayar. <button type="button" id="krReset" style="margin-left:6px;padding:4px 10px;font-size:12px;cursor:pointer">Kosongkan keranjang</button>';
   });
   document.addEventListener('click', e => {
     if (e.target.id === 'krReset') { keranjang = {}; simpanKr(); render(); renderPesan(); $('psnMsg').textContent = 'Keranjang dikosongkan.'; }
   });
+  pasangKonfirmasi();
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(en => { pesanTerlihat = en[0].isIntersecting; renderPesan(); }).observe($('pesan'));
   }
   renderPesan();
 })();
+
+// ===== Catat pesanan ke server toko (menu "Pemasukan online") =====
+function catatPesananServer(no) {
+  const f = $('psnForm'), daftar = isiKeranjang().filter(x => x.r), o = hitungOngkir(daftar);
+  const subtotal = daftar.reduce((s, x) => s + Number(x.r.jual) * x.q, 0);
+  const metode = METODE_SERVER[pesan.bayar] || 'Lainnya';
+  const data = {
+    action: 'pesanan', no, nama: f.nama.value.trim(), wa: f.wa.value.trim(), metode,
+    jumlah: subtotal + (o.kosong ? 0 : o.min),
+    rincian: daftar.map(x => x.r.nama + ' x' + x.q + ' = ' + rp(Number(x.r.jual) * x.q)).join('\n') +
+      '\nSubtotal ' + rp(subtotal) + '\n' + (pesan.kirim === 'ambil' ? 'Ambil di toko' : (o.kosong ? 'Ongkir belum dihitung' : o.ket + ', ongkir ±' + rentang(o)) + '\nAlamat: ' + f.alamat.value.trim()),
+    catatan: f.catatan.value.trim(),
+  };
+  try { localStorage.setItem(LAST_KEY, JSON.stringify({no, wa: data.wa, nama: data.nama, metode, jumlah: data.jumlah})); } catch {}
+  isiKonfirmasi();
+  if (!SERVER) return;
+  fetch(SERVER, {method: 'POST', keepalive: true, headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(data)}).catch(() => {});
+}
+
+// ===== Konfirmasi pembayaran (kirim bukti QRIS / transfer) =====
+function isiKonfirmasi() {
+  const f = $('bayarForm'); if (!f) return;
+  let l = null; try { l = JSON.parse(localStorage.getItem(LAST_KEY)); } catch {}
+  if (!l) return;
+  if (!f.no.value) f.no.value = l.no;
+  if (!f.wa.value) f.wa.value = l.wa;
+  if (!f.nama.value) f.nama.value = l.nama || '';
+  if (l.metode && l.metode !== 'Tunai' && l.metode !== 'Lainnya') f.metode.value = l.metode;
+  $('konfLast').textContent = 'Pesanan terakhir kamu: ' + l.no + ' (estimasi ' + rp(l.jumlah) + '). Bayar sesuai total yang dikonfirmasi penjual.';
+}
+function kecilkanBukti(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      URL.revokeObjectURL(url);
+      const sk = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight));
+      const cv = document.createElement('canvas'); cv.width = Math.round(im.naturalWidth * sk); cv.height = Math.round(im.naturalHeight * sk);
+      const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.drawImage(im, 0, 0, cv.width, cv.height);
+      resolve(cv.toDataURL('image/jpeg', 0.85));
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Foto bukti tidak bisa dibuka. Coba screenshot JPG/PNG.')); };
+    im.src = url;
+  });
+}
+function pasangKonfirmasi() {
+  const sec = $('konfirmasi');
+  if (!sec) return;
+  sec.hidden = !SERVER;
+  if (!SERVER) return;
+  const f = $('bayarForm'), m = $('konfMsg');
+  try { const pb = JSON.parse(localStorage.getItem(PB_KEY)) || {}; if (pb.wa) f.wa.value = pb.wa; if (pb.nama) f.nama.value = pb.nama; } catch {}
+  isiKonfirmasi();
+  f.bukti.addEventListener('change', () => {
+    const file = f.bukti.files[0], pv = $('konfPrev');
+    pv.innerHTML = ''; if (!file) return;
+    const im = new Image(); im.src = URL.createObjectURL(file); im.alt = 'Pratinjau bukti'; pv.appendChild(im);
+  });
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = $('konfKirim');
+    const data = {action: 'bayar', no: f.no.value.trim(), wa: f.wa.value.trim(), nama: f.nama.value.trim(), metode: f.metode.value,
+      jumlah: Number(String(f.jumlah.value).replace(/\D/g, '')), catatan: f.catatan.value.trim(), hp: f.hp.value};
+    if (data.wa.replace(/\D/g, '').length < 9) { m.className = 'psn-msg err'; m.textContent = 'Isi nomor WhatsApp yang dipakai saat memesan.'; return; }
+    if (!data.jumlah) { m.className = 'psn-msg err'; m.textContent = 'Isi jumlah yang sudah dibayar.'; return; }
+    if (!f.bukti.files[0]) { m.className = 'psn-msg err'; m.textContent = 'Lampirkan foto/screenshot bukti pembayaran.'; return; }
+    btn.disabled = true; m.className = 'psn-msg'; m.textContent = 'Mengirim bukti pembayaran…';
+    try {
+      const url = await kecilkanBukti(f.bukti.files[0]);
+      data.data = url.split(',')[1]; data.mime = 'image/jpeg';
+      const r = await fetch(SERVER, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(data)});
+      const j = await r.json();
+      if (!j.ok) throw new Error(/Aksi tidak dikenal/.test(j.error || '') ? 'Fitur ini belum aktif di server toko. Kirim bukti lewat WhatsApp dulu ya.' : j.error);
+      m.textContent = j.sudahLunas ? 'Pesanan ' + data.no + ' sudah tercatat lunas. Terima kasih!' : 'Terima kasih! Bukti pembayaran sudah terkirim dan akan dicek penjual. Kamu akan dikabari lewat WhatsApp.';
+      f.bukti.value = ''; $('konfPrev').innerHTML = ''; f.jumlah.value = ''; f.catatan.value = '';
+    } catch (err) {
+      m.className = 'psn-msg err'; m.textContent = 'Gagal mengirim: ' + (err.message || err);
+    } finally { btn.disabled = false; }
+  });
+}

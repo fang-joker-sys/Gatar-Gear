@@ -52,6 +52,7 @@ function siapkan() {
   folderFoto(); // memastikan izin Google Drive untuk foto barang
   sheetRequest(); // tab "Request" untuk request barang dari pembeli
   sheetPengaturan(); // tab "Pengaturan" (QRIS & foto toko) di spreadsheet Gatar Gear - Product
+  sheetBayar(); folderBukti(); // tab "Pemasukan Online" + folder bukti pembayaran (privat)
   if (KIRIM_EMAIL) MailApp.getRemainingDailyQuota(); // memastikan izin kirim email notifikasi
   if (KODE_AKSES === KODE_CONTOH || KODE_AKSES.length < 8) {
     throw new Error('Ganti KODE_AKSES di baris atas dengan kode rahasia minimal 8 karakter, lalu Run lagi.');
@@ -76,6 +77,9 @@ function tangani(req) {
     if (req.action === 'request') return keluar(Object.assign({ok: true}, tambahRequest(req)));
     // QRIS & foto toko untuk katalog
     if (req.action === 'aset') return keluar({ok: true, data: bacaAset()});
+    // Pesanan & konfirmasi pembayaran dari katalog (tanpa kode akses, dibatasi)
+    if (req.action === 'pesanan') return keluar(Object.assign({ok: true}, catatPesanan(req)));
+    if (req.action === 'bayar') return keluar(Object.assign({ok: true}, konfirmasiBayar(req)));
     if (KODE_AKSES === KODE_CONTOH) return keluar({ok: false, error: 'Server belum disiapkan: KODE_AKSES belum diganti.'});
     if (String(req.kode || '') !== KODE_AKSES) return keluar({ok: false, error: 'Kode akses salah.'});
     const aksi = req.action || 'semua';
@@ -85,6 +89,8 @@ function tangani(req) {
     if (aksi === 'request-list') return keluar({ok: true, data: bacaRequest(), batas: BATAS_MIRIP});
     if (aksi === 'request-ubah') { ubahRequest(req.ids || [req.id], req.status); return keluar({ok: true}); }
     if (aksi === 'request-hapus') { hapusRequest(req.ids || [req.id]); return keluar({ok: true}); }
+    if (aksi === 'bayar-list') return keluar({ok: true, data: bacaBayar()});
+    if (aksi === 'bayar-bukti') return keluar({ok: true, data: ambilBukti(req.id)});
 
     const lock = LockService.getScriptLock();
     lock.waitLock(20000);
@@ -97,6 +103,9 @@ function tangani(req) {
       else if (aksi === 'jenis-ganti') { const n = gantiJenis(req.sheets, req.lama, req.baru); naikkanVersi(); return keluar({ok: true, jumlah: n}); }
       else if (aksi === 'barang-hapus') { hapusBarang(req.sheet, req.row, req.nama); return keluar({ok: true}); }
       else if (aksi === 'barang-foto') { const url = simpanFoto(req.sheet, req.row, req.nama, req.data, req.mime); naikkanVersi(); return keluar({ok: true, url: url}); }
+      else if (aksi === 'bayar-ubah') { ubahBayar(req.id, req.data || {}); naikkanVersi(); return keluar({ok: true, data: bacaBayar()}); }
+      else if (aksi === 'bayar-tambah') { tambahBayarManual(req.data || {}); naikkanVersi(); return keluar({ok: true, data: bacaBayar()}); }
+      else if (aksi === 'bayar-hapus') { hapusBayar(req.id); naikkanVersi(); return keluar({ok: true, data: bacaBayar()}); }
       else if (aksi === 'aset-simpan') { const url = simpanAset(req.jenis, req.data, req.mime); return keluar({ok: true, url: url, data: bacaAset()}); }
       else if (aksi === 'aset-hapus') { hapusAset(req.jenis); return keluar({ok: true, data: bacaAset()}); }
       else if (aksi === 'barang-foto-hapus') { hapusFoto(req.sheet, req.row, req.nama); naikkanVersi(); return keluar({ok: true}); }
@@ -479,6 +488,200 @@ function hapusAset(jenis) {
   const lama = fileFoto(idDrive(sh.getRange(r, 2).getValue()));
   sh.getRange(r, 2, 1, 2).setValues([['', new Date()]]);
   if (lama) lama.setTrashed(true);
+}
+
+// ===== Pemasukan online (pesanan & pembayaran QRIS / transfer dari katalog) =====
+// Tab "Pemasukan Online" di spreadsheet server. Bukti pembayaran disimpan PRIVAT di folder
+// "Gatar Gear - Bukti Pembayaran" (hanya bisa dilihat lewat aplikasi toko dengan kode akses).
+// Saat ditandai Lunas, otomatis dicatat sebagai Pendapatan di Keuangan (tab Transaksi).
+const KOLOM_BAYAR = ['id', 'waktu', 'no', 'nama', 'wa', 'metode', 'jumlah', 'rincian', 'status', 'bukti', 'catatan', 'sumber', 'diubah'];
+const STATUS_BAYAR = ['Belum bayar', 'Menunggu verifikasi', 'Lunas', 'Ditolak', 'Batal'];
+const METODE_BAYAR = ['QRIS', 'BRI', 'Mandiri', 'Tunai', 'Lainnya'];
+const NAMA_FOLDER_BUKTI = 'Gatar Gear - Bukti Pembayaran';
+const MAKS_BUKTI = 3 * 1024 * 1024;
+
+function sheetBayar() {
+  const ss = ssServer();
+  let sh = ss.getSheetByName('Pemasukan Online');
+  if (!sh) {
+    sh = ss.insertSheet('Pemasukan Online');
+    sh.getRange(1, 1, 1, KOLOM_BAYAR.length).setValues([KOLOM_BAYAR]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.getRange('C:C').setNumberFormat('@'); sh.getRange('E:E').setNumberFormat('@');
+  }
+  return sh;
+}
+function folderBukti() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('folderBukti');
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {} }
+  const ada = DriveApp.getFoldersByName(NAMA_FOLDER_BUKTI);
+  const folder = ada.hasNext() ? ada.next() : DriveApp.createFolder(NAMA_FOLDER_BUKTI);
+  props.setProperty('folderBukti', folder.getId());
+  return folder;
+}
+function bacaBayar() {
+  const sh = sheetBayar(), n = sh.getLastRow();
+  if (n < 2) return [];
+  return sh.getRange(2, 1, n - 1, KOLOM_BAYAR.length).getValues().filter(r => r[0] !== '').map(r => {
+    const o = {};
+    KOLOM_BAYAR.forEach((k, i) => { o[k] = r[i] instanceof Date ? r[i].toISOString() : (k === 'jumlah' ? (Number(r[i]) || 0) : teks(r[i])); });
+    o.adaBukti = !!o.bukti; delete o.bukti;
+    return o;
+  });
+}
+function barisBayar(sh, kolom, nilai) {
+  const n = sh.getLastRow();
+  if (n < 2) return -1;
+  const v = sh.getRange(2, KOLOM_BAYAR.indexOf(kolom) + 1, n - 1, 1).getValues();
+  for (let i = v.length - 1; i >= 0; i--) if (String(v[i][0]) === String(nilai)) return i + 2;
+  return -1;
+}
+function bacaBaris(sh, r) {
+  const v = sh.getRange(r, 1, 1, KOLOM_BAYAR.length).getValues()[0], o = {};
+  KOLOM_BAYAR.forEach((k, i) => { o[k] = v[i]; });
+  return o;
+}
+function tulisBaris(sh, r, o) {
+  o.diubah = new Date();
+  sh.getRange(r, 1, 1, KOLOM_BAYAR.length).setValues([KOLOM_BAYAR.map(k => o[k] == null ? '' : o[k])]);
+}
+const potongTeks = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+const digitWa = v => String(v || '').replace(/\D/g, '').replace(/^62/, '0');
+function batasPublik(nama, maks) {
+  const cache = CacheService.getScriptCache();
+  const k = nama + '-' + Math.floor(Date.now() / 60000), j = Number(cache.get(k) || 0);
+  if (j >= maks) throw new Error('Sedang banyak permintaan. Coba lagi sebentar lagi.');
+  cache.put(k, String(j + 1), 120);
+}
+
+// Pesanan baru dari katalog (status "Belum bayar")
+function catatPesanan(req) {
+  if (req.hp) return {};
+  batasPublik('psn', 20);
+  const no = potongTeks(req.no, 30), nama = potongTeks(req.nama, 60), wa = potongTeks(req.wa, 20);
+  if (!/^GG-[\w-]{4,26}$/.test(no)) throw new Error('Nomor pesanan tidak valid.');
+  if (nama.length < 2 || digitWa(wa).length < 9) throw new Error('Nama dan nomor WhatsApp wajib diisi.');
+  const metode = METODE_BAYAR.indexOf(req.metode) >= 0 ? req.metode : 'Lainnya';
+  const jumlah = Math.max(0, Math.min(1e9, Math.round(Number(req.jumlah) || 0)));
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = sheetBayar();
+    if (barisBayar(sh, 'no', no) > 0) return {no: no, kembar: true};
+    const o = {id: Utilities.getUuid().slice(0, 8), waktu: new Date(), no: no, nama: nama, wa: wa, metode: metode, jumlah: jumlah,
+      rincian: potongTeks(req.rincian, 1500), status: 'Belum bayar', bukti: '', catatan: potongTeks(req.catatan, 300), sumber: 'Pesanan katalog'};
+    tulisBaris(sh, sh.getLastRow() + 1, o);
+    kirimNotifBayar('Pesanan baru ' + no + ' dari ' + nama, o, 'Pesanan baru masuk dari katalog. Pembeli akan membayar setelah kamu konfirmasi total & ongkir lewat WhatsApp.');
+    return {no: no, id: o.id};
+  } finally { lock.releaseLock(); }
+}
+
+// Pembeli mengirim bukti pembayaran (status "Menunggu verifikasi")
+function konfirmasiBayar(req) {
+  if (req.hp) return {};
+  batasPublik('byr', 10);
+  const no = potongTeks(req.no, 30).toUpperCase(), wa = potongTeks(req.wa, 20), nama = potongTeks(req.nama, 60);
+  const metode = METODE_BAYAR.indexOf(req.metode) >= 0 ? req.metode : 'Lainnya';
+  const jumlah = Math.max(0, Math.min(1e9, Math.round(Number(req.jumlah) || 0)));
+  if (digitWa(wa).length < 9) throw new Error('Isi nomor WhatsApp yang dipakai saat memesan.');
+  if (!jumlah) throw new Error('Isi jumlah yang sudah dibayar.');
+  let fileId = '';
+  if (req.data) {
+    const mime = String(req.mime || 'image/jpeg');
+    if (!/^image\/(jpeg|png|webp)$/.test(mime)) throw new Error('Bukti harus berupa gambar JPG/PNG.');
+    const bytes = Utilities.base64Decode(String(req.data).replace(/^data:[^,]*,/, ''));
+    if (bytes.length > MAKS_BUKTI) throw new Error('Foto bukti terlalu besar (maks. 3 MB).');
+    const file = folderBukti().createFile(Utilities.newBlob(bytes, mime, 'Bukti ' + (no || 'tanpa-no') + ' ' + metode + ' ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH.mm') + (mime === 'image/png' ? '.png' : '.jpg')));
+    fileId = file.getId();
+  }
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = sheetBayar();
+    let r = no ? barisBayar(sh, 'no', no) : -1, o;
+    if (r > 0) {
+      o = bacaBaris(sh, r);
+      if (digitWa(o.wa).slice(-6) !== digitWa(wa).slice(-6)) r = -1; // nomor WA harus sama dengan pesanan
+      else if (o.status === 'Lunas') return {no: no, sudahLunas: true};
+    }
+    if (r > 0) {
+      const lama = o.bukti;
+      Object.assign(o, {metode: metode, jumlah: jumlah, status: 'Menunggu verifikasi', bukti: fileId || o.bukti,
+        catatan: [o.catatan, potongTeks(req.catatan, 300)].filter(String).join(' | ').slice(0, 600)});
+      tulisBaris(sh, r, o);
+      if (fileId && lama && lama !== fileId) { try { DriveApp.getFileById(lama).setTrashed(true); } catch (e) {} }
+    } else {
+      o = {id: Utilities.getUuid().slice(0, 8), waktu: new Date(), no: no, nama: nama, wa: wa, metode: metode, jumlah: jumlah, rincian: '',
+        status: 'Menunggu verifikasi', bukti: fileId, catatan: potongTeks(req.catatan, 300), sumber: 'Konfirmasi pembeli'};
+      tulisBaris(sh, sh.getLastRow() + 1, o);
+    }
+    kirimNotifBayar('Bukti bayar ' + metode + ' Rp ' + jumlah.toLocaleString('id-ID') + (no ? ' (' + no + ')' : ''), o, 'Pembeli mengirim bukti pembayaran. Cek mutasi rekening / aplikasi QRIS, lalu tandai Lunas di menu Pemasukan online.');
+    return {no: no, terkirim: true};
+  } finally { lock.releaseLock(); }
+}
+
+// Pemasukan yang Lunas dicatat ke Keuangan (koleksi trx) dengan id "online-<id>"
+function sinkronTrx(o) {
+  const trxId = 'online-' + o.id;
+  if (o.status === 'Lunas' && Number(o.jumlah) > 0) {
+    tulis('trx', trxId, {tanggal: Utilities.formatDate(o.waktu instanceof Date ? o.waktu : new Date(o.waktu), Session.getScriptTimeZone(), 'yyyy-MM-dd'),
+      jenis: 'masuk', jumlah: Number(o.jumlah), keterangan: 'Online ' + o.metode + (o.no ? ' · ' + o.no : '') + (o.nama ? ' · ' + o.nama : '')}, false);
+  } else {
+    const s = sheetUntuk('trx'), r = cariBaris(s.sh, trxId);
+    if (r > 0) s.sh.deleteRow(r);
+  }
+}
+function ubahBayar(id, data) {
+  const sh = sheetBayar(), r = barisBayar(sh, 'id', id);
+  if (r < 0) throw new Error('Data pemasukan tidak ditemukan (mungkin sudah dihapus).');
+  const o = bacaBaris(sh, r);
+  if (data.status != null) { if (STATUS_BAYAR.indexOf(data.status) < 0) throw new Error('Status tidak dikenal.'); o.status = data.status; }
+  if (data.metode != null) { if (METODE_BAYAR.indexOf(data.metode) < 0) throw new Error('Metode tidak dikenal.'); o.metode = data.metode; }
+  if (data.jumlah != null) o.jumlah = Math.max(0, Math.round(Number(data.jumlah) || 0));
+  if (data.catatan != null) o.catatan = potongTeks(data.catatan, 600);
+  tulisBaris(sh, r, o);
+  sinkronTrx(o);
+}
+function tambahBayarManual(d) {
+  const metode = METODE_BAYAR.indexOf(d.metode) >= 0 ? d.metode : 'Lainnya';
+  const jumlah = Math.max(0, Math.round(Number(d.jumlah) || 0));
+  if (!jumlah) throw new Error('Isi jumlah pemasukan.');
+  const tgl = /^\d{4}-\d{2}-\d{2}$/.test(d.tanggal || '') ? new Date(d.tanggal + 'T12:00:00') : new Date();
+  const o = {id: Utilities.getUuid().slice(0, 8), waktu: tgl, no: potongTeks(d.no, 30), nama: potongTeks(d.nama, 60), wa: potongTeks(d.wa, 20), metode: metode, jumlah: jumlah,
+    rincian: '', status: STATUS_BAYAR.indexOf(d.status) >= 0 ? d.status : 'Lunas', bukti: '', catatan: potongTeks(d.catatan, 600), sumber: 'Catat manual'};
+  const sh = sheetBayar();
+  tulisBaris(sh, sh.getLastRow() + 1, o);
+  sinkronTrx(o);
+}
+function hapusBayar(id) {
+  const sh = sheetBayar(), r = barisBayar(sh, 'id', id);
+  if (r < 0) return;
+  const o = bacaBaris(sh, r);
+  o.status = 'Batal'; sinkronTrx(o);
+  if (o.bukti) { try { DriveApp.getFileById(o.bukti).setTrashed(true); } catch (e) {} }
+  sh.deleteRow(r);
+}
+function ambilBukti(id) {
+  const sh = sheetBayar(), r = barisBayar(sh, 'id', id);
+  if (r < 0) throw new Error('Data tidak ditemukan.');
+  const fid = bacaBaris(sh, r).bukti;
+  if (!fid) throw new Error('Tidak ada bukti pembayaran.');
+  const file = DriveApp.getFileById(fid), parents = file.getParents(), folderId = folderBukti().getId();
+  let ok = false; while (parents.hasNext()) if (parents.next().getId() === folderId) ok = true;
+  if (!ok) throw new Error('Bukti tidak ditemukan.');
+  const blob = file.getBlob();
+  return {mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes())};
+}
+function kirimNotifBayar(subjek, o, pengantar) {
+  if (!KIRIM_EMAIL) return;
+  try {
+    const ke = Session.getEffectiveUser().getEmail();
+    if (!ke || MailApp.getRemainingDailyQuota() < 5) return;
+    const e = t => String(t || '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+    MailApp.sendEmail({to: ke, subject: 'Gatar Gear: ' + subjek, htmlBody: '<p>' + e(pengantar) + '</p><table cellpadding="4">' +
+      [['No. pesanan', o.no], ['Nama', o.nama], ['WhatsApp', o.wa], ['Metode', o.metode], ['Jumlah', 'Rp ' + Number(o.jumlah || 0).toLocaleString('id-ID')], ['Status', o.status], ['Rincian', o.rincian], ['Catatan', o.catatan]]
+        .filter(x => x[1]).map(x => '<tr><td style="color:#666">' + x[0] + '</td><td><b>' + e(x[1]).replace(/\n/g, '<br>') + '</b></td></tr>').join('') +
+      '</table><p>Buka menu <b>Pemasukan online</b> di aplikasi Gatar Gear.</p>'});
+  } catch (err) {}
 }
 
 // ===== Request barang dari pembeli =====

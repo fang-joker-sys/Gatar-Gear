@@ -238,6 +238,23 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
       </div>
     </div>
   </form>
+  <div class="psn-box konf" id="konfirmasi" hidden>
+    <h3><span class="no">✓</span>Konfirmasi pembayaran (QRIS / transfer)</h3>
+    <p class="catatan" style="margin:0">Sudah bayar sesuai total yang dikonfirmasi penjual? Kirim bukti pembayaran di sini supaya pesananmu cepat diproses.</p>
+    <p class="catatan" id="konfLast" style="margin:0;color:#fdba74"></p>
+    <form id="bayarForm" class="psn-f" autocomplete="on" novalidate>
+      <label>No. pesanan<input name="no" maxlength="30" placeholder="GG-…" autocapitalize="characters"></label>
+      <label>No. WhatsApp *<input name="wa" maxlength="20" inputmode="tel" autocomplete="tel" placeholder="08xx (sama dengan saat memesan)"></label>
+      <label>Nama<input name="nama" maxlength="60" autocomplete="name"></label>
+      <label>Metode *<select name="metode"><option value="QRIS">QRIS</option><option value="BRI">Transfer BRI</option><option value="Mandiri">Transfer Mandiri</option></select></label>
+      <label>Jumlah dibayar (Rp) *<input name="jumlah" inputmode="numeric" maxlength="15" placeholder="contoh: 150000"></label>
+      <label>Foto / screenshot bukti *<input name="bukti" type="file" accept="image/*"></label>
+      <div class="lebar konf-prev" id="konfPrev"></div>
+      <label class="lebar">Catatan<textarea name="catatan" rows="2" maxlength="300" placeholder="opsional: nama pengirim di rekening, jam transfer, dll."></textarea></label>
+      <input name="hp" tabindex="-1" autocomplete="off" aria-hidden="true" class="jebakan">
+      <div class="lebar" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button type="submit" class="kirim-wa" id="konfKirim" style="width:auto;padding:11px 20px;background:var(--accent);color:#111">📤 Kirim bukti pembayaran</button><span class="psn-msg" id="konfMsg" role="status"></span></div>
+    </form>
+  </div>
 </section>
 <a href="#pesan" class="kr-float" id="krFloat" hidden></a>
 <section class="lokasi-sec req-sec" id="request" hidden>
@@ -274,8 +291,8 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
 </dialog>
 <footer>Gatar Gear · Harga dapat berubah sewaktu-waktu. Hubungi toko untuk memastikan ketersediaan.</footer>
 
-<script src="ikon.js?v=20261218e"></script>
-<script src="lokasi.js?v=20261218e"></script>
+<script src="ikon.js?v=20261218f"></script>
+<script src="lokasi.js?v=20261218f"></script>
 <script>
 // ===== Kontak person (pesan lewat WhatsApp)
 const KONTAK = [
@@ -603,8 +620,8 @@ $('reqForm').addEventListener('submit', async e => {
 });
 tampilkanLokasi($('lokasiToko'));
 </script>
-<script src="pesan.js?v=20261218e"></script>
-<script src="keatas.js?v=20261218e"></script>
+<script src="pesan.js?v=20261218f"></script>
+<script src="keatas.js?v=20261218f"></script>
 <script>
 muat();
 setInterval(() => { if (!document.hidden) muat(); }, 30000);
