@@ -3,69 +3,162 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a0a0b">
 <title>Gatar Gear · Stok, Keuangan &amp; Hutang</title>
 <meta name="description" content="Website Gatar Gear untuk mencatat stok barang toko, pendapatan dan pengeluaran bulanan, serta sisa hutang.">
 <style>
-:root{--bg:#f5f6f8;--card:#fff;--ink:#16202e;--muted:#64707f;--line:#e3e6ea;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;--accent:#1f4fd1;--accent-soft:#e8eefc;--brand:#0f172a}
+:root{
+  --bg:#111214;--panel:#1c1d21;--panel-2:#26282d;--panel-line:#34363c;
+  --text:#f3f4f6;--text-muted:#a1a5ad;
+  --card:#ffffff;--ink:#1a1b1f;--muted:#6b6f78;--line:#ececee;--row-hover:#fff7ef;
+  --accent:#f97316;--accent-strong:#ea580c;--accent-soft:#fff1e6;
+  --ok:#15803d;--warn:#c2410c;--bad:#b91c1c;
+  --side:232px;
+}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:70px}
-body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.45}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.45}
 a{color:var(--accent)}
-.topbar{position:sticky;top:0;z-index:10;background:var(--brand);color:#fff}
-.topbar .in{max-width:1200px;margin:auto;padding:12px 24px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
-.logo{font-weight:700;font-size:18px;letter-spacing:.2px;display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none}
-.logo span.mark{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#fff;color:var(--brand);font-size:15px}
+
+/* Bar navigasi (HP: atas, laptop/tablet 16:9: samping) */
+.topbar{position:sticky;top:0;z-index:10;background:#0a0a0b;border-bottom:1px solid var(--panel-line)}
+.topbar .in{max-width:1400px;margin:auto;padding:12px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.logo{font-weight:700;font-size:18px;display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none}
+.logo span.mark{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--accent);color:#111;font-size:14px;font-weight:800}
 nav{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
-nav a{color:#cbd5e1;text-decoration:none;padding:6px 12px;border-radius:8px;font-size:14px}
-nav a:hover,nav a.active{color:#fff;background:rgba(255,255,255,.12)}
-.hero{background:var(--card);border-bottom:1px solid var(--line)}
-.hero .in{max-width:1200px;margin:auto;padding:24px}
-.hero h1{margin:0;font-size:24px}
-.hero p{margin:6px 0 0;color:var(--muted);max-width:760px;font-size:14px}
-main{padding:24px;display:grid;gap:24px;max-width:1200px;margin:auto}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;min-width:0}
-.kpi .label{color:var(--muted);font-size:13px}
-.kpi .val{font-size:22px;font-weight:600;margin-top:6px;font-variant-numeric:tabular-nums}
-.kpi .val.neg{color:var(--bad)}
-section.block{display:grid;gap:14px}
+nav a{color:var(--text-muted);text-decoration:none;padding:7px 12px;border-radius:8px;font-size:14px;border-left:3px solid transparent}
+nav a:hover{color:#fff;background:var(--panel-2)}
+nav a.active{color:#fff;background:var(--panel-2);box-shadow:inset 0 -2px 0 var(--accent)}
+
+.hero{background:var(--panel);border-bottom:1px solid var(--panel-line)}
+.hero .in{max-width:1400px;margin:auto;padding:22px 20px}
+.hero h1{margin:0;font-size:24px;color:#fff}
+.hero h1::after{content:"";display:block;width:44px;height:3px;background:var(--accent);border-radius:2px;margin-top:8px}
+.hero p{margin:10px 0 0;color:var(--text-muted);max-width:820px;font-size:14px}
+
+main{padding:20px;display:grid;gap:20px;max-width:1400px;margin:auto}
+footer{max-width:1400px;margin:auto;padding:8px 20px 28px;color:var(--text-muted);font-size:12px}
+
+/* Kartu ringkasan: abu gelap, angka putih, garis oranye */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpi{background:var(--panel-2);border:1px solid var(--panel-line);border-top:3px solid var(--accent);border-radius:12px;padding:14px 16px;min-width:0}
+.kpi .label{color:var(--text-muted);font-size:13px}
+.kpi .val{font-size:22px;font-weight:700;margin-top:4px;color:#fff;font-variant-numeric:tabular-nums}
+.kpi .val.neg{color:#fca5a5}
+
+/* List / tabel: kartu putih */
+.card{background:var(--card);color:var(--ink);border-radius:14px;padding:18px;min-width:0;box-shadow:0 1px 0 rgba(255,255,255,.04),0 8px 24px rgba(0,0,0,.35)}
+.card a{color:var(--accent-strong)}
+section.block{display:grid;gap:14px;align-content:start}
 .head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.head h2{font-size:18px;margin:0}
+.head h2{font-size:18px;margin:0;display:flex;align-items:center;gap:8px}
+.head h2::before{content:"";width:4px;height:18px;background:var(--accent);border-radius:2px}
+#ringkasan .head h2{color:#fff}
 .head .spacer{flex:1}
-.tablewrap{overflow-x:auto}
+.tablewrap{overflow:auto}
 table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top}
-th{color:var(--muted);font-weight:500;font-size:12px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.3px;background:#fff;position:sticky;top:0;z-index:1;box-shadow:inset 0 -2px 0 var(--accent)}
+tr:hover td{background:var(--row-hover)}
 td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.sub{color:var(--muted);font-size:12px}
-.tag{font-size:12px;padding:2px 8px;border-radius:999px;background:#eef2f7;white-space:nowrap}
-.tag.ok{background:#dcfce7;color:var(--ok)}
-.tag.warn{background:#fef3c7;color:var(--warn)}
-.tag.bad{background:#fee2e2;color:var(--bad)}
-form{display:grid;gap:8px}
-form.row{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));align-items:end;margin-top:4px;padding-top:14px;border-top:1px dashed var(--line)}
-label{font-size:12px;color:var(--muted);display:grid;gap:4px}
-input,select,button{font:inherit;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:var(--ink);min-width:0}
-button{background:var(--accent);color:#fff;border-color:var(--accent);cursor:pointer}
-button.ghost{background:#fff;color:var(--ink);border-color:#cbd5e1}
-button.small{padding:3px 9px;font-size:13px}
-button:disabled{opacity:.5;cursor:default}
 td.actions{text-align:right;white-space:nowrap}
 td.actions button{margin-left:4px}
+.sub{color:var(--muted);font-size:12px}
+.tag{font-size:12px;padding:2px 8px;border-radius:999px;background:#f1f1f3;color:#3f3f46;white-space:nowrap}
+.tag.ok{background:#dcfce7;color:var(--ok)}
+.tag.warn{background:#ffedd5;color:var(--warn)}
+.tag.bad{background:#fee2e2;color:var(--bad)}
+
+form{display:grid;gap:8px}
+form.row{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));align-items:end;margin-top:4px;padding-top:14px;border-top:1px dashed #d9d9de}
+label{font-size:12px;color:var(--muted);display:grid;gap:4px}
+input,select,button{font:inherit;padding:8px 10px;border:1px solid #d4d4d8;border-radius:8px;background:#fff;color:var(--ink);min-width:0}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:var(--accent)}
+button{background:var(--accent);color:#111;font-weight:600;border-color:var(--accent);cursor:pointer}
+button:hover{background:var(--accent-strong);border-color:var(--accent-strong);color:#fff}
+button.ghost{background:#fff;color:var(--ink);border-color:#d4d4d8;font-weight:500}
+button.ghost:hover{border-color:var(--accent);color:var(--accent-strong);background:var(--accent-soft)}
+button.small{padding:3px 9px;font-size:13px}
+button:disabled{opacity:.5;cursor:default}
 .empty{color:var(--muted);font-size:14px;padding:12px 0}
-.msg{font-size:13px;color:var(--muted);min-height:1em}
-.err{color:var(--bad)}
-.note{background:var(--accent-soft);border:1px solid #c7d5f8;color:#1e3a8a;border-radius:10px;padding:10px 14px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.msg{font-size:13px;color:var(--text-muted);min-height:1em}
+.card .msg{color:var(--muted)}
+.err,.card .err{color:#f87171}
+.card .err{color:var(--bad)}
+.note{background:var(--panel-2);border:1px solid var(--panel-line);border-left:3px solid var(--accent);color:var(--text);border-radius:10px;padding:10px 14px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .note .spacer{flex:1}
+#storageText{flex:1 1 380px}
+.note button.ghost{background:transparent;color:var(--text);border-color:var(--panel-line)}
+.note button.ghost:hover{border-color:var(--accent);color:var(--accent);background:transparent}
+#ringkasan label{color:var(--text-muted)}
+#ringkasan input{background:var(--panel-2);color:#fff;border-color:var(--panel-line);color-scheme:dark}
 .filters{display:flex;gap:8px;flex-wrap:wrap}
-.filters input{width:200px}
-footer{max-width:1200px;margin:auto;padding:8px 24px 32px;color:var(--muted);font-size:12px}
+.filters input{width:220px}
 input[type=file]{display:none}
-.seg{display:inline-flex;border:1px solid #cbd5e1;border-radius:9px;overflow:hidden}
-.seg button{border:0;border-radius:0;background:#fff;color:var(--ink);padding:7px 14px}
-.seg button+button{border-left:1px solid #cbd5e1}
-.seg button[aria-selected=true]{background:var(--accent);color:#fff}
+.seg{display:inline-flex;border:1px solid #d4d4d8;border-radius:9px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:#fff;color:var(--ink);padding:7px 14px;font-weight:500}
+.seg button+button{border-left:1px solid #d4d4d8}
+.seg button[aria-selected=true]{background:#1c1d21;color:#fff;box-shadow:inset 0 -3px 0 var(--accent)}
+.seg button:hover{color:var(--accent-strong);background:var(--accent-soft)}
+.seg button[aria-selected=true]:hover{color:#fff;background:#1c1d21}
+#barangList .kpi{background:#1c1d21}
 [hidden]{display:none!important}
+/* HP */
+@media (max-width:600px){
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kpi .val{font-size:18px}
+  #barangList .kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  #barangList .kpi{padding:10px}
+  #barangList .kpi .label{font-size:11px}
+  .filters input,.filters select{flex:1 1 140px;width:auto}
+  .card{padding:14px}
+  main{padding:14px}
+}
+
+/* ===== Laptop & tablet layar 16:9 (lanskap) ===== */
+@media (min-width:1024px) and (orientation:landscape){
+  html{scroll-padding-top:16px}
+  .topbar{position:fixed;inset:0 auto 0 0;width:var(--side);border-bottom:0;border-right:1px solid var(--panel-line)}
+  .topbar .in{flex-direction:column;align-items:stretch;padding:22px 14px;gap:22px;height:100%}
+  .logo{padding:0 6px}
+  nav{flex-direction:column;margin-left:0;gap:2px}
+  nav a{padding:10px 12px;font-size:15px;border-radius:0 8px 8px 0}
+  nav a.active{box-shadow:none;border-left-color:var(--accent)}
+  #viewDashboard,#viewBarang,footer{margin-left:var(--side)}
+  .hero .in{padding:18px 28px;max-width:none;margin:0}
+  .hero h1{font-size:22px}
+  main{padding:20px 28px;max-width:none}
+  footer{max-width:none;padding:0 28px 20px}
+  /* Dashboard: stok lebar penuh, keuangan & hutang berdampingan */
+  #viewDashboard main{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+  #viewDashboard main > .note,#ringkasan,#stok{grid-column:1 / -1}
+  .kpis{grid-template-columns:repeat(5,minmax(0,1fr))}
+  #stokList{max-height:46vh}
+  #trxList,#hutangList{max-height:40vh}
+  /* List Barang memenuhi satu layar, tabel menggulir di dalam kartu */
+  #viewBarang .hero p{max-width:none}
+  /* Tampilan List Barang = tepat satu layar: hero + kartu yang mengisi sisa tinggi */
+  #viewBarang{height:100vh;display:flex;flex-direction:column}
+  #viewBarang main{flex:1;min-height:0;width:100%}
+  body.on-barang footer{display:none}
+  #barangList{height:100%;min-height:420px;grid-template-rows:auto auto auto auto minmax(0,1fr)}
+  #barangList .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #sheetList{min-height:0;height:100%}
+}
+/* Tablet 16:9 (lebar 1024–1366): sedikit lebih rapat */
+@media (min-width:1024px) and (max-width:1366px) and (orientation:landscape){
+  :root{--side:200px}
+  body{font-size:14px}
+  .kpi .val{font-size:19px}
+  .kpi{padding:12px 14px}
+  #viewBarang .hero p{font-size:13px}
+  th,td{padding:8px 6px}
+}
+/* Layar sangat lebar (1920×1080 ke atas) */
+@media (min-width:1700px) and (orientation:landscape){
+  body{font-size:16px}
+  .kpi .val{font-size:26px}
+}
 </style>
 </head>
 <body>
@@ -100,11 +193,11 @@ input[type=file]{display:none}
       <label style="grid-auto-flow:column;align-items:center;gap:8px">Bulan<input type="month" id="bulan"></label>
     </div>
     <div class="kpis">
-      <div class="card kpi"><div class="label">Pendapatan</div><div class="val" id="kIn">-</div></div>
-      <div class="card kpi"><div class="label">Pengeluaran</div><div class="val" id="kOut">-</div></div>
-      <div class="card kpi"><div class="label">Saldo</div><div class="val" id="kSaldo">-</div></div>
-      <div class="card kpi"><div class="label">Sisa hutang</div><div class="val" id="kHutang">-</div></div>
-      <div class="card kpi"><div class="label">Item perlu restock</div><div class="val" id="kRestock">-</div></div>
+      <div class="kpi"><div class="label">Pendapatan</div><div class="val" id="kIn">-</div></div>
+      <div class="kpi"><div class="label">Pengeluaran</div><div class="val" id="kOut">-</div></div>
+      <div class="kpi"><div class="label">Saldo</div><div class="val" id="kSaldo">-</div></div>
+      <div class="kpi"><div class="label">Sisa hutang</div><div class="val" id="kHutang">-</div></div>
+      <div class="kpi"><div class="label">Item perlu restock</div><div class="val" id="kRestock">-</div></div>
     </div>
     <div id="status" class="msg" role="status"></div>
   </section>
@@ -487,9 +580,9 @@ function renderSheet() {
   const totalStok = sum(named.map(r => Number(r.stok) || 0));
   const perlu = named.filter(r => statusCls(r.status) && statusCls(r.status) !== 'ok').length;
   $('sheetKpis').innerHTML = named.length ? `
-    <div class="card kpi"><div class="label">Jumlah item</div><div class="val">${named.length}</div></div>
-    <div class="card kpi"><div class="label">Total stok</div><div class="val">${totalStok.toLocaleString('id-ID')}</div></div>
-    <div class="card kpi"><div class="label">Perlu pembelian ulang</div><div class="val">${perlu}</div></div>` : '';
+    <div class="kpi"><div class="label">Jumlah item</div><div class="val">${named.length}</div></div>
+    <div class="kpi"><div class="label">Total stok</div><div class="val">${totalStok.toLocaleString('id-ID')}</div></div>
+    <div class="kpi"><div class="label">Perlu pembelian ulang</div><div class="val">${perlu}</div></div>` : '';
 
   const showSumber = sheetActive === 'semua';
   $('sheetList').innerHTML = !Object.keys(sheetData).length ? ''
@@ -519,6 +612,7 @@ function route() {
   const barang = location.hash === '#barang';
   $('viewBarang').hidden = !barang;
   $('viewDashboard').hidden = barang;
+  document.body.classList.toggle('on-barang', barang);
   clearInterval(sheetTimer); sheetTimer = null;
   if (barang) {
     navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#barang'));
