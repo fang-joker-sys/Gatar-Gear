@@ -1,7 +1,10 @@
 # Server sinkron Gatar Gear (Google Apps Script)
 
-Server ini membuat data **Stok, Keuangan, dan Hutang** di website sama di semua perangkat (HP, laptop, tablet).
+Server ini membuat data **Keuangan dan Hutang** di website sama di semua perangkat (HP, laptop, tablet).
 Datanya tersimpan di Google Sheet **"Gatar Gear - Data Server Sinkron"** di Google Drive, jadi sekaligus menjadi backup.
+
+Server yang sama juga dipakai menu **List Barang & Stok** untuk mengubah harga beli, harga jual, stok,
+serta menambah/menghapus barang langsung di spreadsheet **"Gatar Gear - Product"**.
 
 Pemasangan cukup sekali. Sebaiknya lakukan dari laptop, karena editor Apps Script sulit dipakai di HP.
 
@@ -35,8 +38,18 @@ Pemasangan cukup sekali. Sebaiknya lakukan dari laptop, karena editor Apps Scrip
 
 > Link perangkat berisi kode akses. Jangan dibagikan ke orang lain: siapa pun yang memegangnya bisa melihat dan mengubah data.
 
+## Memperbarui server (kalau kode Code.gs berubah)
+
+1. Buka **Ekstensi → Apps Script** di spreadsheet server, ganti seluruh isi `Code.gs` dengan versi terbaru dari link di atas.
+   **Isi lagi `KODE_AKSES` dengan kode yang sama seperti sebelumnya**, lalu **Simpan**.
+2. Pilih fungsi **siapkan** → **Jalankan**. Kalau Google meminta izin baru (misalnya akses ke spreadsheet "Gatar Gear - Product"), izinkan.
+3. **Terapkan → Kelola deployment → ikon pensil (Edit) → Versi: Versi baru → Terapkan.**
+   Link server (`/exec`) tetap sama, jadi perangkat yang sudah terhubung tidak perlu dihubungkan ulang.
+
 ## Catatan
 
 - Perubahan dari perangkat lain muncul dalam sekitar 15 detik.
 - Kalau kode di Apps Script diubah, buat versi deploy baru (**Kelola deployment → Edit → Versi: Baru**) supaya link server tetap sama.
-- Data bisa dilihat dan diedit langsung di tab *Stok*, *Transaksi*, *Hutang* pada spreadsheet. Jangan ubah kolom `id` dan baris judul.
+- Data keuangan bisa dilihat dan diedit langsung di tab *Transaksi* dan *Hutang* pada spreadsheet server. Jangan ubah kolom `id` dan baris judul.
+- Di spreadsheet "Gatar Gear - Product", jangan ganti nama baris judul (ID item, Nama item, Jenis, Harga Beli, Harga Jual, Stok, Status, Best Seller): server mencari kolom berdasarkan judul itu.
+- Saat stok diubah dari website, kolom Status ikut diisi otomatis: stok 0 → "Perlu pembelian ulang", stok > 0 → "Tersedia".

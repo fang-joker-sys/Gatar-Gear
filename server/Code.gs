@@ -5,6 +5,9 @@
  * (tab "Stok", "Transaksi", "Hutang"), jadi spreadsheet ini juga menjadi
  * backup di Google Drive. Semua perangkat yang terhubung memakai data yang sama.
  *
+ * Server ini juga dipakai tab "List Barang & Stok" di website untuk mengubah
+ * harga beli, harga jual, stok, dan item di spreadsheet "Gatar Gear - Product".
+ *
  * Cara pasang: lihat server/README.md di repo Gatar-Gear.
  */
 
@@ -19,9 +22,16 @@ const KOLEKSI = {
 };
 const ANGKA = {jumlah: true, minimal: true, dibayar: true};
 
+// Spreadsheet list barang (tab List Barang & Stok di website).
+const PRODUK_ID = '10BPc-57hbCEhMs1jY3Naoy1Vi1XOhqA2YHTxQHAYdag';
+const PRODUK_SHEET = {sparepart: 'List Barang Sparepart', elektronik: 'List Barang Elektronik'};
+const KOLOM_BARANG = {id: 'ID item', nama: 'Nama item', jenis: 'Jenis', beli: 'Harga Beli', jual: 'Harga Jual', stok: 'Stok', status: 'Status', best: 'Best Seller'};
+const ANGKA_BARANG = {beli: true, jual: true, stok: true, best: true};
+
 /** Jalankan sekali dari editor (pilih "siapkan" lalu Run) untuk membuat tab dan memberi izin. */
 function siapkan() {
   Object.keys(KOLEKSI).forEach(sheetUntuk);
+  Object.keys(PRODUK_SHEET).forEach(sheetBarang); // memastikan izin ke spreadsheet list barang
   if (KODE_AKSES === 'GANTI-KODE-INI' || KODE_AKSES.length < 8) {
     throw new Error('Ganti KODE_AKSES di baris atas dengan kode rahasia minimal 8 karakter, lalu Run lagi.');
   }
@@ -42,6 +52,7 @@ function tangani(req) {
     const aksi = req.action || 'semua';
     if (aksi === 'semua') return keluar({ok: true, data: bacaSemua(), versi: versi()});
     if (aksi === 'versi') return keluar({ok: true, versi: versi()});
+    if (aksi === 'barang') return keluar({ok: true, data: bacaBarang()});
 
     const lock = LockService.getScriptLock();
     lock.waitLock(20000);
@@ -49,6 +60,9 @@ function tangani(req) {
       if (aksi === 'set') tulis(req.col, req.id, req.data, false);
       else if (aksi === 'update') tulis(req.col, req.id, req.data, true);
       else if (aksi === 'hapus') hapus(req.col, req.id);
+      else if (aksi === 'barang-ubah') { ubahBarang(req.sheet, req.row, req.nama, req.data); return keluar({ok: true}); }
+      else if (aksi === 'barang-tambah') { return keluar({ok: true, row: tambahBarang(req.sheet, req.data)}); }
+      else if (aksi === 'barang-hapus') { hapusBarang(req.sheet, req.row, req.nama); return keluar({ok: true}); }
       else if (aksi === 'impor') {
         const data = req.data || {};
         Object.keys(data).forEach(col => Object.keys(data[col] || {}).forEach(id => tulis(col, id, data[col][id], false)));
@@ -150,4 +164,89 @@ function hapus(col, id) {
   const s = sheetUntuk(col);
   const baris = cariBaris(s.sh, id);
   if (baris > 0) s.sh.deleteRow(baris);
+}
+
+// ===== List barang (spreadsheet "Gatar Gear - Product") =====
+
+function sheetBarang(key) {
+  const nama = PRODUK_SHEET[key];
+  if (!nama) throw new Error('Sheet barang tidak dikenal: ' + key);
+  const sh = SpreadsheetApp.openById(PRODUK_ID).getSheetByName(nama);
+  if (!sh) throw new Error('Sheet "' + nama + '" tidak ditemukan di spreadsheet Gatar Gear - Product.');
+  const head = sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0].map(h => String(h).trim().toLowerCase());
+  const kol = {};
+  Object.keys(KOLOM_BARANG).forEach(k => { const i = head.indexOf(KOLOM_BARANG[k].toLowerCase()); if (i >= 0) kol[k] = i + 1; });
+  if (!kol.nama) throw new Error('Kolom "Nama item" tidak ditemukan di sheet ' + nama + '.');
+  return {sh: sh, kol: kol};
+}
+
+function nilaiBarang(k, x) {
+  if (ANGKA_BARANG[k]) return (x === '' || x == null || isNaN(Number(x))) ? '' : Number(x);
+  return teks(x).trim();
+}
+
+function bacaBarang() {
+  const out = {};
+  Object.keys(PRODUK_SHEET).forEach(key => {
+    const s = sheetBarang(key);
+    const n = s.sh.getLastRow();
+    const rows = [];
+    if (n >= 2) {
+      const v = s.sh.getRange(2, 1, n - 1, s.sh.getLastColumn()).getValues();
+      v.forEach((r, i) => {
+        const o = {row: i + 2};
+        Object.keys(KOLOM_BARANG).forEach(k => { o[k] = s.kol[k] ? nilaiBarang(k, r[s.kol[k] - 1]) : ''; });
+        if (o.nama || o.id || o.jenis) rows.push(o);
+      });
+    }
+    out[key] = rows;
+  });
+  return out;
+}
+
+function tulisBarang(s, row, data) {
+  data = Object.assign({}, data || {});
+  // Status ikut menyesuaikan saat stok diubah (kecuali status dikirim sendiri).
+  if ('stok' in data && !('status' in data) && s.kol.status && data.stok !== '' && data.stok != null) {
+    data.status = Number(data.stok) > 0 ? 'Tersedia' : 'Perlu pembelian ulang';
+  }
+  Object.keys(data).forEach(k => {
+    if (!KOLOM_BARANG[k] || !s.kol[k]) return;
+    let v = data[k];
+    if (ANGKA_BARANG[k]) {
+      if (v === '' || v == null) v = '';
+      else { v = Number(v); if (isNaN(v) || v < 0) throw new Error('Nilai ' + KOLOM_BARANG[k] + ' harus angka 0 atau lebih.'); }
+    } else v = v == null ? '' : String(v);
+    s.sh.getRange(row, s.kol[k]).setValue(v);
+  });
+}
+
+function cekBaris(s, row, nama) {
+  row = Number(row);
+  if (!(row >= 2) || row > s.sh.getLastRow()) throw new Error('Baris tidak ditemukan. Muat ulang lalu coba lagi.');
+  const sekarang = teks(s.sh.getRange(row, s.kol.nama).getValue()).trim();
+  if (sekarang !== String(nama || '').trim()) {
+    throw new Error('Baris ini sudah berubah di spreadsheet (sekarang "' + sekarang + '"). Muat ulang lalu coba lagi.');
+  }
+  return row;
+}
+
+function ubahBarang(key, row, nama, data) {
+  const s = sheetBarang(key);
+  tulisBarang(s, cekBaris(s, row, nama), data);
+}
+
+function tambahBarang(key, data) {
+  const s = sheetBarang(key);
+  if (!data || !String(data.nama || '').trim()) throw new Error('Nama item wajib diisi.');
+  const row = s.sh.getLastRow() + 1;
+  if (row > 2) s.sh.getRange(row - 1, 1, 1, s.sh.getLastColumn()).copyFormatToRange(s.sh, 1, s.sh.getLastColumn(), row, row);
+  const isi = Object.assign({best: 0}, data);
+  tulisBarang(s, row, isi);
+  return row;
+}
+
+function hapusBarang(key, row, nama) {
+  const s = sheetBarang(key);
+  s.sh.deleteRow(cekBaris(s, row, nama));
 }

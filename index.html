@@ -111,6 +111,33 @@ input[type=file]{display:none}
 .seg button[aria-selected=true]:hover{color:#fff;background:#1c1d21}
 #barangList .kpi{background:#1c1d21}
 [hidden]{display:none!important}
+a.kpi-link{text-decoration:none;display:block}
+a.kpi-link:hover{border-color:var(--accent)}
+/* Sel tabel yang bisa diedit (harga & stok) */
+.cell-in{width:112px;text-align:right;padding:4px 7px;border:1px solid #e4e4e7;border-radius:7px;background:#fff;font-variant-numeric:tabular-nums}
+.cell-in.stok-in{width:56px;text-align:center}
+.cell-in:hover{border-color:#a1a1aa}
+.cell-in:focus{border-color:var(--accent);outline:2px solid var(--accent-soft)}
+.cell-in.saving{border-color:var(--accent);background:var(--accent-soft)}
+.cell-in.saved{border-color:#22c55e;background:#f0fdf4}
+.cell-in.failed{border-color:var(--bad);background:#fef2f2}
+.stok-edit{display:inline-flex;gap:4px;align-items:center;justify-content:flex-end}
+.stok-edit button{padding:2px 8px}
+.edit-hint{background:var(--accent-soft);border:1px solid #fed7aa;border-radius:10px;padding:8px 12px;font-size:13px;color:#7c2d12;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.edit-hint .spacer{flex:1}
+details.tambah{border-top:1px dashed #d9d9de;padding-top:10px}
+details.tambah summary{cursor:pointer;font-weight:600;color:var(--accent-strong);list-style:none}
+details.tambah summary::-webkit-details-marker{display:none}
+details.tambah summary::before{content:"+ "}
+details.tambah[open] summary::before{content:"− "}
+details.tambah form{margin-top:10px;border-top:0;padding-top:0}
+dialog#barangDlg{border:0;border-radius:14px;padding:0;width:min(620px,94vw);background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+dialog#barangDlg::backdrop{background:rgba(0,0,0,.65)}
+#barangForm{padding:20px;gap:12px}
+#barangForm h2{margin:0;font-size:18px;display:flex;align-items:center;gap:8px}
+#barangForm h2::before{content:"";width:4px;height:18px;background:var(--accent);border-radius:2px}
+#barangForm .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+#barangForm .msg.err{color:var(--bad)}
 nav a.nav-install{color:var(--accent);font-weight:600}
 nav a.nav-install:hover{color:#111;background:var(--accent)}
 dialog#installDlg{border:0;border-radius:14px;padding:0;width:min(560px,94vw);background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.6)}
@@ -143,7 +170,7 @@ dialog#serverDlg::backdrop{background:rgba(0,0,0,.65)}
 @media (max-width:600px){
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
   .kpi .val{font-size:18px}
-  #barangList .kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  #barangList .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   #barangList .kpi{padding:10px}
   #barangList .kpi .label{font-size:11px}
   .filters input,.filters select{flex:1 1 140px;width:auto}
@@ -167,19 +194,22 @@ dialog#serverDlg::backdrop{background:rgba(0,0,0,.65)}
   footer{max-width:none;padding:0 28px 20px}
   /* Dashboard: stok lebar penuh, keuangan & hutang berdampingan */
   #viewDashboard main{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
-  #viewDashboard main > .note,#ringkasan,#stok{grid-column:1 / -1}
+  #viewDashboard main > .note,#ringkasan{grid-column:1 / -1}
   .kpis{grid-template-columns:repeat(5,minmax(0,1fr))}
-  #stokList{max-height:46vh}
-  #trxList,#hutangList{max-height:40vh}
+  #trxList,#hutangList{max-height:52vh}
   /* List Barang memenuhi satu layar, tabel menggulir di dalam kartu */
   #viewBarang .hero p{max-width:none}
   /* Tampilan List Barang = tepat satu layar: hero + kartu yang mengisi sisa tinggi */
   #viewBarang{height:100vh;display:flex;flex-direction:column}
   #viewBarang main{flex:1;min-height:0;width:100%}
   body.on-barang footer{display:none}
-  #barangList{height:100%;min-height:420px;grid-template-rows:auto auto auto auto minmax(0,1fr)}
-  #barangList .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #barangList{height:100%;min-height:420px;grid-template-rows:auto auto auto auto minmax(0,1fr) auto}
+  #barangList .kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
   #sheetList{min-height:0;height:100%}
+  /* Saat form tambah dibuka, kartu memanjang & halaman bisa digulir supaya tabel tetap lega */
+  #viewBarang:has(details.tambah[open]){height:auto;min-height:100vh}
+  #barangList:has(details.tambah[open]){height:auto;grid-template-rows:none}
+  #barangList:has(details.tambah[open]) #sheetList{height:auto;max-height:60vh}
 }
 /* Tablet 16:9 (lebar 1024–1366): sedikit lebih rapat */
 @media (min-width:1024px) and (max-width:1366px) and (orientation:landscape){
@@ -202,18 +232,17 @@ dialog#serverDlg::backdrop{background:rgba(0,0,0,.65)}
   <a class="logo" href="#ringkasan"><span class="mark">GG</span>Gatar Gear</a>
   <nav>
     <a href="#ringkasan">Ringkasan</a>
-    <a href="#stok">Stok</a>
     <a href="#keuangan">Keuangan</a>
     <a href="#hutang">Hutang</a>
-    <a href="#barang">List Barang</a>
+    <a href="#barang">List Barang &amp; Stok</a>
     <a href="#" id="navInstall" class="nav-install">⬇ Install aplikasi</a>
   </nav>
 </div></div>
 
 <div id="viewDashboard">
 <div class="hero"><div class="in">
-  <h1>List item barang toko</h1>
-  <p>Catat stok barang, pendapatan dan pengeluaran, serta sisa hutang Gatar Gear. Isi data lewat form di tiap bagian. Data ini terpisah dari spreadsheet "Gatar Gear - Product": <a href="https://docs.google.com/spreadsheets/d/10BPc-57hbCEhMs1jY3Naoy1Vi1XOhqA2YHTxQHAYdag/edit" target="_blank" rel="noopener">buka spreadsheet</a>.</p>
+  <h1>Keuangan &amp; hutang toko</h1>
+  <p>Catat pendapatan, pengeluaran, dan hutang Gatar Gear. Stok barang, harga beli, dan harga jual diatur di menu <a href="#barang">List Barang &amp; Stok</a>, yang terhubung langsung ke spreadsheet "Gatar Gear - Product".</p>
 </div></div>
 
 <main>
@@ -235,30 +264,9 @@ dialog#serverDlg::backdrop{background:rgba(0,0,0,.65)}
       <div class="kpi"><div class="label">Pengeluaran</div><div class="val" id="kOut">-</div></div>
       <div class="kpi"><div class="label">Saldo</div><div class="val" id="kSaldo">-</div></div>
       <div class="kpi"><div class="label">Sisa hutang</div><div class="val" id="kHutang">-</div></div>
-      <div class="kpi"><div class="label">Item perlu restock</div><div class="val" id="kRestock">-</div></div>
+      <a class="kpi kpi-link" href="#barang"><div class="label">Item perlu pembelian ulang</div><div class="val" id="kRestock">-</div></a>
     </div>
     <div id="status" class="msg" role="status"></div>
-  </section>
-
-  <section class="block card" id="stok">
-    <div class="head"><h2>Stok barang</h2><span class="spacer"></span>
-      <div class="filters">
-        <input type="search" id="stokCari" placeholder="Cari kode, nama, kategori" aria-label="Cari barang">
-        <select id="stokFilter" aria-label="Filter status">
-          <option value="">Semua status</option><option value="Tersedia">Tersedia</option>
-          <option value="Perlu restock">Perlu restock</option><option value="Habis">Habis</option>
-        </select>
-      </div>
-    </div>
-    <div class="tablewrap" id="stokList"></div>
-    <form id="stokForm" class="row">
-      <label>Kode<input name="kode"></label>
-      <label>Nama barang<input name="nama" required></label>
-      <label>Kategori<input name="kategori"></label>
-      <label>Jumlah<input name="jumlah" type="number" min="0" value="0"></label>
-      <label>Batas minimal<input name="minimal" type="number" min="0" value="0"></label>
-      <button type="submit">Tambah barang</button>
-    </form>
   </section>
 
   <section class="block card" id="keuangan">
@@ -288,8 +296,8 @@ dialog#serverDlg::backdrop{background:rgba(0,0,0,.65)}
 
 <div id="viewBarang" hidden>
 <div class="hero"><div class="in">
-  <h1>List barang dari spreadsheet</h1>
-  <p>Daftar ini dibaca langsung dari spreadsheet <a href="https://docs.google.com/spreadsheets/d/10BPc-57hbCEhMs1jY3Naoy1Vi1XOhqA2YHTxQHAYdag/edit" target="_blank" rel="noopener">"Gatar Gear - Product"</a>. Kalau spreadsheet diedit, daftar ini ikut berubah. Halaman memeriksa perubahan tiap 30 detik, dan Google bisa butuh sekitar 1 menit sebelum perubahan terbaca.</p>
+  <h1>List barang &amp; stok</h1>
+  <p>Terhubung langsung ke spreadsheet <a href="https://docs.google.com/spreadsheets/d/10BPc-57hbCEhMs1jY3Naoy1Vi1XOhqA2YHTxQHAYdag/edit" target="_blank" rel="noopener">"Gatar Gear - Product"</a>. Ubah harga beli, harga jual, dan stok langsung di tabel; perubahan tersimpan ke spreadsheet. Edit dari spreadsheet juga ikut tampil di sini (diperiksa tiap 30 detik).</p>
 </div></div>
 <main>
   <section class="block card" id="barangList">
@@ -305,15 +313,53 @@ dialog#serverDlg::backdrop{background:rgba(0,0,0,.65)}
       <select id="sheetJenis" aria-label="Filter jenis"><option value="">Semua jenis</option></select>
       <select id="sheetStatus" aria-label="Filter status"><option value="">Semua status</option></select>
     </div>
+    <div id="editHint" class="edit-hint" hidden></div>
     <div id="sheetMsg" class="msg" role="status"></div>
     <div class="tablewrap" id="sheetList"></div>
+    <details class="tambah" id="tambahWrap" hidden>
+      <summary>Tambah barang baru</summary>
+      <form id="tambahForm" class="row">
+        <label>Masuk ke sheet<select name="sheet"><option value="sparepart">Sparepart</option><option value="elektronik">Elektronik</option></select></label>
+        <label>ID item<input name="id"></label>
+        <label>Nama item<input name="nama" required></label>
+        <label>Jenis<input name="jenis" list="jenisList"></label>
+        <label>Harga beli (Rp)<input name="beli" inputmode="numeric"></label>
+        <label>Harga jual (Rp)<input name="jual" inputmode="numeric"></label>
+        <label>Stok<input name="stok" type="number" min="0" value="0"></label>
+        <button type="submit">Tambah ke spreadsheet</button>
+      </form>
+      <datalist id="jenisList"></datalist>
+    </details>
   </section>
 </main>
 </div>
+<dialog id="barangDlg">
+  <form method="dialog" id="barangForm">
+    <h2>Edit barang</h2>
+    <p class="sub" id="barangDlgInfo" style="margin:0"></p>
+    <div class="grid">
+      <label>ID item<input name="id"></label>
+      <label>Nama item<input name="nama" required></label>
+      <label>Jenis<input name="jenis" list="jenisList"></label>
+      <label>Harga beli (Rp)<input name="beli" inputmode="numeric"></label>
+      <label>Harga jual (Rp)<input name="jual" inputmode="numeric"></label>
+      <label>Stok<input name="stok" type="number" min="0"></label>
+      <label>Status<select name="status"><option>Tersedia</option><option>Perlu pembelian ulang</option></select></label>
+      <label>Best seller<input name="best" type="number" min="0"></label>
+    </div>
+    <div id="barangDlgMsg" class="msg"></div>
+    <div class="dlg-actions">
+      <button type="button" class="ghost" id="barangHapus" style="color:var(--bad)">Hapus barang</button>
+      <span class="spacer"></span>
+      <button type="button" class="ghost" id="barangBatal">Batal</button>
+      <button type="submit" id="barangSimpan">Simpan</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="serverDlg">
   <form method="dialog" id="serverForm">
     <h2>Server sinkron (Google Drive)</h2>
-    <p class="sub">Hubungkan perangkat ini ke server Google Apps Script supaya data stok, keuangan, dan hutang sama di HP dan laptop. Datanya tersimpan di Google Sheet di Drive kamu.</p>
+    <p class="sub">Hubungkan perangkat ini ke server Google Apps Script supaya data keuangan dan hutang sama di HP dan laptop (tersimpan di Google Sheet di Drive kamu), dan supaya harga &amp; stok di List Barang bisa diedit dari website.</p>
     <label>Link server (URL Web App, diakhiri /exec)<input name="url" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off"></label>
     <label>Kode akses<input name="kode" type="password" autocomplete="off" placeholder="Kode yang kamu tulis di KODE_AKSES"></label>
     <div id="serverDlgMsg" class="msg"></div>
@@ -427,7 +473,7 @@ function makeServerDB(cfg, onState) {
     catch (e) { data[c] = JSON.parse(sebelum); cache(); emit(c); throw e; }
   }
   return {
-    tarik, cek,
+    tarik, cek, call,
     impor: async d => { await call({action: 'impor', data: d}); await tarik(); },
     data: () => data,
     collection: c => ({onSnapshot(cb) { (listeners[c] = listeners[c] || []).push(cb); cb(snap(c)); }}),
@@ -462,29 +508,7 @@ function render() {
   const sisaHutang = sum(hutang.map(h => Math.max(0, Number(h.jumlah || 0) - Number(h.dibayar || 0))));
   $('kHutang').textContent = rp(sisaHutang);
 
-  const perlu = stok.filter(s => stokStatus(s).label !== 'Tersedia').length;
-  $('kRestock').textContent = stok.length ? perlu + ' dari ' + stok.length : '-';
-
-  // Stok
-  const q = $('stokCari').value.trim().toLowerCase(), fs = $('stokFilter').value;
-  const stokView = stok
-    .filter(s => !q || [s.kode, s.nama, s.kategori].some(v => String(v || '').toLowerCase().includes(q)))
-    .filter(s => !fs || stokStatus(s).label === fs)
-    .sort((a, b) => String(a.nama || '').localeCompare(String(b.nama || ''), 'id'));
-  $('stokList').innerHTML = !stok.length ? '<div class="empty">Belum ada data barang.</div>'
-    : !stokView.length ? '<div class="empty">Tidak ada barang yang cocok.</div>'
-    : `<table>
-    <tr><th>Kode</th><th>Nama barang</th><th class="num">Stok</th><th class="num">Minimal</th><th>Status</th><th></th></tr>
-    ${stokView.map(s => { const st = stokStatus(s); return `<tr>
-      <td>${esc(s.kode) || '-'}</td><td>${esc(s.nama)}${s.kategori ? `<br><span class="sub">${esc(s.kategori)}</span>` : ''}</td>
-      <td class="num">${esc(s.jumlah)}</td><td class="num">${esc(s.minimal ?? 0)}</td><td><span class="tag ${st.cls}">${st.label}</span></td>
-      <td class="actions">
-        <button class="ghost small" data-act="stok-" data-id="${esc(s.id)}" aria-label="Kurangi stok">−</button>
-        <button class="ghost small" data-act="stok+" data-id="${esc(s.id)}" aria-label="Tambah stok">+</button>
-        <button class="ghost small" data-act="stok-set" data-id="${esc(s.id)}">Ubah</button>
-        <button class="ghost small" data-act="stok-del" data-id="${esc(s.id)}">Hapus</button>
-      </td></tr>`; }).join('')}
-  </table>`;
+  updateRestockKpi();
 
   // Transaksi bulan terpilih, terbaru di atas
   const trxSorted = [...bulanTrx].sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)));
@@ -533,13 +557,6 @@ async function write(fn, okMsg) {
 
 const formData = form => Object.fromEntries(new FormData(form).entries());
 
-$('stokForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  const f = formData(e.target);
-  const data = {kode: f.kode, nama: f.nama, kategori: f.kategori, jumlah: Number(f.jumlah || 0), minimal: Number(f.minimal || 0)};
-  if (await write(() => db.doc('stok/' + uid()).set(data), 'Barang ditambahkan.')) e.target.reset();
-});
-
 $('trxForm').addEventListener('submit', async e => {
   e.preventDefault();
   const f = formData(e.target);
@@ -559,27 +576,12 @@ $('hutangForm').addEventListener('submit', async e => {
   if (await write(() => db.doc('hutang/' + uid()).set(data), 'Hutang ditambahkan.')) e.target.reset();
 });
 
-['bulan', 'stokFilter'].forEach(id => $(id).addEventListener('change', render));
-$('stokCari').addEventListener('input', render);
+$('bulan').addEventListener('change', render);
 
 document.addEventListener('click', async e => {
   const btn = e.target.closest('[data-act]');
   if (!btn) return;
   const id = btn.dataset.id, act = btn.dataset.act;
-  if (act === 'stok+' || act === 'stok-') {
-    const s = stok.find(x => x.id === id); if (!s) return;
-    const jumlah = Math.max(0, Number(s.jumlah || 0) + (act === 'stok+' ? 1 : -1));
-    write(() => db.doc('stok/' + id).update({jumlah}), 'Stok diperbarui.');
-  }
-  if (act === 'stok-set') {
-    const s = stok.find(x => x.id === id); if (!s) return;
-    const input = prompt('Jumlah stok baru untuk "' + (s.nama || '') + '":', s.jumlah ?? 0);
-    if (input === null || input.trim() === '') return;
-    const jumlah = Number(input);
-    if (!(jumlah >= 0)) return;
-    write(() => db.doc('stok/' + id).update({jumlah: Math.floor(jumlah)}), 'Stok diperbarui.');
-  }
-  if (act === 'stok-del' && confirm('Hapus barang ini?')) write(() => db.doc('stok/' + id).delete(), 'Barang dihapus.');
   if (act === 'trx-del' && confirm('Hapus transaksi ini?')) write(() => db.doc('trx/' + id).delete(), 'Transaksi dihapus.');
   if (act === 'hutang-del' && confirm('Hapus data hutang ini?')) write(() => db.doc('hutang/' + id).delete(), 'Hutang dihapus.');
   if (act === 'hutang-bayar') {
@@ -663,37 +665,73 @@ function tableToRows(table) {
 
 const harga = v => v === '' || v == null ? '-' : (isNaN(Number(v)) ? esc(v) : rp(v));
 const statusCls = s => /tersedia/i.test(s) ? 'ok' : /habis|kosong/i.test(s) ? 'bad' : /perlu|ulang|restock/i.test(s) ? 'warn' : '';
+const perluBeli = r => ['warn', 'bad'].includes(statusCls(r.status)) || (r.stok !== '' && r.stok != null && Number(r.stok) <= 0);
+const angka = v => { const d = String(v ?? '').replace(/[^\d]/g, ''); return d === '' ? '' : Number(d); };
+const ribuan = v => v === '' || v == null || isNaN(Number(v)) ? '' : Number(v).toLocaleString('id-ID');
+const bisaEdit = () => mode === 'server' && db && db.call;
+let sheetSource = '', pendingRender = false;
 
+// Baca list barang: lewat server (bisa diedit, selalu terbaru) bila terhubung, kalau tidak lewat gviz (hanya baca).
+let reloadAfter = false;
 async function loadSheets(manual) {
-  if (sheetLoading) return;
+  if (sheetLoading) { reloadAfter = true; return; }
   sheetLoading = true;
   $('sheetReload').disabled = true;
   if (!Object.keys(sheetData).length) $('sheetMsg').textContent = 'Membaca spreadsheet…';
-  const results = await Promise.allSettled(SHEETS.map(s => fetchSheet(s.name)));
   const errors = [];
-  results.forEach((r, i) => {
-    if (r.status === 'fulfilled') sheetData[SHEETS[i].key] = tableToRows(r.value);
-    else errors.push(SHEETS[i].label + ': ' + r.reason.message);
-  });
-  if (results.some(r => r.status === 'fulfilled')) sheetUpdated = new Date();
-  $('sheetMsg').textContent = errors.length ? 'Gagal membaca ' + errors.join('; ') : (manual ? 'Data terbaru sudah dimuat.' : '');
+  let ok = false;
+  if (bisaEdit()) {
+    try {
+      const j = await db.call({action: 'barang'});
+      SHEETS.forEach(sh => { sheetData[sh.key] = (j.data[sh.key] || []).map(r => ({...r, sheet: sh.key})); });
+      ok = true; sheetSource = 'server';
+    } catch (e) { errors.push(String(e.message || e).replace(/\.$/, '')); }
+  }
+  if (!ok) {
+    const results = await Promise.allSettled(SHEETS.map(sh => fetchSheet(sh.name)));
+    results.forEach((r, i) => {
+      if (r.status === 'fulfilled') { sheetData[SHEETS[i].key] = tableToRows(r.value).map(x => ({...x, sheet: SHEETS[i].key})); ok = true; }
+      else errors.push(SHEETS[i].label + ': ' + r.reason.message);
+    });
+    if (ok) sheetSource = 'gviz';
+  }
+  if (ok) sheetUpdated = new Date();
+  $('sheetMsg').textContent = errors.length ? 'Gagal membaca ' + errors.join('; ') + (ok ? ' (menampilkan data dari Google langsung, hanya baca).' : '') : (manual ? 'Data terbaru sudah dimuat.' : '');
   $('sheetMsg').className = errors.length ? 'msg err' : 'msg';
   sheetLoading = false;
   $('sheetReload').disabled = false;
-  renderSheet();
+  updateRestockKpi();
+  // Jangan menggambar ulang tabel saat sedang mengetik di sel
+  if ($('sheetList').contains(document.activeElement) || $('barangDlg').open) pendingRender = true;
+  else renderSheet();
+  if (reloadAfter) { reloadAfter = false; loadSheets(); }
 }
 
-function renderSheet() {
-  $('sheetTabs').innerHTML = [{key: 'semua', label: 'Semua'}, ...SHEETS].map(s =>
-    `<button type="button" role="tab" data-sheet="${s.key}" aria-selected="${s.key === sheetActive}">${s.label}</button>`).join('');
-  $('sheetInfo').textContent = sheetUpdated ? 'Diperbarui ' + sheetUpdated.toLocaleTimeString('id-ID', {hour: '2-digit', minute: '2-digit', second: '2-digit'}) : '';
+function updateRestockKpi() {
+  const rows = SHEETS.flatMap(sh => sheetData[sh.key] || []).filter(r => r.nama || r.id);
+  $('kRestock').textContent = rows.length ? rows.filter(perluBeli).length + ' dari ' + rows.length : '-';
+}
 
-  const all = (sheetActive === 'semua' ? SHEETS : SHEETS.filter(s => s.key === sheetActive))
-    .flatMap(s => (sheetData[s.key] || []).map(r => ({...r, sumber: s.label})));
+const keyOf = r => r.sheet + ':' + r.row;
+const findRow = k => { const [sh, row] = k.split(':'); return (sheetData[sh] || []).find(r => String(r.row) === row); };
+
+function renderSheet() {
+  pendingRender = false;
+  const editable = bisaEdit() && sheetSource === 'server';
+  $('sheetTabs').innerHTML = [{key: 'semua', label: 'Semua'}, ...SHEETS].map(sh =>
+    `<button type="button" role="tab" data-sheet="${sh.key}" aria-selected="${sh.key === sheetActive}">${sh.label}</button>`).join('');
+  $('sheetInfo').textContent = sheetUpdated ? 'Diperbarui ' + sheetUpdated.toLocaleTimeString('id-ID', {hour: '2-digit', minute: '2-digit', second: '2-digit'}) : '';
+  $('tambahWrap').hidden = !editable;
+  $('editHint').hidden = editable || !Object.keys(sheetData).length;
+  $('editHint').innerHTML = mode === 'server'
+    ? 'Server belum bisa membuka list barang, jadi tabel hanya bisa dibaca. Pastikan kode server sudah versi terbaru dan sudah di-deploy ulang.'
+    : 'Tabel ini hanya bisa dibaca. Hubungkan <b>Server sinkron</b> supaya harga beli, harga jual, dan stok bisa diedit dari sini.<span class="spacer"></span><button type="button" class="small" data-open-server>Hubungkan server</button>';
+
+  const all = (sheetActive === 'semua' ? SHEETS : SHEETS.filter(sh => sh.key === sheetActive))
+    .flatMap(sh => (sheetData[sh.key] || []).map(r => ({...r, sumber: sh.label})));
   const named = all.filter(r => r.nama || r.id);
   const hiddenCount = all.length - named.length;
 
-  // Isi pilihan filter sesuai data, tetap pertahankan pilihan yang sedang aktif
   const fill = (sel, values, first) => {
     const cur = sel.value;
     sel.innerHTML = `<option value="">${first}</option>` + [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id')).map(v => `<option${v === cur ? ' selected' : ''}>${esc(v)}</option>`).join('');
@@ -701,34 +739,165 @@ function renderSheet() {
   };
   fill($('sheetJenis'), named.map(r => r.jenis), 'Semua jenis');
   fill($('sheetStatus'), named.map(r => r.status), 'Semua status');
+  $('jenisList').innerHTML = [...new Set(SHEETS.flatMap(sh => (sheetData[sh.key] || []).map(r => r.jenis)).filter(Boolean))].map(v => `<option value="${esc(v)}">`).join('');
 
   const q = $('sheetCari').value.trim().toLowerCase(), fj = $('sheetJenis').value, fs = $('sheetStatus').value;
   const view = named.filter(r => (!q || (r.id + ' ' + r.nama).toLowerCase().includes(q)) && (!fj || r.jenis === fj) && (!fs || r.status === fs));
 
   const totalStok = sum(named.map(r => Number(r.stok) || 0));
-  const perlu = named.filter(r => statusCls(r.status) && statusCls(r.status) !== 'ok').length;
+  const nilaiStok = sum(named.map(r => (Number(r.stok) || 0) * (Number(r.beli) || 0)));
   $('sheetKpis').innerHTML = named.length ? `
     <div class="kpi"><div class="label">Jumlah item</div><div class="val">${named.length}</div></div>
     <div class="kpi"><div class="label">Total stok</div><div class="val">${totalStok.toLocaleString('id-ID')}</div></div>
-    <div class="kpi"><div class="label">Perlu pembelian ulang</div><div class="val">${perlu}</div></div>` : '';
+    <div class="kpi"><div class="label">Perlu pembelian ulang</div><div class="val">${named.filter(perluBeli).length}</div></div>
+    <div class="kpi"><div class="label">Nilai stok (harga beli)</div><div class="val">${rp(nilaiStok)}</div></div>` : '';
 
   const showSumber = sheetActive === 'semua';
+  const cellHarga = (r, f) => editable
+    ? `<input class="cell-in" inputmode="numeric" data-k="${esc(keyOf(r))}" data-f="${f}" value="${ribuan(r[f])}" placeholder="-" aria-label="${f === 'beli' ? 'Harga beli' : 'Harga jual'} ${esc(r.nama)}">`
+    : harga(r[f]);
+  const cellStok = r => editable
+    ? `<span class="stok-edit"><button type="button" class="ghost small" data-bact="stok-" data-k="${esc(keyOf(r))}" aria-label="Kurangi stok">−</button><input class="cell-in stok-in" inputmode="numeric" data-k="${esc(keyOf(r))}" data-f="stok" value="${r.stok === '' ? '' : esc(r.stok)}" placeholder="-" aria-label="Stok ${esc(r.nama)}"><button type="button" class="ghost small" data-bact="stok+" data-k="${esc(keyOf(r))}" aria-label="Tambah stok">+</button></span>`
+    : (r.stok === '' ? '-' : esc(r.stok));
+  const statusTag = r => { const st = r.status || (perluBeli(r) ? 'Perlu pembelian ulang' : ''); return st ? `<span class="tag ${perluBeli(r) && statusCls(st) === 'ok' ? 'bad' : statusCls(st)}">${esc(st)}</span>` : '-'; };
+
   $('sheetList').innerHTML = !Object.keys(sheetData).length ? ''
     : !named.length ? `<div class="empty">Belum ada item bernama di sheet ini.${hiddenCount ? ' ' + hiddenCount + ' baris tanpa ID dan nama tidak ditampilkan.' : ''}</div>`
     : !view.length ? '<div class="empty">Tidak ada item yang cocok.</div>'
     : `<table>
-    <tr><th>ID item</th><th>Nama item</th><th>Jenis</th><th class="num">Harga beli</th><th class="num">Harga jual</th><th class="num">Stok</th><th>Status</th><th class="num">Best seller</th></tr>
+    <tr><th>ID item</th><th>Nama item</th><th>Jenis</th><th class="num">Harga beli</th><th class="num">Harga jual</th><th class="num">Stok</th><th>Status</th><th class="num">Best seller</th>${editable ? '<th></th>' : ''}</tr>
     ${view.map(r => `<tr>
       <td>${esc(r.id) || '-'}</td>
       <td>${esc(r.nama) || '-'}${showSumber ? `<br><span class="sub">${esc(r.sumber)}</span>` : ''}</td>
       <td>${esc(r.jenis) || '-'}</td>
-      <td class="num">${harga(r.beli)}</td><td class="num">${harga(r.jual)}</td>
-      <td class="num">${r.stok === '' ? '-' : esc(r.stok)}</td>
-      <td>${r.status ? `<span class="tag ${statusCls(r.status)}">${esc(r.status)}</span>` : '-'}</td>
+      <td class="num">${cellHarga(r, 'beli')}</td><td class="num">${cellHarga(r, 'jual')}</td>
+      <td class="num">${cellStok(r)}</td>
+      <td>${statusTag(r)}</td>
       <td class="num">${r.best === '' ? '-' : esc(r.best)}</td>
+      ${editable ? `<td class="actions"><button type="button" class="ghost small" data-bact="edit" data-k="${esc(keyOf(r))}">Edit</button></td>` : ''}
     </tr>`).join('')}
   </table>${hiddenCount ? `<div class="sub" style="margin-top:8px">${hiddenCount} baris tanpa ID dan nama tidak ditampilkan.</div>` : ''}`;
 }
+
+// Simpan perubahan satu barang ke spreadsheet lewat server
+async function simpanBarang(r, data, inputEl) {
+  const lama = {...r};
+  Object.assign(r, data);
+  if ('stok' in data && !('status' in data) && data.stok !== '') r.status = Number(data.stok) > 0 ? 'Tersedia' : 'Perlu pembelian ulang';
+  if (inputEl) { inputEl.classList.remove('saved', 'failed'); inputEl.classList.add('saving'); }
+  try {
+    await db.call({action: 'barang-ubah', sheet: r.sheet, row: r.row, nama: lama.nama, data});
+    if (inputEl) { inputEl.classList.replace('saving', 'saved'); setTimeout(() => inputEl.classList.remove('saved'), 1200); }
+    $('sheetMsg').textContent = '"' + r.nama + '" tersimpan ke spreadsheet.'; $('sheetMsg').className = 'msg';
+    updateRestockKpi();
+    return true;
+  } catch (e) {
+    Object.assign(r, lama);
+    if (inputEl) { inputEl.classList.replace('saving', 'failed'); }
+    $('sheetMsg').textContent = 'Gagal menyimpan "' + lama.nama + '": ' + (e.message || e); $('sheetMsg').className = 'msg err';
+    return false;
+  }
+}
+
+const list = $('sheetList');
+list.addEventListener('focusin', e => {
+  const el = e.target.closest('.cell-in'); if (!el) return;
+  el.dataset.awal = el.value;
+  if (el.dataset.f !== 'stok') el.value = el.value.replace(/[^\d]/g, '');
+  setTimeout(() => el.select(), 0);
+});
+list.addEventListener('keydown', e => {
+  const el = e.target.closest('.cell-in'); if (!el) return;
+  if (e.key === 'Enter') { e.preventDefault(); el.blur(); }
+  if (e.key === 'Escape') { el.value = el.dataset.awal || ''; el.dataset.batal = '1'; el.blur(); }
+});
+list.addEventListener('focusout', async e => {
+  const el = e.target.closest('.cell-in'); if (!el) return;
+  const r = findRow(el.dataset.k), f = el.dataset.f;
+  const batal = el.dataset.batal; delete el.dataset.batal;
+  const v = angka(el.value);
+  if (f !== 'stok') el.value = ribuan(v);
+  if (r && !batal && String(v) !== String(r[f] ?? '')) {
+    await simpanBarang(r, {[f]: v}, el);
+    if (f === 'stok') renderSheet();
+  }
+  if (pendingRender && !list.contains(document.activeElement)) renderSheet();
+});
+list.addEventListener('click', e => {
+  const b = e.target.closest('[data-bact]'); if (!b) return;
+  const r = findRow(b.dataset.k); if (!r) return;
+  if (b.dataset.bact === 'stok+' || b.dataset.bact === 'stok-') {
+    const baru = Math.max(0, (Number(r.stok) || 0) + (b.dataset.bact === 'stok+' ? 1 : -1));
+    const inp = b.parentElement.querySelector('.cell-in');
+    if (inp) inp.value = baru;
+    simpanBarang(r, {stok: baru}, inp).then(() => renderSheet());
+  }
+  if (b.dataset.bact === 'edit') bukaEdit(r);
+});
+document.addEventListener('click', e => { if (e.target.closest('[data-open-server]')) $('btnServer').click(); });
+
+// Dialog edit lengkap
+const bf = $('barangForm'); let barangAktif = null;
+const bfSay = (t, err) => { $('barangDlgMsg').textContent = t; $('barangDlgMsg').className = 'msg' + (err ? ' err' : ''); };
+function bukaEdit(r) {
+  barangAktif = r;
+  $('barangDlgInfo').textContent = 'Sheet ' + (SHEETS.find(sh => sh.key === r.sheet) || {}).label + ', baris ' + r.row;
+  ['id', 'nama', 'jenis'].forEach(f => bf[f].value = r[f] || '');
+  ['beli', 'jual'].forEach(f => bf[f].value = ribuan(r[f]));
+  bf.stok.value = r.stok; bf.best.value = r.best;
+  const st = bf.status;
+  [...st.options].filter(o => o.dataset.extra).forEach(o => o.remove());
+  if (r.status && ![...st.options].some(o => o.value === r.status)) { const o = new Option(r.status, r.status); o.dataset.extra = 1; st.add(o); }
+  st.value = r.status || (perluBeli(r) ? 'Perlu pembelian ulang' : 'Tersedia');
+  st.dataset.awal = st.value;
+  bfSay('');
+  $('barangDlg').showModal();
+}
+$('barangBatal').addEventListener('click', () => $('barangDlg').close());
+$('barangDlg').addEventListener('close', () => { if (pendingRender) renderSheet(); });
+bf.addEventListener('submit', async e => {
+  e.preventDefault();
+  const r = barangAktif; if (!r) return;
+  const data = {};
+  ['id', 'nama', 'jenis'].forEach(f => { const v = bf[f].value.trim(); if (v !== (r[f] || '')) data[f] = v; });
+  ['beli', 'jual', 'stok', 'best'].forEach(f => { const v = angka(bf[f].value); if (String(v) !== String(r[f] ?? '')) data[f] = v; });
+  if (bf.status.value !== bf.status.dataset.awal) data.status = bf.status.value;
+  if (!data.nama && 'nama' in data) return bfSay('Nama item wajib diisi.', true);
+  if (!Object.keys(data).length) { $('barangDlg').close(); return; }
+  $('barangSimpan').disabled = true; bfSay('Menyimpan ke spreadsheet…');
+  const ok = await simpanBarang(r, data);
+  $('barangSimpan').disabled = false;
+  if (ok) { $('barangDlg').close(); renderSheet(); } else bfSay($('sheetMsg').textContent, true);
+});
+$('barangHapus').addEventListener('click', async () => {
+  const r = barangAktif; if (!r) return;
+  if (!confirm('Hapus "' + r.nama + '" dari spreadsheet? Baris ini akan dihapus dari sheet ' + (SHEETS.find(sh => sh.key === r.sheet) || {}).label + '.')) return;
+  bfSay('Menghapus…');
+  try {
+    await db.call({action: 'barang-hapus', sheet: r.sheet, row: r.row, nama: r.nama});
+    $('barangDlg').close();
+    $('sheetMsg').textContent = '"' + r.nama + '" dihapus dari spreadsheet.'; $('sheetMsg').className = 'msg';
+    await loadSheets();
+  } catch (e) { bfSay('Gagal menghapus: ' + (e.message || e), true); }
+});
+
+// Tambah barang baru
+$('tambahForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, btn = f.querySelector('button[type=submit]');
+  const data = {id: f.id.value.trim(), nama: f.nama.value.trim(), jenis: f.jenis.value.trim(), beli: angka(f.beli.value), jual: angka(f.jual.value), stok: angka(f.stok.value)};
+  if (!data.nama) return;
+  btn.disabled = true;
+  try {
+    await db.call({action: 'barang-tambah', sheet: f.sheet.value, data});
+    $('sheetMsg').textContent = '"' + data.nama + '" ditambahkan ke spreadsheet.'; $('sheetMsg').className = 'msg';
+    const sheet = f.sheet.value; f.reset(); f.sheet.value = sheet;
+    await loadSheets();
+  } catch (err) {
+    $('sheetMsg').textContent = 'Gagal menambah barang: ' + (err.message || err); $('sheetMsg').className = 'msg err';
+  } finally { btn.disabled = false; }
+});
+['beli', 'jual'].forEach(n => [$('tambahForm')[n], bf[n]].forEach(inp => inp.addEventListener('blur', () => { inp.value = ribuan(angka(inp.value)); })));
 
 $('sheetTabs').addEventListener('click', e => { const b = e.target.closest('[data-sheet]'); if (b) { sheetActive = b.dataset.sheet; renderSheet(); } });
 $('sheetReload').addEventListener('click', () => loadSheets(true));
@@ -807,6 +976,7 @@ async function init() {
       }
     } catch {}
     syncTimer = setInterval(() => { if (!document.hidden) srv.cek().catch(() => {}); }, 15000);
+    loadSheets();
     return;
   }
   if (!db) {
@@ -814,8 +984,9 @@ async function init() {
     catch { db = null; }
   }
   setStorageText();
-  if (!db) { render(); return; }
+  if (!db) { render(); loadSheets(); return; }
   listenAll();
+  loadSheets();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'server' && db && db.cek) db.cek().catch(() => {}); });
 
