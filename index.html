@@ -136,6 +136,24 @@ tr:hover td.grp-cell{background:#fff7ef}
 .grp-btn[aria-expanded=true] .caret{transform:rotate(90deg)}
 .grp-btn .meta{font-weight:400;color:var(--muted);font-size:12px}
 .grp-btn .meta b{color:var(--warn);font-weight:600}
+/* Mode ringkas: baris rapat, kolom secukupnya, tetap bisa diedit */
+#barangList.ringkas table th,#barangList.ringkas table td{padding:4px 8px;vertical-align:middle}
+#barangList.ringkas .cell-in{padding:3px 6px;width:96px}
+#barangList.ringkas .cell-in.stok-in{width:46px}
+#barangList.ringkas .cell-in.id-in{width:70px}
+#barangList.ringkas .stok-edit button{padding:1px 7px}
+#barangList.ringkas td.nm{max-width:280px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#barangList.ringkas tr.perlu td.nm{box-shadow:inset 3px 0 0 var(--accent)}
+#barangList.ringkas .grp-btn{padding-top:6px;padding-bottom:6px}
+#barangList.ringkas #sheetList{max-height:55vh}
+@media (max-width:600px){
+  #barangList.ringkas .c-id,#barangList.ringkas .c-beli{display:none}
+  #barangList.ringkas td.nm{max-width:none;white-space:normal;font-size:13px;line-height:1.25}
+  #barangList.ringkas .nm-t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  #barangList.ringkas .stok-edit button{display:none}
+  #barangList.ringkas .cell-in{width:76px}
+  #barangList.ringkas table th,#barangList.ringkas table td{padding:4px 5px}
+}
 .list-min{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px;border:1px dashed #d4d4d8;border-radius:10px;color:var(--muted);font-size:14px}
 details.tambah summary{cursor:pointer;font-weight:600;color:var(--accent-strong);list-style:none}
 details.tambah summary::-webkit-details-marker{display:none}
@@ -272,10 +290,9 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
   #sheetList{min-height:0;height:100%}
   /* Saat form tambah dibuka, kartu memanjang & halaman bisa digulir supaya tabel tetap lega */
   #viewBarang:has(details.tambah[open]){height:auto;min-height:100vh}
+  #barangList.ringkas #sheetList{max-height:none}
   #barangList:has(details.tambah[open]){height:auto;grid-template-rows:none}
   #barangList:has(details.tambah[open]) #sheetList{height:auto;max-height:60vh}
-  #barangList.list-hidden{height:auto;grid-template-rows:none}
-  #barangList.list-hidden #sheetList{height:auto}
 }
 /* Tablet 16:9 (lebar 1024–1366): sedikit lebih rapat */
 @media (min-width:1024px) and (max-width:1366px) and (orientation:landscape){
@@ -384,7 +401,7 @@ dialog#fotoDlg::backdrop{background:rgba(0,0,0,.7)}
       <span class="spacer"></span>
       <button type="button" class="ghost small" id="grpTutup">Ciutkan semua</button>
       <button type="button" class="ghost small" id="grpBuka">Buka semua</button>
-      <button type="button" class="small" id="listToggle" aria-expanded="true">Sembunyikan daftar</button>
+      <button type="button" class="small" id="listToggle" aria-pressed="false" title="Ringkas: baris lebih rapat dan kolom secukupnya, harga & stok tetap bisa diedit">Mode ringkas</button>
     </div>
     <div id="editHint" class="edit-hint" hidden></div>
     <div id="sheetMsg" class="msg" role="status"></div>
@@ -946,14 +963,23 @@ function renderSheet() {
 
   const cols = editable ? 9 : 8;
   const cari = !!(q || fj || fs);
-  $('listToggle').textContent = listHidden ? 'Tampilkan daftar' : 'Sembunyikan daftar';
-  $('listToggle').setAttribute('aria-expanded', String(!listHidden));
-  $('grpTutup').hidden = $('grpBuka').hidden = listHidden;
-  $('barangList').classList.toggle('list-hidden', listHidden);
+  // listHidden = mode ringkas (nama variabel lama dipertahankan supaya pilihan tersimpan tetap berlaku)
+  const ringkas = listHidden;
+  $('listToggle').textContent = ringkas ? 'Mode lengkap' : 'Mode ringkas';
+  $('listToggle').setAttribute('aria-pressed', String(ringkas));
+  $('barangList').classList.toggle('ringkas', ringkas);
+  const colsR = editable ? 6 : 5;
 
   // Kelompokkan per jenis (urutan sesuai spreadsheet)
   const grup = [];
   view.forEach(r => { const g = r.jenis || 'Tanpa jenis'; let x = grup.find(y => y.g === g); if (!x) grup.push(x = {g, rows: []}); x.rows.push(r); });
+  const barisRingkas = r => `<tr${perluBeli(r) ? ' class="perlu"' : ''}>
+      <td class="c-id">${editable ? `<input class="cell-in id-in" data-k="${esc(keyOf(r))}" data-f="id" value="${esc(r.id)}" placeholder="-" maxlength="20" autocomplete="off" spellcheck="false" aria-label="ID item ${esc(r.nama)}">` : (esc(r.id) || '-')}</td>
+      <td class="nm" title="${esc(r.nama)}${perluBeli(r) ? ' · perlu pembelian ulang' : ''}"><span class="nm-t">${esc(r.nama) || '-'}</span></td>
+      <td class="num c-beli">${cellHarga(r, 'beli')}</td><td class="num">${cellHarga(r, 'jual')}</td>
+      <td class="num">${cellStok(r)}</td>
+      ${editable ? `<td class="actions"><button type="button" class="ghost small" data-bact="edit" data-k="${esc(keyOf(r))}">Edit</button></td>` : ''}
+    </tr>`;
   const barisItem = r => `<tr>
       <td>${editable ? `<input class="cell-in id-in" data-k="${esc(keyOf(r))}" data-f="id" value="${esc(r.id)}" placeholder="-" maxlength="20" autocomplete="off" spellcheck="false" aria-label="ID item ${esc(r.nama)}">` : (esc(r.id) || '-')}</td>
       <td>${esc(r.nama) || '-'}${showSumber ? `<br><span class="sub">${esc(r.sumber)}</span>` : ''}</td>
@@ -967,16 +993,16 @@ function renderSheet() {
 
   $('sheetList').innerHTML = !Object.keys(sheetData).length ? ''
     : !named.length ? `<div class="empty">Belum ada item bernama di sheet ini.${hiddenCount ? ' ' + hiddenCount + ' baris tanpa ID dan nama tidak ditampilkan.' : ''}</div>`
-    : listHidden ? `<div class="list-min">Daftar disembunyikan · ${view.length} item dalam ${grup.length} jenis<span class="spacer" style="flex:1"></span><button type="button" class="small" data-list-show>Tampilkan daftar</button></div>`
     : !view.length ? '<div class="empty">Tidak ada item yang cocok.</div>'
     : `<table>
-    <thead><tr><th>ID item</th><th>Nama item</th><th>Jenis</th><th class="num">Harga beli</th><th class="num">Harga jual</th><th class="num">Stok</th><th>Status</th><th class="num">Best seller</th>${editable ? '<th></th>' : ''}</tr></thead>
+    <thead><tr>${ringkas ? `<th class="c-id">ID</th><th>Nama item</th><th class="num c-beli">Beli</th><th class="num">Jual</th><th class="num">Stok</th>${editable ? '<th></th>' : ''}`
+      : `<th>ID item</th><th>Nama item</th><th>Jenis</th><th class="num">Harga beli</th><th class="num">Harga jual</th><th class="num">Stok</th><th>Status</th><th class="num">Best seller</th>${editable ? '<th></th>' : ''}`}</tr></thead>
     ${grup.map(x => {
       const buka = cari || !grpTutup.has(x.g);
       const perlu = x.rows.filter(perluBeli).length;
       const stokG = sum(x.rows.map(r => Number(r.stok) || 0));
-      return `<tbody class="grp-head"><tr><td class="grp-cell" colspan="${cols}"><button type="button" class="grp-btn" data-grp="${esc(x.g)}" aria-expanded="${buka}"><span class="caret">▶</span>${esc(x.g)}<span class="meta">${x.rows.length} item · stok ${stokG.toLocaleString('id-ID')}${perlu ? ` · <b>${perlu} perlu beli</b>` : ''}</span></button></td></tr></tbody>`
-        + (buka ? `<tbody>${x.rows.map(barisItem).join('')}</tbody>` : '');
+      return `<tbody class="grp-head"><tr><td class="grp-cell" colspan="${ringkas ? colsR : cols}"><button type="button" class="grp-btn" data-grp="${esc(x.g)}" aria-expanded="${buka}"><span class="caret">▶</span>${esc(x.g)}<span class="meta">${x.rows.length} item · stok ${stokG.toLocaleString('id-ID')}${perlu ? ` · <b>${perlu} perlu beli</b>` : ''}</span></button></td></tr></tbody>`
+        + (buka ? `<tbody>${x.rows.map(ringkas ? barisRingkas : barisItem).join('')}</tbody>` : '');
     }).join('')}
   </table>${cari ? '<div class="sub" style="margin-top:8px">Pencarian/filter aktif: semua kelompok yang cocok ditampilkan terbuka.</div>' : ''}${hiddenCount ? `<div class="sub" style="margin-top:8px">${hiddenCount} baris tanpa ID dan nama tidak ditampilkan.</div>` : ''}`;
   updateIdSaran();
@@ -1129,7 +1155,7 @@ $('listToggle').addEventListener('click', () => { listHidden = !listHidden; list
 const semuaJenis = () => [...new Set(SHEETS.flatMap(sh => sheetData[sh.key] || []).filter(r => r.nama || r.id).map(r => r.jenis || 'Tanpa jenis'))];
 $('grpTutup').addEventListener('click', () => { grpTutup = new Set(semuaJenis()); simpanCiut(); renderSheet(); });
 $('grpBuka').addEventListener('click', () => { grpTutup.clear(); simpanCiut(); renderSheet(); });
-// Saat form tambah dibuka, daftar diciutkan otomatis supaya halaman tidak panjang; dikembalikan saat ditutup.
+// Saat form tambah dibuka, daftar otomatis ke mode ringkas (tetap bisa diedit); dikembalikan saat ditutup.
 $('tambahWrap').addEventListener('toggle', () => {
   if ($('tambahWrap').open) { if (!listHidden) { listHidden = true; listHiddenAuto = true; renderSheet(); } $('tambahForm').jenis.focus(); }
   else if (listHiddenAuto) { listHidden = false; listHiddenAuto = false; renderSheet(); }
