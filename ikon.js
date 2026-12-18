@@ -31,3 +31,19 @@ function urlGambar(u) {
 
 // Foto contoh (ilustrasi sementara di folder foto-contoh/), bukan foto barang asli toko
 const fotoContoh = u => /\/foto-contoh\//.test(String(u || ''));
+
+// Barang tanpa foto (misalnya barang baru) otomatis memakai foto contoh sesuai jenis/namanya.
+const FOTO_CONTOH = ['oli', 'gear', 'accu', 'ban', 'pilox', 'lampu', 'kabel', 'saklar', 'fitting', 'mcb', 'tambahan', 'karburator', 'busi', 'kampas', 'klaker', 'sparepart'];
+function fotoContohUntuk(jenis, nama) {
+  const j = String(jenis || '').toLowerCase().trim(), n = String(nama || '').toLowerCase();
+  const url = k => new URL('foto-contoh/' + k + '.jpg', location.href).href;
+  const dariNama = () => ['karburator', 'busi', 'kampas', 'klaker', 'bearing', 'oli', 'gear', 'accu', 'aki', 'ban', 'pilox', 'lampu', 'kabel', 'saklar', 'fitting', 'mcb', 'stop kontak', 'steker', 'isolasi'].find(k => n.includes(k));
+  if (j === 'sparepart') { const k = dariNama(); return url(['karburator', 'busi', 'kampas', 'klaker'].includes(k) ? k : k === 'bearing' ? 'klaker' : 'sparepart'); }
+  if (j === 'aki') return url('accu');
+  if (FOTO_CONTOH.includes(j)) return url(j);
+  const k = dariNama();
+  if (!k) return '';
+  return url({aki: 'accu', bearing: 'klaker', 'stop kontak': 'tambahan', steker: 'tambahan', isolasi: 'tambahan'}[k] || k);
+}
+// Foto yang ditampilkan untuk barang: foto dari kolom Gambar, kalau kosong foto contoh.
+const gambarBarang = r => urlGambar(r.gambar) || fotoContohUntuk(r.jenis, r.nama);

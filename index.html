@@ -1112,7 +1112,7 @@ $('tambahForm').addEventListener('submit', async e => {
     await db.call({action: 'barang-tambah', sheet: f.sheet.value, data});
     const sheet = f.sheet.value; f.reset(); f.sheet.value = sheet;
     await loadSheets();
-    $('sheetMsg').textContent = '"' + data.nama + '" (' + data.id + ') ditambahkan ke spreadsheet.'; $('sheetMsg').className = 'msg';
+    $('sheetMsg').textContent = '"' + data.nama + '" (' + data.id + ') ditambahkan ke spreadsheet dan otomatis tampil di Katalog (foto contoh dipakai sampai foto asli diupload).'; $('sheetMsg').className = 'msg';
   } catch (err) {
     $('sheetMsg').textContent = 'Gagal menambah barang: ' + (err.message || err); $('sheetMsg').className = 'msg err';
   } finally { btn.disabled = false; }
@@ -1309,7 +1309,7 @@ $('navInstall').addEventListener('click', e => {
 });
 
 // ===== Menu Foto barang: upload, crop, dan atur foto =====
-function statusFoto(r) { const k = keyOf(r); if (fotoLokal[k]) return 'ada'; if (!urlGambar(r.gambar)) return 'belum'; return fotoContoh(r.gambar) ? 'contoh' : 'ada'; }
+function statusFoto(r) { const k = keyOf(r); if (fotoLokal[k]) return 'ada'; const g = gambarBarang(r); if (!g) return 'belum'; return fotoContoh(g) ? 'contoh' : 'ada'; }
 function fotoBisa() { return bisaEdit() && sheetSource === 'server'; }
 function renderFoto(paksa) {
   const rows = SHEETS.flatMap(sh => sheetData[sh.key] || []).filter(r => r.nama);
@@ -1331,7 +1331,7 @@ function renderFoto(paksa) {
   fotoSig = sig;
   if (!rows.length) { $('fotoGrid').innerHTML = '<div class="empty">' + (sheetLoading ? 'Membaca spreadsheet…' : 'Belum ada data barang.') + '</div>'; return; }
   $('fotoGrid').innerHTML = view.length ? view.map(r => {
-    const k = keyOf(r), src = fotoLokal[k] || urlGambar(r.gambar);
+    const k = keyOf(r), src = fotoLokal[k] || gambarBarang(r);
     return `<div class="ftile" data-fkey="${esc(k)}">
       <button type="button" class="fimg" data-fup="${esc(k)}" ${bisa ? '' : 'disabled'} title="${bisa ? 'Upload foto' : 'Hubungkan server untuk upload'}">${src ? `<img src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-j="${esc(r.jenis)}">` : ikonJenis(r.jenis)}<span class="tag ${statusFoto(r)}">${{ada: 'Foto asli', contoh: 'Foto contoh', belum: 'Belum ada foto'}[statusFoto(r)]}</span></button>
       <div class="fbody">
@@ -1339,7 +1339,7 @@ function renderFoto(paksa) {
         <div class="fnm">${esc(r.nama)}</div>
         <div class="facts">
           <button type="button" class="small" data-fup="${esc(k)}" ${bisa ? '' : 'disabled'}>${statusFoto(r) === 'ada' ? 'Ganti foto' : 'Upload foto asli'}</button>
-          ${src ? `<button type="button" class="ghost small" data-fdel="${esc(k)}" ${bisa ? '' : 'disabled'}>Hapus</button>` : ''}
+          ${(r.gambar || fotoLokal[k]) ? `<button type="button" class="ghost small" data-fdel="${esc(k)}" ${bisa ? '' : 'disabled'}>Hapus</button>` : ''}
         </div>
       </div>
     </div>`;

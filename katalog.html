@@ -222,18 +222,20 @@ function render() {
   const q = $('cari').value.trim().toLowerCase(), ada = $('adaSaja').checked, urut = $('urut').value;
   let view = items.filter(r => (!jenisAktif || r.jenis === jenisAktif) && (!q || (r.nama + ' ' + r.id).toLowerCase().includes(q)) && (!ada || tersedia(r)));
   const harga = r => r.jual === '' || r.jual == null ? Infinity : Number(r.jual);
+  // Urutan toko: dikelompokkan per jenis (barang baru di akhir sheet tetap muncul bersama jenisnya)
+  if (!urut) { const urutJenis = [...new Set(items.map(r => r.jenis))]; view = view.map((r, i) => [r, i]).sort((a, b) => urutJenis.indexOf(a[0].jenis) - urutJenis.indexOf(b[0].jenis) || a[1] - b[1]).map(x => x[0]); }
   if (urut === 'nama') view = [...view].sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
   if (urut === 'murah') view = [...view].sort((a, b) => harga(a) - harga(b));
   if (urut === 'mahal') view = [...view].sort((a, b) => (harga(b) === Infinity ? -1 : harga(b)) - (harga(a) === Infinity ? -1 : harga(a)));
   lastView = view;
   $('info').textContent = view.length + ' barang' + (jenisAktif ? ' · ' + jenisAktif : '') + (ada ? ' · hanya yang tersedia' : '');
   $('grid').innerHTML = view.length ? view.map(r => {
-    const ok = tersedia(r), img = urlGambar(r.gambar);
+    const ok = tersedia(r), img = gambarBarang(r);
     const stokTxt = ok
       ? (STOK_RINGKAS || r.stok === '' || r.stok == null ? '<span class="badge ok">Tersedia</span>' : `<span class="badge ok">Stok ${Number(r.stok).toLocaleString('id-ID')}</span>`)
       : '<span class="badge bad">Stok habis</span>';
     return `<article class="item${ok ? '' : ' habis'}">
-      <div class="img">${img ? `<img src="${esc(img)}" alt="${esc(r.nama)}" loading="lazy" referrerpolicy="no-referrer" data-j="${esc(r.jenis)}">` : ikonJenis(r.jenis)}${r.jenis ? `<span class="jenis">${esc(r.jenis)}</span>` : ''}${img && fotoContoh(r.gambar) ? '<span class="contoh">Foto contoh</span>' : ''}</div>
+      <div class="img">${img ? `<img src="${esc(img)}" alt="${esc(r.nama)}" loading="lazy" referrerpolicy="no-referrer" data-j="${esc(r.jenis)}">` : ikonJenis(r.jenis)}${r.jenis ? `<span class="jenis">${esc(r.jenis)}</span>` : ''}${img && fotoContoh(img) ? '<span class="contoh">Foto contoh</span>' : ''}</div>
       <div class="body">
         ${r.id ? `<div class="id">${esc(r.id)}</div>` : ''}
         <div class="nama">${esc(r.nama)}</div>
@@ -289,7 +291,7 @@ async function ikonJpeg(jenis) {
   return ikonCache[key] = cv.toDataURL('image/jpeg', 0.85);
 }
 async function fotoJpeg(r) {
-  const src = urlGambar(r.gambar);
+  const src = gambarBarang(r);
   if (src) {
     try { return keJpeg(await muatGambar(src, true)); } catch {}
     const id = (String(r.gambar).match(/(?:\/d\/|[?&]id=)([\w-]{20,})/) || [])[1];
@@ -342,7 +344,7 @@ async function buatPdf(onProgres) {
     const x = M + col * (CW + GAP), ok = tersedia(r);
     doc.setDrawColor(222, 222, 226); doc.setLineWidth(0.25); doc.roundedRect(x, y, CW, CH, 2.5, 2.5, 'S');
     if (gambar[i]) doc.addImage(gambar[i], 'JPEG', x + 0.4, y + 0.4, IMG - 0.8, IMG - 0.8, undefined, 'FAST');
-    if (fotoContoh(r.gambar)) { doc.setFont('helvetica', 'normal'); doc.setFontSize(5.5); doc.setTextColor(150, 150, 155); doc.text('Foto contoh', x + IMG - 2, y + IMG - 1.6, {align: 'right'}); }
+    if (fotoContoh(gambarBarang(r))) { doc.setFont('helvetica', 'normal'); doc.setFontSize(5.5); doc.setTextColor(150, 150, 155); doc.text('Foto contoh', x + IMG - 2, y + IMG - 1.6, {align: 'right'}); }
     let ty = y + IMG + 4;
     doc.setFont('helvetica', 'bold'); doc.setFontSize(6.5); doc.setTextColor(...abu);
     doc.text([r.id, r.jenis].filter(Boolean).join(' · '), x + 2, ty);
@@ -427,7 +429,7 @@ $('cari').addEventListener('input', render);
 $('urut').addEventListener('change', render);
 $('adaSaja').addEventListener('change', render);
 muat();
-setInterval(() => { if (!document.hidden) muat(); }, 60000);
+setInterval(() => { if (!document.hidden) muat(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && updated && Date.now() - updated > 30000) muat(); });
 </script>
 </body>
