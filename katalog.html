@@ -128,6 +128,7 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
 }
 @media (max-width:600px){
   .lokasi-sec{scroll-margin-top:150px}
+  .aksi .lg{display:none}
   .aksi{width:100%}.aksi button,.aksi a{flex:1;justify-content:center;padding:7px 6px}
   .upd{margin-left:auto}
   .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -148,9 +149,10 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
   <span class="logo"><span class="mark">GG</span><span class="nama">GATAR GEAR<small>Fadhil Motor</small></span></span>
   <span class="upd" id="upd"></span>
   <div class="aksi">
+    <a href="#pesan" id="btnPesan" class="ghost">🛒 Pesan</a>
     <a href="#request" id="btnRequest" class="ghost" hidden>📝 Request</a>
     <a href="#lokasi" id="btnLokasi" class="ghost">📍 Lokasi</a>
-    <button type="button" id="btnPdf" class="ghost" title="Simpan katalog (sesuai filter) sebagai file PDF">⬇ Simpan PDF</button>
+    <button type="button" id="btnPdf" class="ghost" title="Simpan katalog (sesuai filter) sebagai file PDF">⬇ <span class="lg">Simpan </span>PDF</button>
     <button type="button" id="btnShare" title="Bagikan link atau PDF katalog">Bagikan</button>
   </div>
 </div></header>
@@ -182,6 +184,62 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
   <p class="info" id="info">Memuat katalog…</p>
   <div class="grid" id="grid"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
 </main>
+<section class="lokasi-sec" id="pesan">
+  <h2>Pesan online</h2>
+  <p>Masukkan barang ke keranjang, pilih pengiriman &amp; pembayaran, lalu kirim pesanan ke WhatsApp toko. Penjual akan mengonfirmasi stok, ongkir resmi, dan total sebelum kamu membayar.</p>
+  <form id="psnForm" class="psn" autocomplete="on" novalidate>
+    <div style="display:grid;gap:16px">
+      <div class="psn-box">
+        <h3><span class="no">1</span>Keranjang</h3>
+        <div class="kr-list" id="krList"></div>
+      </div>
+      <div class="psn-box">
+        <h3><span class="no">2</span>Data pemesan</h3>
+        <div class="psn-f">
+          <label>Nama *<input name="nama" maxlength="60" autocomplete="name" required></label>
+          <label>No. WhatsApp *<input name="wa" maxlength="20" inputmode="tel" autocomplete="tel" placeholder="08xx" required></label>
+          <label class="lebar" id="alamatWrap" hidden>Alamat pengiriman lengkap *<textarea name="alamat" rows="2" maxlength="300" autocomplete="street-address" placeholder="Jalan, RT/RW, desa/kelurahan, kecamatan, kabupaten/kota, kode pos"></textarea></label>
+          <label class="lebar">Catatan<textarea name="catatan" rows="2" maxlength="300" placeholder="opsional: tipe motor, warna, patokan rumah, dll."></textarea></label>
+        </div>
+      </div>
+      <div class="psn-box">
+        <h3><span class="no">3</span>Pengiriman &amp; estimasi ongkir</h3>
+        <div class="opsi" id="kirimOpsi">
+          <label><input type="radio" name="kirim" value="ambil" checked><span>Ambil di toko<small>Gratis ongkir.</small></span></label>
+          <label><input type="radio" name="kirim" value="lokal"><span>Kurir lokal / ojek online<small>Untuk alamat di sekitar toko (maks. 40 km). Dihitung dari jarak.</small></span></label>
+          <label><input type="radio" name="kirim" value="ekspedisi"><span>Ekspedisi reguler (JNE / J&amp;T / SiCepat)<small>Untuk luar kota. Dihitung dari daerah tujuan &amp; perkiraan berat.</small></span></label>
+        </div>
+        <div class="ongkir-det">
+          <div id="ongLokal" hidden>
+            <div class="baris"><button type="button" id="ongGps">📍 Pakai lokasi saya</button><span>atau jarak</span><input id="ongKm" type="number" min="0" step="0.1" inputmode="decimal" placeholder="km" aria-label="Jarak dari toko (km)"><span>km dari toko</span></div>
+            <div class="catatan" id="ongGpsMsg"></div>
+          </div>
+          <div id="ongEksp" hidden><div class="baris"><select id="ongZona" aria-label="Daerah tujuan"></select></div></div>
+          <div id="ongHasil"></div>
+        </div>
+      </div>
+    </div>
+    <div class="psn-kanan">
+      <div class="psn-box">
+        <h3><span class="no">4</span>Pembayaran</h3>
+        <div class="opsi" id="bayarOpsi">
+          <label><input type="radio" name="bayar" value="qris"><span>QRIS<small>Scan dengan aplikasi bank / e-wallet apa saja.</small></span></label>
+        </div>
+        <div class="bayar-det" id="bayarQris" hidden><div id="qrisBox"></div></div>
+        <div class="bayar-det" id="bayarTf" hidden><div id="rekList" style="display:grid;gap:8px"></div><div class="catatan">Transfer sesuai total yang dikonfirmasi penjual, lalu kirim bukti transfer lewat WhatsApp.</div></div>
+      </div>
+      <div class="psn-box">
+        <h3><span class="no">5</span>Ringkasan</h3>
+        <div class="ringkas" id="ringkas"></div>
+        <label style="display:grid;gap:5px;font-size:13px;color:var(--muted)">Kirim pesanan ke<select id="psnKontak"></select></label>
+        <button type="submit" class="kirim-wa" id="psnKirim">💬 Kirim pesanan via WhatsApp</button>
+        <div class="psn-msg" id="psnMsg" role="status"></div>
+        <div class="catatan">Bayar setelah penjual mengonfirmasi pesanan. Ongkir resmi akan diberitahukan oleh penjual saat konfirmasi pesanan.</div>
+      </div>
+    </div>
+  </form>
+</section>
+<a href="#pesan" class="kr-float" id="krFloat" hidden></a>
 <section class="lokasi-sec req-sec" id="request" hidden>
   <h2>Request barang</h2>
   <p>Barang yang kamu cari belum ada di katalog? Tulis di sini. Kami catat dan kabari kalau barangnya sudah tersedia.</p>
@@ -328,10 +386,12 @@ function render() {
         <div class="nama">${esc(r.nama)}</div>
         ${r.jual === '' || r.jual == null || isNaN(Number(r.jual)) ? '<div class="harga kosong">Harga: tanya toko</div>' : `<div class="harga">${rp(r.jual)}</div>`}
         <div class="stok">${stokTxt}</div>
+        ${typeof tombolKeranjang === 'function' ? tombolKeranjang(r, ok) : ''}
       </div>
     </article>`;
   }).join('') : `<div class="empty" style="grid-column:1/-1">Tidak ada barang yang cocok.${SERVER && $('cari').value.trim() ? `<br><a href="#request" class="req-cta" data-req-isi="${esc($('cari').value.trim())}">📝 Request "${esc($('cari').value.trim())}" ke toko</a>` : ''}</div>`;
   // Foto gagal dimuat: ganti dengan ikon jenis
+  if (typeof renderPesan === 'function') renderPesan();
   $('grid').querySelectorAll('img').forEach(im => im.addEventListener('error', () => { im.outerHTML = ikonJenis(im.dataset.j); }, {once: true}));
 }
 
@@ -542,6 +602,9 @@ $('reqForm').addEventListener('submit', async e => {
   } finally { btn.disabled = false; }
 });
 tampilkanLokasi($('lokasiToko'));
+</script>
+<script src="pesan.js"></script>
+<script>
 muat();
 setInterval(() => { if (!document.hidden) muat(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && updated && Date.now() - updated > 30000) muat(); });

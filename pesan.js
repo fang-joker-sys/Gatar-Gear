@@ -1,0 +1,379 @@
+// Pesan online di katalog: keranjang, estimasi ongkir, pembayaran, kirim pesanan lewat WhatsApp.
+// Dipakai katalog.html (butuh: items, rp, esc, $, tersedia, KONTAK, noWa, LOKASI, render).
+
+// ===== Pengaturan pembayaran =====
+const PEMBAYARAN = {
+  // QRIS: upload gambar QRIS ke folder pembayaran/ di repo (nama file bebas, mis. qris.jpg)
+  qris: ['pembayaran/qris.jpg', 'pembayaran/qris.jpeg', 'pembayaran/qris.png', 'pembayaran/qris.webp'],
+  qrisFolder: 'pembayaran',
+  uploadUrl: 'https://github.com/fang-joker-sys/Gatar-Gear/upload/main/pembayaran',
+  rekening: [
+    {kode: 'bri', bank: 'BRI', no: '734501008826532', an: 'Shanti Andriyani'},
+    {kode: 'mandiri', bank: 'Mandiri', no: '1140027703472', an: 'Fadhil Syafiq'},
+  ],
+};
+
+// ===== Estimasi ongkir =====
+// Perkiraan kasar dari tarif umum kurir (JNE/J&T/SiCepat reguler) asal Lampung dan tarif ojek online.
+// Bukan tarif resmi: ongkir pasti dikonfirmasi penjual.
+const ONGKIR = {
+  lokal: {minimal: 10000, kmMinimal: 4, perKm: 2500, maksKm: 40, faktorJalan: 1.35},
+  // [nama zona, tarif per kg terendah, tertinggi, estimasi hari]
+  zona: [
+    ['Bandar Lampung / Lampung Selatan', 8000, 12000, '1–2'],
+    ['Lampung (kabupaten/kota lain)', 10000, 16000, '2–3'],
+    ['DKI Jakarta / Banten', 14000, 20000, '2–3'],
+    ['Jawa Barat', 16000, 24000, '2–4'],
+    ['Sumatera Selatan / Bengkulu / Jambi', 16000, 26000, '2–4'],
+    ['Jawa Tengah / DI Yogyakarta', 20000, 30000, '3–5'],
+    ['Jawa Timur', 22000, 32000, '3–5'],
+    ['Sumbar / Riau / Kepri / Bangka Belitung', 24000, 38000, '3–5'],
+    ['Sumatera Utara / Aceh', 30000, 45000, '3–6'],
+    ['Bali / NTB', 32000, 48000, '3–6'],
+    ['Kalimantan', 38000, 65000, '3–7'],
+    ['NTT', 45000, 70000, '4–7'],
+    ['Sulawesi', 45000, 80000, '4–8'],
+    ['Maluku / Maluku Utara', 70000, 110000, '5–10'],
+    ['Papua', 90000, 160000, '6–14'],
+  ],
+};
+
+// Perkiraan berat (kg) per barang dari nama/jenis
+function beratBarang(r) {
+  const t = (r.nama + ' ' + r.jenis).toLowerCase();
+  let m = t.match(/(\d+(?:[.,]\d+)?)\s*(?:l|lt|ltr|liter)\b/);
+  if (m) return parseFloat(m[1].replace(',', '.')) * 0.9 + 0.15;
+  m = t.match(/(\d+)\s*ml\b/);
+  if (m) return parseInt(m[1], 10) / 1000 * 0.9 + 0.1;
+  const aturan = [
+    [/\b(accu|aki)\b/, 2.5], [/ban dalam/, 0.35], [/\bban\b/, 1.6], [/gear set|gir set|paket|rantai/, 1.4], [/\b(gear|gir)\b/, 0.6],
+    [/pilox|pilok|semprot|aerosol/, 0.4], [/\boli\b/, 1], [/kabel/, 1], [/kampas|filter/, 0.3], [/mcb/, 0.2],
+    [/lampu|bohlam|led/, 0.15], [/saklar|fitting|stop ?kontak|steker|colokan/, 0.15], [/busi/, 0.08],
+  ];
+  for (const [re, kg] of aturan) if (re.test(t)) return kg;
+  return 0.5;
+}
+// Barang yang biasanya ditolak ekspedisi reguler
+function batasEkspedisi(r) {
+  const t = (r.nama + ' ' + r.jenis).toLowerCase();
+  if (/pilox|pilok|semprot|aerosol/.test(t)) return 'cat semprot (aerosol)';
+  if (/\b(accu|aki)\b/.test(t)) return 'aki';
+  return '';
+}
+
+// ===== Tampilan =====
+(function () {
+  const css = `
+#pesan [hidden]{display:none!important}
+.kr-add{margin-top:4px;width:100%;padding:8px 10px;border-radius:9px;border:0;background:var(--accent);color:#111;font-weight:700;font-size:13px;cursor:pointer}
+.kr-add:hover{background:var(--accent-strong);color:#fff}
+.kr-step{margin-top:4px;display:flex;align-items:center;border:1px solid var(--accent);border-radius:9px;overflow:hidden}
+.kr-step button{flex:none;width:36px;padding:7px 0;border:0;border-radius:0;background:#fff7ed;color:var(--accent-strong);font-weight:800;cursor:pointer}
+.kr-step span{flex:1;text-align:center;font-size:13px;font-weight:700;color:var(--ink)}
+.psn{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start}
+.psn-box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px}
+.psn-box h3{margin:0;font-size:15px;display:flex;align-items:center;gap:8px}
+.psn-box h3 .no{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#111;font-size:12px}
+.psn-kanan{display:grid;gap:16px;position:sticky;top:76px}
+.kr-list{display:grid;gap:8px}
+.kr-it{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel-2);border-radius:10px;padding:8px}
+.kr-it img,.kr-it .ik{width:46px;height:46px;border-radius:8px;object-fit:cover;background:#fff;display:grid;place-items:center}
+.kr-it .ik svg{width:60%;height:60%;color:var(--accent)}
+.kr-it .nm{font-size:14px;font-weight:600;line-height:1.25}
+.kr-it .sub{font-size:12px;color:var(--muted)}
+.kr-it .kn{display:grid;justify-items:end;gap:4px}
+.kr-it .kn b{font-size:14px;font-variant-numeric:tabular-nums}
+.kr-q{display:flex;align-items:center;gap:2px}
+.kr-q button{width:28px;height:28px;padding:0;border-radius:7px;font-weight:800;cursor:pointer}
+.kr-q input{width:44px;text-align:center;padding:4px;height:28px}
+.kr-hapus{background:none;border:0;color:#fca5a5;font-size:12px;cursor:pointer;padding:2px}
+.kr-kosong{color:var(--muted);font-size:14px;padding:14px;text-align:center;border:1px dashed var(--line);border-radius:10px}
+.psn-f{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.psn-f label{display:grid;gap:5px;font-size:13px;color:var(--muted)}
+.psn-f .lebar{grid-column:1/-1}
+.psn-f textarea{font:inherit;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);color:#fff;resize:vertical}
+.opsi{display:grid;gap:8px}
+.opsi label{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2);cursor:pointer;font-size:14px}
+.opsi label:has(input:checked){border-color:var(--accent);background:#2a1d12}
+.opsi label.mati{opacity:.5;cursor:not-allowed}
+.opsi input{accent-color:var(--accent);width:17px;height:17px;margin-top:1px;flex:none}
+.opsi small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.ongkir-det{display:grid;gap:8px;padding:12px;border-radius:10px;background:#141518;border:1px solid var(--line);font-size:13px}
+.ongkir-det .baris{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ongkir-det .baris input{width:110px}
+.ongkir-det .baris select{flex:1 1 220px}
+.ongkir-det button{cursor:pointer}
+.estimasi{font-size:15px;font-weight:700;color:#fdba74}
+.catatan{font-size:12px;color:var(--muted);line-height:1.45}
+.peringatan{font-size:12px;color:#fcd34d;background:#2b2410;border:1px solid #57461a;border-radius:8px;padding:8px 10px}
+.bayar-det{display:grid;gap:8px;font-size:13px}
+.rek{display:flex;align-items:center;gap:10px;justify-content:space-between;background:#fff;color:var(--ink);border-radius:10px;padding:10px 12px}
+.rek b{font-size:16px;letter-spacing:.5px;font-variant-numeric:tabular-nums}
+.rek small{display:block;color:var(--ink-muted);font-size:12px}
+.rek button{padding:6px 10px;font-size:12px;border-radius:8px;background:#fff;color:var(--ink);border:1px solid #d4d4d8;cursor:pointer;flex:none}
+.rek button:hover{border-color:var(--accent);color:var(--accent-strong)}
+.qris{background:#fff;border-radius:12px;padding:10px;text-align:center;color:var(--ink)}
+.qris img{width:100%;max-width:280px;display:block;margin:auto;border-radius:6px}
+.qris-kosong{background:repeating-linear-gradient(45deg,#f4f4f5 0 12px,#ececee 12px 24px);color:#52525b;border-radius:12px;padding:22px 14px;text-align:center;font-size:13px}
+.qris-kosong b{display:block;color:#1a1b1f;font-size:15px;margin-bottom:4px}
+.ringkas{display:grid;gap:6px;font-size:14px}
+.ringkas div{display:flex;justify-content:space-between;gap:10px}
+.ringkas span:last-child{font-variant-numeric:tabular-nums;text-align:right}
+.ringkas .total{border-top:1px solid var(--line);padding-top:8px;margin-top:2px;font-weight:800;font-size:17px;color:#fff}
+.ringkas .total span:last-child{color:#fdba74}
+.kirim-wa{width:100%;padding:12px;border-radius:10px;border:0;background:#16a34a;color:#fff;font-weight:800;font-size:15px;cursor:pointer}
+.kirim-wa:hover{background:#15803d}
+.kirim-wa:disabled{opacity:.5;cursor:not-allowed}
+.psn-msg{font-size:13px;color:#86efac;min-height:1em}
+.psn-msg.err{color:#fca5a5}
+.kr-float{position:fixed;right:16px;bottom:16px;z-index:6;display:flex;align-items:center;gap:10px;padding:11px 16px;border-radius:999px;background:var(--accent);color:#111;font-weight:800;text-decoration:none;box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:14px}
+.kr-float:hover{background:var(--accent-strong);color:#fff}
+.kr-float[hidden]{display:none}
+#btnPesan .jml{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--accent);color:#111;font-size:11px;margin-left:5px}
+@media (max-width:860px){.psn{grid-template-columns:1fr}.psn-kanan{position:static}}
+@media (max-width:600px){.psn-f{grid-template-columns:1fr}.kr-float{left:12px;right:12px;bottom:12px;justify-content:center}}
+@media print{.kr-add,.kr-step,.kr-float,#pesan{display:none!important}}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+})();
+
+// ===== Data keranjang =====
+const KR_KEY = 'gatar-gear-keranjang-v1', PB_KEY = 'gatar-gear-pembeli-v1';
+const kunciBarang = r => (r.id || '') + '|' + r.nama;
+let keranjang = (() => { try { return JSON.parse(localStorage.getItem(KR_KEY)) || {}; } catch { return {}; } })();
+const pesan = {kirim: 'ambil', km: '', zona: '', bayar: ''};
+const simpanKr = () => { try { localStorage.setItem(KR_KEY, JSON.stringify(keranjang)); } catch {} };
+const cariBarang = k => items.find(r => kunciBarang(r) === k);
+const hargaOk = r => !(r.jual === '' || r.jual == null || isNaN(Number(r.jual)));
+const stokMaks = r => (r.stok === '' || r.stok == null || isNaN(Number(r.stok))) ? 999 : Math.max(0, Number(r.stok));
+function isiKeranjang() {
+  return Object.entries(keranjang).map(([k, q]) => ({k, q, r: cariBarang(k)})).filter(x => x.r || !items.length);
+}
+function aturJumlah(k, q) {
+  const r = cariBarang(k);
+  q = Math.floor(Number(q) || 0);
+  if (r) q = Math.min(q, stokMaks(r));
+  if (q > 0) keranjang[k] = q; else delete keranjang[k];
+  simpanKr(); render(); renderPesan();
+}
+
+// Tombol di kartu barang (dipanggil render() katalog)
+function tombolKeranjang(r, ok) {
+  if (!ok || !hargaOk(r)) return '';
+  const k = kunciBarang(r), q = keranjang[k] || 0;
+  if (!q) return `<button type="button" class="kr-add" data-kr-add="${esc(k)}">+ Keranjang</button>`;
+  return `<div class="kr-step"><button type="button" data-kr-q="${esc(k)}" data-d="-1" aria-label="Kurangi">−</button><span>${q} di keranjang</span><button type="button" data-kr-q="${esc(k)}" data-d="1" aria-label="Tambah"${q >= stokMaks(r) ? ' disabled' : ''}>+</button></div>`;
+}
+
+// ===== Ongkir =====
+const bulat = (n, ke) => Math.round(n / ke) * ke;
+function hitungOngkir(daftar) {
+  const berat = daftar.reduce((s, x) => s + beratBarang(x.r) * x.q, 0);
+  const terbatas = [...new Set(daftar.map(x => batasEkspedisi(x.r)).filter(Boolean))];
+  if (pesan.kirim === 'ambil') return {min: 0, max: 0, ket: 'Ambil di toko', berat, terbatas};
+  if (pesan.kirim === 'lokal') {
+    const km = parseFloat(String(pesan.km).replace(',', '.'));
+    if (!(km > 0)) return {kosong: 'Isi jarak atau ketuk "Pakai lokasi saya" untuk menghitung ongkir.', berat, terbatas};
+    const L = ONGKIR.lokal;
+    if (km > L.maksKm) return {kosong: 'Jarak ±' + Math.round(km) + ' km terlalu jauh untuk kurir lokal (maks. ' + L.maksKm + ' km). Pilih Ekspedisi.', berat, terbatas};
+    const dasar = L.minimal + Math.max(0, Math.ceil(km) - L.kmMinimal) * L.perKm;
+    return {min: bulat(dasar * 0.9, 1000), max: bulat(dasar * 1.15, 1000), ket: 'Kurir lokal ±' + (Math.round(km * 10) / 10).toLocaleString('id-ID') + ' km', berat, terbatas};
+  }
+  const z = ONGKIR.zona[pesan.zona];
+  if (!z) return {kosong: 'Pilih provinsi/daerah tujuan untuk menghitung ongkir.', berat, terbatas};
+  const kg = Math.max(1, Math.ceil(berat * 1.1 - 0.3));
+  return {min: bulat(kg * z[1], 500), max: bulat(kg * z[2], 500), ket: 'Ekspedisi reguler ke ' + z[0] + ' (±' + kg + ' kg, ' + z[3] + ' hari)', kg, berat, terbatas};
+}
+const rentang = o => o.min === o.max ? rp(o.min) : rp(o.min) + ' – ' + rp(o.max);
+function jarakKm(lat, lng) {
+  const R = 6371, d = x => x * Math.PI / 180;
+  const a = Math.sin(d(lat - LOKASI.lat) / 2) ** 2 + Math.cos(d(LOKASI.lat)) * Math.cos(d(lat)) * Math.sin(d(lng - LOKASI.lng) / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a)) * ONGKIR.lokal.faktorJalan;
+}
+
+// ===== Render bagian pesan =====
+function renderPesan() {
+  const daftar = isiKeranjang(), jml = daftar.reduce((s, x) => s + x.q, 0);
+  const subtotal = daftar.reduce((s, x) => s + (x.r ? Number(x.r.jual) * x.q : 0), 0);
+  $('krList').innerHTML = daftar.length ? daftar.map(({k, q, r}) => {
+    if (!r) return '';
+    const img = gambarBarang(r);
+    return `<div class="kr-it">
+      ${img ? `<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="ik">${ikonJenis(r.jenis)}</span>`}
+      <div><div class="nm">${esc(r.nama)}</div><div class="sub">${r.id ? esc(r.id) + ' · ' : ''}${rp(r.jual)}</div>
+        <button type="button" class="kr-hapus" data-kr-del="${esc(k)}">Hapus</button></div>
+      <div class="kn"><b>${rp(Number(r.jual) * q)}</b>
+        <div class="kr-q"><button type="button" data-kr-q="${esc(k)}" data-d="-1" aria-label="Kurangi">−</button><input type="number" min="0" max="${stokMaks(r)}" value="${q}" data-kr-in="${esc(k)}" aria-label="Jumlah ${esc(r.nama)}"><button type="button" data-kr-q="${esc(k)}" data-d="1" aria-label="Tambah"${q >= stokMaks(r) ? ' disabled' : ''}>+</button></div></div>
+    </div>`;
+  }).join('') : '<div class="kr-kosong">Keranjang masih kosong. Tekan <b>+ Keranjang</b> pada barang di katalog.</div>';
+
+  // detail pengiriman
+  $('ongLokal').hidden = pesan.kirim !== 'lokal';
+  $('ongEksp').hidden = pesan.kirim !== 'ekspedisi';
+  const o = hitungOngkir(daftar.filter(x => x.r));
+  let ket = '';
+  if (pesan.kirim === 'ambil') ket = '<div class="estimasi">Gratis</div><div class="catatan">Ambil langsung di toko (lihat <a href="#lokasi">Lokasi toko</a>).</div>';
+  else if (o.kosong) ket = '<div class="catatan">' + esc(o.kosong) + '</div>';
+  else ket = '<div class="estimasi">Estimasi ongkir: ' + rentang(o) + '</div><div class="catatan">' + esc(o.ket) + (daftar.length ? ' · perkiraan berat ±' + (Math.round(o.berat * 10) / 10).toLocaleString('id-ID') + ' kg' : '') + '.</div>';
+  if (pesan.kirim === 'ekspedisi' && o.terbatas.length) ket += '<div class="peringatan">⚠ Keranjang berisi ' + esc(o.terbatas.join(' dan ')) + ', yang biasanya tidak diterima ekspedisi reguler. Penjual akan mengonfirmasi, atau pilih Kurir lokal / Ambil di toko.</div>';
+  ket += '<div class="catatan">Ongkir di atas hanya <b>perkiraan</b>. <b>Ongkir resmi akan diberitahukan oleh penjual saat konfirmasi pesanan.</b></div>';
+  $('ongHasil').innerHTML = ket;
+
+  // pembayaran
+  const tunai = document.querySelector('#bayarOpsi [value=tunai]');
+  tunai.disabled = pesan.kirim !== 'ambil'; tunai.closest('label').classList.toggle('mati', tunai.disabled);
+  if (tunai.disabled && pesan.bayar === 'tunai') { pesan.bayar = ''; tunai.checked = false; }
+  $('bayarQris').hidden = pesan.bayar !== 'qris';
+  $('bayarTf').hidden = !/^(bri|mandiri)$/.test(pesan.bayar);
+  document.querySelectorAll('#bayarTf .rek').forEach(el => { el.style.outline = el.dataset.rek === pesan.bayar ? '2px solid var(--accent)' : ''; });
+
+  // ringkasan
+  const adaOngkir = !o.kosong;
+  $('ringkas').innerHTML = `<div><span>Subtotal (${jml} barang)</span><span>${rp(subtotal)}</span></div>
+    <div><span>Ongkir (estimasi)</span><span>${adaOngkir ? rentang(o) : '–'}</span></div>
+    <div class="total"><span>Estimasi total</span><span>${adaOngkir ? rentang({min: subtotal + o.min, max: subtotal + o.max}) : rp(subtotal) + ' + ongkir'}</span></div>`;
+  $('psnKirim').disabled = !daftar.length;
+  // tombol header & mengambang
+  $('btnPesan').innerHTML = '🛒 Pesan' + (jml ? '<span class="jml">' + jml + '</span>' : '');
+  $('krFloat').innerHTML = '🛒 ' + jml + ' barang · ' + rp(subtotal) + ' <span style="font-weight:600">— Lanjut pesan</span>';
+  $('krFloat').hidden = !jml || pesanTerlihat;
+}
+
+// ===== Pesan WhatsApp =====
+function teksPesanan() {
+  const f = $('psnForm'), daftar = isiKeranjang().filter(x => x.r);
+  const subtotal = daftar.reduce((s, x) => s + Number(x.r.jual) * x.q, 0);
+  const o = hitungOngkir(daftar), d = new Date(), p2 = n => String(n).padStart(2, '0');
+  const no = 'GG-' + p2(d.getDate()) + p2(d.getMonth() + 1) + '-' + p2(d.getHours()) + p2(d.getMinutes());
+  const bayar = {qris: 'QRIS', tunai: 'Tunai saat ambil di toko'};
+  PEMBAYARAN.rekening.forEach(r => { bayar[r.kode] = 'Transfer ' + r.bank + ' ' + r.no + ' a.n. ' + r.an; });
+  const baris = [
+    '*PESANAN BARU - Gatar Gear (Fadhil Motor)*',
+    'No. pesanan: ' + no,
+    '',
+    '*Pemesan*',
+    'Nama: ' + f.nama.value.trim(),
+    'No. WA: ' + f.wa.value.trim(),
+    '',
+    '*Barang*',
+    ...daftar.map((x, i) => (i + 1) + '. ' + x.r.nama + (x.r.id ? ' (' + x.r.id + ')' : '') + ' x ' + x.q + ' = ' + rp(Number(x.r.jual) * x.q)),
+    'Subtotal: ' + rp(subtotal),
+    '',
+    '*Pengiriman*',
+    pesan.kirim === 'ambil' ? 'Ambil di toko' : (o.kosong ? (pesan.kirim === 'lokal' ? 'Kurir lokal' : 'Ekspedisi reguler') + ' (ongkir belum dihitung)' : o.ket + ' - estimasi ongkir ' + rentang(o)),
+    ...(pesan.kirim !== 'ambil' ? ['Alamat: ' + f.alamat.value.trim()] : []),
+    '',
+    '*Pembayaran*: ' + (bayar[pesan.bayar] || '-'),
+    ...(f.catatan.value.trim() ? ['Catatan: ' + f.catatan.value.trim()] : []),
+    '',
+    '*Estimasi total*: ' + (o.kosong ? rp(subtotal) + ' + ongkir' : rentang({min: subtotal + o.min, max: subtotal + o.max})),
+    'Mohon konfirmasi ketersediaan barang, ongkir resmi, dan total pembayarannya. Terima kasih.',
+  ];
+  return baris.join('\n');
+}
+function cekForm() {
+  const f = $('psnForm');
+  if (!isiKeranjang().some(x => x.r)) return 'Keranjang masih kosong.';
+  if (f.nama.value.trim().length < 2) return 'Isi nama pemesan.';
+  if (f.wa.value.replace(/\D/g, '').length < 9) return 'Isi nomor WhatsApp yang benar.';
+  if (pesan.kirim !== 'ambil' && f.alamat.value.trim().length < 8) return 'Isi alamat pengiriman lengkap.';
+  if (!pesan.bayar) return 'Pilih metode pembayaran.';
+  return '';
+}
+
+// ===== QRIS (gambar diupload menyusul) =====
+function muatQris() {
+  const box = $('qrisBox');
+  let i = 0, daftar = PEMBAYARAN.qris.slice(), sudahCari = false;
+  const img = new Image();
+  img.alt = 'QRIS Gatar Gear';
+  const kosong = () => {
+    box.innerHTML = '<div class="qris-kosong"><b>QRIS segera tersedia</b>Sementara gunakan transfer bank, atau minta QRIS ke penjual lewat WhatsApp.</div>';
+    const opsi = document.querySelector('#bayarOpsi [value=qris]');
+    opsi.closest('label').querySelector('small').textContent = 'Segera tersedia. Sementara QRIS bisa diminta ke penjual lewat WhatsApp.';
+  };
+  const coba = async () => {
+    if (i >= daftar.length) {
+      if (sudahCari) return kosong();
+      sudahCari = true;
+      try {
+        const r = await fetch('https://api.github.com/repos/fang-joker-sys/Gatar-Gear/contents/' + PEMBAYARAN.qrisFolder);
+        const isi = r.ok ? await r.json() : [];
+        daftar = isi.filter(f => f.type === 'file' && /\.(jpe?g|png|webp|gif)$/i.test(f.name)).map(f => PEMBAYARAN.qrisFolder + '/' + f.name).sort();
+        i = 0;
+      } catch { daftar = []; }
+      if (!daftar.length) return kosong();
+    }
+    img.src = daftar[i++] + '?v=' + Math.floor(Date.now() / 600000);
+  };
+  img.onload = () => { box.innerHTML = '<div class="qris"></div>'; box.firstChild.appendChild(img); box.firstChild.insertAdjacentHTML('beforeend', '<div class="catatan" style="color:#52525b;margin-top:6px">Scan dengan aplikasi bank / e-wallet. Bayar sesuai total yang dikonfirmasi penjual.</div>'); };
+  img.onerror = coba;
+  coba();
+}
+
+// ===== Pasang =====
+let pesanTerlihat = false;
+(function pasangPesan() {
+  $('rekList').innerHTML = PEMBAYARAN.rekening.map(r => `<div class="rek" data-rek="${r.kode}"><div><small>${esc(r.bank)}</small><b>${esc(r.no)}</b><small>a.n. ${esc(r.an)}</small></div><button type="button" data-salin="${esc(r.no)}">Salin</button></div>`).join('');
+  $('bayarOpsi').insertAdjacentHTML('beforeend', PEMBAYARAN.rekening.map(r => `<label><input type="radio" name="bayar" value="${r.kode}"><span>Transfer ${esc(r.bank)}<small>${esc(r.no)} · a.n. ${esc(r.an)}</small></span></label>`).join('') +
+    '<label><input type="radio" name="bayar" value="tunai"><span>Tunai di toko<small>Hanya untuk pesanan yang diambil di toko.</small></span></label>');
+  $('ongZona').innerHTML = '<option value="">Pilih provinsi/daerah tujuan…</option>' + ONGKIR.zona.map((z, i) => `<option value="${i}">${esc(z[0])}</option>`).join('');
+  $('psnKontak').innerHTML = KONTAK.map((k, i) => `<option value="${i}">${esc(k.nama)} (${esc(k.no)})</option>`).join('');
+  // data pemesan tersimpan
+  try { const pb = JSON.parse(localStorage.getItem(PB_KEY)) || {}; ['nama', 'wa', 'alamat'].forEach(n => { if (pb[n]) $('psnForm')[n].value = pb[n]; }); } catch {}
+  muatQris();
+
+  document.addEventListener('click', e => {
+    const add = e.target.closest('[data-kr-add]');
+    if (add) { aturJumlah(add.dataset.krAdd, 1); return; }
+    const q = e.target.closest('[data-kr-q]');
+    if (q) { aturJumlah(q.dataset.krQ, (keranjang[q.dataset.krQ] || 0) + Number(q.dataset.d)); return; }
+    const del = e.target.closest('[data-kr-del]');
+    if (del) { aturJumlah(del.dataset.krDel, 0); return; }
+    const s = e.target.closest('[data-salin]');
+    if (s) {
+      const ok = () => { const t = s.textContent; s.textContent = 'Tersalin ✓'; setTimeout(() => { s.textContent = t; }, 1500); };
+      Promise.race([navigator.clipboard ? navigator.clipboard.writeText(s.dataset.salin) : Promise.reject(), new Promise((_, rj) => setTimeout(rj, 1500))])
+        .then(ok, () => { const t = document.createElement('textarea'); t.value = s.dataset.salin; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); ok(); });
+    }
+  });
+  document.addEventListener('change', e => {
+    const inp = e.target.closest('[data-kr-in]');
+    if (inp) aturJumlah(inp.dataset.krIn, inp.value);
+  });
+  $('kirimOpsi').addEventListener('change', e => { pesan.kirim = e.target.value; $('alamatWrap').hidden = pesan.kirim === 'ambil'; renderPesan(); });
+  $('bayarOpsi').addEventListener('change', e => { pesan.bayar = e.target.value; renderPesan(); });
+  $('ongKm').addEventListener('input', e => { pesan.km = e.target.value; renderPesan(); });
+  $('ongZona').addEventListener('change', e => { pesan.zona = e.target.value; renderPesan(); });
+  $('ongGps').addEventListener('click', () => {
+    const b = $('ongGps'), m = $('ongGpsMsg');
+    if (!navigator.geolocation) { m.textContent = 'Perangkat tidak mendukung lokasi. Isi jarak manual.'; return; }
+    b.disabled = true; m.textContent = 'Mencari lokasi…';
+    navigator.geolocation.getCurrentPosition(p => {
+      const km = jarakKm(p.coords.latitude, p.coords.longitude);
+      pesan.km = (Math.round(km * 10) / 10).toString(); $('ongKm').value = pesan.km;
+      m.textContent = 'Perkiraan jarak jalan dari toko ±' + pesan.km.replace('.', ',') + ' km.';
+      b.disabled = false; renderPesan();
+    }, () => { b.disabled = false; m.textContent = 'Lokasi tidak bisa dibaca (izin ditolak?). Isi jarak manual, mis. lihat di Google Maps.'; }, {enableHighAccuracy: true, timeout: 15000});
+  });
+  $('psnForm').addEventListener('input', () => {
+    const f = $('psnForm');
+    try { localStorage.setItem(PB_KEY, JSON.stringify({nama: f.nama.value, wa: f.wa.value, alamat: f.alamat.value})); } catch {}
+    if ($('psnMsg').classList.contains('err')) { $('psnMsg').textContent = ''; $('psnMsg').className = 'psn-msg'; }
+  });
+  $('psnForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const m = $('psnMsg'), salah = cekForm();
+    if (salah) { m.className = 'psn-msg err'; m.textContent = salah; return; }
+    const k = KONTAK[$('psnKontak').value] || KONTAK[0];
+    window.open('https://wa.me/' + noWa(k.no) + '?text=' + encodeURIComponent(teksPesanan()), '_blank', 'noopener');
+    m.className = 'psn-msg';
+    m.innerHTML = 'WhatsApp dibuka. Tekan <b>Kirim</b> di WhatsApp, lalu tunggu konfirmasi total &amp; ongkir dari penjual sebelum membayar. <button type="button" id="krReset" style="margin-left:6px;padding:4px 10px;font-size:12px;cursor:pointer">Kosongkan keranjang</button>';
+  });
+  document.addEventListener('click', e => {
+    if (e.target.id === 'krReset') { keranjang = {}; simpanKr(); render(); renderPesan(); $('psnMsg').textContent = 'Keranjang dikosongkan.'; }
+  });
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(en => { pesanTerlihat = en[0].isIntersecting; renderPesan(); }).observe($('pesan'));
+  }
+  renderPesan();
+})();
