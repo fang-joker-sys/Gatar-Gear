@@ -103,6 +103,19 @@ input[type=file]{display:none}
 .seg button[aria-selected=true]:hover{color:#fff;background:#1c1d21}
 #barangList .kpi{background:#1c1d21}
 [hidden]{display:none!important}
+dialog#serverDlg{border:0;border-radius:14px;padding:0;width:min(560px,94vw);background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+dialog#serverDlg::backdrop{background:rgba(0,0,0,.65)}
+#serverForm{padding:20px;gap:12px}
+#serverForm h2{margin:0;font-size:18px;display:flex;align-items:center;gap:8px}
+#serverForm h2::before{content:"";width:4px;height:18px;background:var(--accent);border-radius:2px}
+#serverForm .sub{margin:0;font-size:13px}
+#serverForm input{width:100%}
+#serverForm .msg{color:var(--muted)}
+#serverForm .msg.err{color:var(--bad)}
+.dlg-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.dlg-actions .spacer{flex:1}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#71717a;margin-right:6px;vertical-align:middle}
+.dot.on{background:#22c55e}.dot.off{background:#ef4444}.dot.busy{background:var(--accent)}
 /* HP */
 @media (max-width:600px){
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -183,6 +196,7 @@ input[type=file]{display:none}
   <div class="note" id="storageNote">
     <span id="storageText">Memuat data…</span>
     <span class="spacer"></span>
+    <button class="small" id="btnServer" type="button">Server sinkron</button>
     <button class="ghost small" id="btnExport" type="button">Unduh cadangan</button>
     <button class="ghost small" id="btnImport" type="button">Pulihkan dari cadangan</button>
     <input type="file" id="importFile" accept="application/json,.json">
@@ -272,6 +286,22 @@ input[type=file]{display:none}
   </section>
 </main>
 </div>
+<dialog id="serverDlg">
+  <form method="dialog" id="serverForm">
+    <h2>Server sinkron (Google Drive)</h2>
+    <p class="sub">Hubungkan perangkat ini ke server Google Apps Script supaya data stok, keuangan, dan hutang sama di HP dan laptop. Datanya tersimpan di Google Sheet di Drive kamu.</p>
+    <label>Link server (URL Web App, diakhiri /exec)<input name="url" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off"></label>
+    <label>Kode akses<input name="kode" type="password" autocomplete="off" placeholder="Kode yang kamu tulis di KODE_AKSES"></label>
+    <div id="serverDlgMsg" class="msg"></div>
+    <div class="dlg-actions">
+      <button type="button" class="ghost" id="srvLink" title="Buat link untuk membuka & menghubungkan perangkat lain">Salin link perangkat</button>
+      <button type="button" class="ghost" id="srvOff">Putuskan</button>
+      <span class="spacer"></span>
+      <button type="button" class="ghost" id="srvCancel">Batal</button>
+      <button type="submit" id="srvSave">Hubungkan</button>
+    </div>
+  </form>
+</dialog>
 <footer>Gatar Gear · List item barang toko</footer>
 
 <script>
@@ -288,10 +318,23 @@ document.querySelector('#trxForm [name=tanggal]').value = today.getFullYear() + 
 
 let db = null, mode = 'local', stok = [], trx = [], hutang = [];
 const COLLECTIONS = ['stok', 'trx', 'hutang'];
+const LOCAL_KEY = 'gatar-gear-data-v1';
+const SERVER_KEY = 'gatar-gear-server-v1';
+const serverCfg = {
+  get() { try { const c = JSON.parse(localStorage.getItem(SERVER_KEY)); return c && c.url && c.kode ? c : null; } catch { return null; } },
+  set(c) { c ? localStorage.setItem(SERVER_KEY, JSON.stringify({url: c.url, kode: c.kode})) : localStorage.removeItem(SERVER_KEY); },
+};
+const encodeLink = c => btoa(unescape(encodeURIComponent(JSON.stringify({u: c.url, k: c.kode})))).replace(/=+$/, '');
+const decodeLink = t => { const o = JSON.parse(decodeURIComponent(escape(atob(t)))); return {url: o.u, kode: o.k}; };
+// Link perangkat: .../#hubung=XXXX menyimpan server di perangkat ini lalu membersihkan alamat.
+if (location.hash.startsWith('#hubung=')) {
+  try { const c = decodeLink(location.hash.slice(8)); if (/^https:\/\//.test(c.url) && c.kode) serverCfg.set(c); } catch {}
+  history.replaceState(null, '', location.pathname + location.search);
+}
 
 // Penyimpanan di browser (localStorage) dengan antarmuka yang sama seperti db Claude.
 function makeLocalDB() {
-  const KEY = 'gatar-gear-data-v1';
+  const KEY = LOCAL_KEY;
   let data;
   try { data = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { data = {}; }
   COLLECTIONS.forEach(c => data[c] = data[c] || {});
@@ -309,6 +352,60 @@ function makeLocalDB() {
         async set(v) { data[c][id] = {...v}; save(c); },
         async update(p) { if (!data[c][id]) throw new Error('Data tidak ditemukan'); data[c][id] = {...data[c][id], ...p}; save(c); },
         async delete() { delete data[c][id]; save(c); },
+      };
+    },
+  };
+}
+
+// Penyimpanan di server Google Apps Script (data di Google Sheet, sama untuk semua perangkat).
+// Salinan terakhir disimpan di perangkat supaya tetap bisa dilihat saat offline.
+function makeServerDB(cfg, onState) {
+  const CACHE = 'gatar-gear-server-cache-v1';
+  let data;
+  try { data = JSON.parse(localStorage.getItem(CACHE)) || {}; } catch { data = {}; }
+  COLLECTIONS.forEach(c => data[c] = data[c] || {});
+  let versi = null, busy = 0;
+  const listeners = {};
+  const snap = c => ({docs: Object.entries(data[c] || {}).map(([id, v]) => ({id, data: () => ({...v})}))});
+  const emit = c => (listeners[c] || []).forEach(cb => cb(snap(c)));
+  const cache = () => { try { localStorage.setItem(CACHE, JSON.stringify(data)); } catch {} };
+  async function call(payload) {
+    busy++; onState('busy');
+    try {
+      const r = await fetch(cfg.url, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({kode: cfg.kode, ...payload})});
+      if (!r.ok) throw new Error('Server membalas ' + r.status);
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || 'Server menolak permintaan');
+      busy--; onState(busy ? 'busy' : 'on');
+      return j;
+    } catch (e) {
+      busy--; onState('off', e);
+      throw e;
+    }
+  }
+  async function tarik() {
+    const j = await call({action: 'semua'});
+    data = j.data || {}; COLLECTIONS.forEach(c => data[c] = data[c] || {});
+    versi = j.versi; cache(); COLLECTIONS.forEach(emit);
+  }
+  async function cek() { const j = await call({action: 'versi'}); if (j.versi !== versi) await tarik(); }
+  async function tulis(payload, ubahLokal) {
+    const c = payload.col, sebelum = JSON.stringify(data[c]);
+    ubahLokal(); cache(); emit(c);                // langsung tampil di layar
+    try { await call(payload); }
+    catch (e) { data[c] = JSON.parse(sebelum); cache(); emit(c); throw e; }
+  }
+  return {
+    tarik, cek,
+    impor: async d => { await call({action: 'impor', data: d}); await tarik(); },
+    data: () => data,
+    collection: c => ({onSnapshot(cb) { (listeners[c] = listeners[c] || []).push(cb); cb(snap(c)); }}),
+    doc(path) {
+      const [col, id] = path.split('/');
+      return {
+        set: v => tulis({action: 'set', col, id, data: v}, () => { data[col][id] = {...v}; }),
+        update: p => tulis({action: 'update', col, id, data: p}, () => { data[col][id] = {...(data[col][id] || {}), ...p}; }),
+        delete: () => tulis({action: 'hapus', col, id}, () => { delete data[col][id]; }),
       };
     },
   };
@@ -628,24 +725,107 @@ addEventListener('hashchange', route);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && location.hash === '#barang') loadSheets(); });
 route();
 
+let syncTimer = null;
+function setStorageText(state, err) {
+  const el = $('storageText');
+  if (mode === 'claude') { el.textContent = 'Data tersimpan di dashboard Claude dan sama untuk semua yang membuka halaman ini.'; return; }
+  if (mode === 'local') { el.textContent = db ? 'Data tersimpan di browser perangkat ini saja. Hubungkan "Server sinkron" supaya data sama di HP dan laptop dan ter-backup di Google Drive.' : 'Data tidak bisa disimpan di browser ini.'; return; }
+  const txt = {
+    on: 'Tersinkron dengan server Google Drive. Perubahan dari perangkat lain muncul dalam ±15 detik.',
+    busy: 'Menyinkronkan dengan server…',
+    off: 'Tidak bisa menghubungi server' + (err && err.message ? ' (' + err.message + ')' : '') + '. Menampilkan data terakhir yang tersimpan di perangkat ini.',
+  }[state] || '';
+  el.innerHTML = `<span class="dot ${state}"></span>` + esc(txt);
+}
+
+function listenAll() {
+  const cur = db; // abaikan kabar dari penyimpanan lama setelah pindah ke server / sebaliknya
+  const on = (c, set) => cur.collection(c).onSnapshot(snap => { if (db !== cur) return; set(snap.docs.map(d => ({id: d.id, ...d.data()}))); render(); });
+  on('stok', v => stok = v); on('trx', v => trx = v); on('hutang', v => hutang = v);
+}
+
+// Data lama di browser ini yang belum ada di server, untuk ditawarkan dikirim saat pertama terhubung.
+function localOnlyDocs(serverData) {
+  let local; try { local = JSON.parse(localStorage.getItem(LOCAL_KEY)) || {}; } catch { local = {}; }
+  const out = {}; let n = 0;
+  COLLECTIONS.forEach(c => { out[c] = {}; Object.entries(local[c] || {}).forEach(([id, v]) => { if (!(serverData[c] || {})[id]) { out[c][id] = v; n++; } }); });
+  return {docs: out, n};
+}
+
 async function init() {
-  if (window.claude && window.claude.use) {
+  clearInterval(syncTimer); syncTimer = null;
+  stok = []; trx = []; hutang = [];
+  db = null;
+  const cfg = serverCfg.get();
+  if (window.claude && window.claude.use && !cfg) {
     try { db = await window.claude.use('db'); if (db) mode = 'claude'; } catch { db = null; }
+  }
+  if (!db && cfg) {
+    mode = 'server';
+    const srv = makeServerDB(cfg, setStorageText);
+    db = srv;
+    listenAll();
+    try {
+      await srv.tarik();
+      const {docs, n} = localOnlyDocs(srv.data());
+      if (n && confirm('Ada ' + n + ' data yang hanya tersimpan di browser perangkat ini. Kirim ke server supaya ikut tersinkron?')) {
+        await srv.impor(docs);
+        localStorage.setItem(LOCAL_KEY + '-terkirim', localStorage.getItem(LOCAL_KEY) || '');
+        localStorage.removeItem(LOCAL_KEY);
+        statusEl.textContent = n + ' data dari perangkat ini sudah dikirim ke server.'; statusEl.className = 'msg';
+      }
+    } catch {}
+    syncTimer = setInterval(() => { if (!document.hidden) srv.cek().catch(() => {}); }, 15000);
+    return;
   }
   if (!db) {
     try { db = makeLocalDB(); mode = 'local'; }
     catch { db = null; }
   }
-  $('storageText').textContent = !db
-    ? 'Data tidak bisa disimpan di browser ini.'
-    : mode === 'claude'
-      ? 'Data tersimpan di dashboard Claude dan sama untuk semua yang membuka halaman ini.'
-      : 'Data tersimpan di browser perangkat ini saja. Unduh cadangan secara berkala, dan gunakan "Pulihkan" untuk memindahkan data ke perangkat lain.';
+  setStorageText();
   if (!db) { render(); return; }
-  db.collection('stok').onSnapshot(snap => { stok = snap.docs.map(d => ({id: d.id, ...d.data()})); render(); });
-  db.collection('trx').onSnapshot(snap => { trx = snap.docs.map(d => ({id: d.id, ...d.data()})); render(); });
-  db.collection('hutang').onSnapshot(snap => { hutang = snap.docs.map(d => ({id: d.id, ...d.data()})); render(); });
+  listenAll();
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'server' && db && db.cek) db.cek().catch(() => {}); });
+
+// Dialog server sinkron
+const dlg = $('serverDlg'), sf = $('serverForm'), dlgMsg = $('serverDlgMsg');
+const dlgSay = (t, err) => { dlgMsg.textContent = t; dlgMsg.className = 'msg' + (err ? ' err' : ''); };
+$('btnServer').addEventListener('click', () => {
+  const c = serverCfg.get();
+  sf.url.value = c ? c.url : ''; sf.kode.value = c ? c.kode : '';
+  $('srvOff').hidden = !c; $('srvLink').hidden = !c;
+  dlgSay(c ? 'Perangkat ini sudah terhubung ke server.' : '');
+  dlg.showModal();
+});
+$('srvCancel').addEventListener('click', () => dlg.close());
+$('srvOff').addEventListener('click', () => {
+  if (!confirm('Putuskan perangkat ini dari server? Data di server tetap aman; perangkat ini kembali memakai penyimpanan browser.')) return;
+  serverCfg.set(null); dlg.close(); init();
+});
+$('srvLink').addEventListener('click', async () => {
+  const c = serverCfg.get(); if (!c) return;
+  const link = location.origin + location.pathname + '#hubung=' + encodeLink(c);
+  try { await navigator.clipboard.writeText(link); dlgSay('Link perangkat disalin. Buka link itu sekali di HP/laptop lain. Link ini berisi kode akses, jadi jangan dibagikan ke orang lain.'); }
+  catch { prompt('Salin link ini lalu buka di perangkat lain (jangan dibagikan ke orang lain):', link); }
+});
+sf.addEventListener('submit', async e => {
+  e.preventDefault();
+  const c = {url: sf.url.value.trim(), kode: sf.kode.value.trim()};
+  if (!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(c.url)) return dlgSay('Link server harus berupa URL Web App Google Apps Script (https://script.google.com/macros/s/.../exec).', true);
+  if (!c.kode) return dlgSay('Isi kode akses.', true);
+  dlgSay('Mencoba menghubungi server…');
+  $('srvSave').disabled = true;
+  try {
+    const r = await fetch(c.url, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({kode: c.kode, action: 'versi'})});
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'Server menolak');
+    serverCfg.set(c); dlg.close(); await init();
+    statusEl.textContent = 'Perangkat ini terhubung ke server sinkron.'; statusEl.className = 'msg';
+  } catch (err) {
+    dlgSay('Gagal terhubung: ' + String(err && err.message ? err.message : err).replace(/\.$/, '') + '. Periksa link (harus diakhiri /exec), kode akses, dan pastikan Web App di-deploy untuk "Siapa saja".', true);
+  } finally { $('srvSave').disabled = false; }
+});
 
 render();
 init();

@@ -12,6 +12,10 @@ Website untuk mencatat stok barang, pendapatan & pengeluaran bulanan, serta sisa
 2. Di **Build and deployment**, pilih **Deploy from a branch**, branch `main`, folder `/ (root)`, lalu **Save**.
 3. Setelah 1–2 menit website aktif di `https://fang-joker-sys.github.io/Gatar-Gear/`.
 
+## Sinkron HP & laptop (server Google Drive)
+
+Supaya data sama di semua perangkat dan ter-backup di Google Drive, pasang server sinkron sekali saja: lihat [server/README.md](server/README.md).
+
 ## Penyimpanan data
 
 Di GitHub Pages, data tersimpan di browser perangkat yang dipakai (localStorage), jadi tiap perangkat punya datanya sendiri.
