@@ -65,6 +65,30 @@ function batasEkspedisi(r) {
 (function () {
   const css = `
 #pesan [hidden]{display:none!important}
+#pesan[data-tahap=keranjang] [data-langkah=checkout],#pesan[data-tahap=checkout] [data-langkah=keranjang]{display:none!important}
+.psn-alur{list-style:none;display:flex;gap:6px;margin:0 0 12px;padding:0;flex-wrap:wrap;counter-reset:alur}
+.psn-alur li{counter-increment:alur;display:flex;align-items:center;gap:7px;font-size:13px;color:var(--muted);padding:5px 12px 5px 6px;border-radius:999px;border:1px solid var(--line);background:var(--panel)}
+.psn-alur li::before{content:counter(alur);display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--panel-2);font-size:11px;font-weight:800}
+#pesan[data-tahap=keranjang] [data-alur=keranjang],#pesan[data-tahap=checkout] [data-alur=checkout]{color:#fff;border-color:var(--accent)}
+#pesan[data-tahap=keranjang] [data-alur=keranjang]::before,#pesan[data-tahap=checkout] [data-alur=checkout]::before{background:var(--accent);color:#111}
+#pesan[data-tahap=checkout] [data-alur=keranjang]::before{content:'✓';background:#16a34a;color:#fff}
+.kirim-wa.btn-checkout{background:var(--accent);color:#111}
+.kirim-wa.btn-checkout:hover{background:var(--accent-strong);color:#fff}
+.co-kembali{width:100%;padding:9px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--muted);font-size:13px;cursor:pointer}
+.co-kembali:hover{color:#fff;border-color:var(--accent)}
+.co-barang{display:grid;gap:4px;font-size:13px;color:var(--muted);max-height:180px;overflow:auto;border-bottom:1px solid var(--line);padding-bottom:8px}
+.co-barang div{display:flex;justify-content:space-between;gap:10px}
+.co-barang span:last-child{font-variant-numeric:tabular-nums;color:#fff;white-space:nowrap}
+.co-barang a{color:var(--accent);font-size:12px}
+.psn-selesai{max-width:1200px;margin:12px auto 0;padding:0 16px;scroll-margin-top:80px}
+.psn-selesai .ps-in{display:flex;gap:14px;align-items:flex-start;background:#10291a;border:1px solid #1f7a43;border-radius:14px;padding:16px}
+.psn-selesai .ps-ikon{font-size:28px;line-height:1}
+.psn-selesai b{font-size:16px;color:#fff}
+.psn-selesai p{margin:6px 0 0;font-size:14px;color:#cbd5c9;line-height:1.5}
+.psn-selesai a{color:#86efac}
+.psn-selesai .ps-aksi{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.psn-selesai .ps-aksi a,.psn-selesai .ps-aksi button{padding:7px 12px;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;text-decoration:none;border:1px solid #1f7a43;background:none;color:#86efac}
+.psn-selesai .ps-aksi .utama{background:#16a34a;color:#fff;border-color:#16a34a}
 .kr-add{margin-top:4px;width:100%;padding:8px 10px;border-radius:9px;border:0;background:var(--accent);color:#111;font-weight:700;font-size:13px;cursor:pointer}
 .kr-add:hover{background:var(--accent-strong);color:#fff}
 .kr-step{margin-top:4px;display:flex;align-items:center;border:1px solid var(--accent);border-radius:9px;overflow:hidden}
@@ -135,7 +159,7 @@ function batasEkspedisi(r) {
 #btnPesan .jml{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--accent);color:#111;font-size:11px;margin-left:5px}
 @media (max-width:860px){.psn{grid-template-columns:1fr}.psn-kanan{position:static}}
 @media (max-width:600px){.psn-f{grid-template-columns:1fr}.kr-float{left:12px;right:12px;bottom:12px;justify-content:center}}
-@media print{.kr-add,.kr-step,.kr-float,#pesan{display:none!important}}`;
+@media print{.kr-add,.kr-step,.kr-float,#pesan,.psn-selesai{display:none!important}}`;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 })();
 
@@ -235,9 +259,13 @@ function renderPesan() {
     <div><span>Ongkir (estimasi)</span><span>${adaOngkir ? rentang(o) : '–'}</span></div>
     <div class="total"><span>Estimasi total</span><span>${adaOngkir ? rentang({min: subtotal + o.min, max: subtotal + o.max}) : rp(subtotal) + ' + ongkir'}</span></div>`;
   $('psnKirim').disabled = !daftar.length;
+  $('krRingkas').innerHTML = `<div><span>Jumlah barang</span><span>${jml}</span></div><div class="total"><span>Subtotal</span><span>${rp(subtotal)}</span></div><div class="catatan" style="display:block">Ongkir dihitung saat checkout.</div>`;
+  $('btnCheckout').disabled = !daftar.some(x => x.r);
+  $('coBarang').innerHTML = daftar.filter(x => x.r).map(x => `<div><span>${esc(x.r.nama)} × ${x.q}</span><span>${rp(Number(x.r.jual) * x.q)}</span></div>`).join('') + '<a href="#pesan" data-ke-keranjang>Ubah keranjang</a>';
+  if (tahapPesan === 'checkout' && !daftar.some(x => x.r)) aturTahap('keranjang');
   // tombol header & mengambang
   $('btnPesan').innerHTML = '🛒 Pesan' + (jml ? '<span class="jml">' + jml + '</span>' : '');
-  $('krFloat').innerHTML = '🛒 ' + jml + ' barang · ' + rp(subtotal) + ' <span style="font-weight:600">— Lanjut pesan</span>';
+  $('krFloat').innerHTML = '🛒 ' + jml + ' barang · ' + rp(subtotal) + ' <span style="font-weight:600">— ' + (tahapPesan === 'checkout' ? 'Lanjut checkout' : 'Checkout') + '</span>';
   $('krFloat').hidden = !jml || pesanTerlihat;
 }
 
@@ -322,6 +350,31 @@ function muatQris() {
   muatAset().then(a => { daftar = (a.qris ? [asetUrl(a.qris, 1000)] : []).concat(PEMBAYARAN.qris); coba(); });
 }
 
+// ===== Tahap: keranjang → checkout → selesai =====
+let tahapPesan = 'keranjang';
+function aturTahap(t, gulir) {
+  tahapPesan = t; $('pesan').dataset.tahap = t;
+  $('psnMsg').textContent = ''; $('psnMsg').className = 'psn-msg';
+  if (gulir) $('pesan').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+function selesaiPesan(info) {
+  // kosongkan keranjang & pilihan pembayaran, kembali ke katalog
+  keranjang = {}; simpanKr();
+  pesan.bayar = ''; document.querySelectorAll('#bayarOpsi input').forEach(i => { i.checked = false; });
+  const f = $('psnForm'); if (f) f.catatan.value = '';
+  aturTahap('keranjang');
+  render(); renderPesan();
+  const box = $('psnSelesai');
+  box.innerHTML = `<div class="ps-in"><div class="ps-ikon">✅</div><div style="flex:1">${info}<div class="ps-aksi" id="psAksi"></div></div></div>`;
+  box.hidden = false;
+  return box;
+}
+function tutupSelesai() { $('psnSelesai').hidden = true; $('psnSelesai').innerHTML = ''; }
+function keKatalog() {
+  const box = $('psnSelesai');
+  (box.hidden ? document.querySelector('.tools') || document.body : box).scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+
 // ===== Pasang =====
 let pesanTerlihat = false;
 (function pasangPesan() {
@@ -372,18 +425,29 @@ let pesanTerlihat = false;
     try { localStorage.setItem(PB_KEY, JSON.stringify({nama: f.nama.value, wa: f.wa.value, alamat: f.alamat.value})); } catch {}
     if ($('psnMsg').classList.contains('err')) { $('psnMsg').textContent = ''; $('psnMsg').className = 'psn-msg'; }
   });
+  $('btnCheckout').addEventListener('click', () => { if (isiKeranjang().some(x => x.r)) { tutupSelesai(); aturTahap('checkout', true); } });
+  $('btnKembali').addEventListener('click', () => aturTahap('keranjang', true));
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-ke-keranjang]')) { e.preventDefault(); aturTahap('keranjang', true); }
+    if (e.target.closest('[data-tutup-selesai]')) tutupSelesai();
+  });
   $('psnForm').addEventListener('submit', e => {
     e.preventDefault();
     const m = $('psnMsg'), salah = cekForm();
     if (salah) { m.className = 'psn-msg err'; m.textContent = salah; return; }
     const k = KONTAK[$('psnKontak').value] || KONTAK[0], no = nomorPesanan();
-    window.open('https://wa.me/' + noWa(k.no) + '?text=' + encodeURIComponent(teksPesanan(no)), '_blank', 'noopener');
+    const waUrl = 'https://wa.me/' + noWa(k.no) + '?text=' + encodeURIComponent(teksPesanan(no));
+    window.open(waUrl, '_blank', 'noopener');
     catatPesananServer(no);
-    m.className = 'psn-msg';
-    m.innerHTML = 'WhatsApp dibuka. Tekan <b>Kirim</b> di WhatsApp, lalu tunggu konfirmasi total &amp; ongkir dari penjual sebelum membayar. <button type="button" id="krReset" style="margin-left:6px;padding:4px 10px;font-size:12px;cursor:pointer">Kosongkan keranjang</button>';
-  });
-  document.addEventListener('click', e => {
-    if (e.target.id === 'krReset') { keranjang = {}; simpanKr(); render(); renderPesan(); $('psnMsg').textContent = 'Keranjang dikosongkan.'; }
+    const metode = pesan.bayar, nama = $('psnForm').nama.value.trim();
+    const namaMetode = {qris: 'QRIS'}; PEMBAYARAN.rekening.forEach(r => { namaMetode[r.kode] = 'transfer ' + r.bank; });
+    const bayarTeks = metode === 'tunai' ? '<p>Pembayaran <b>tunai</b> saat mengambil barang di toko.</p>'
+      : '<p>Bayar lewat <b>' + esc(namaMetode[metode] || metode) + '</b> setelah penjual mengonfirmasi total.' + (SERVER ? ' Sesudah bayar, kirim buktinya di <a href="#konfirmasi">Konfirmasi pembayaran</a> (opsional).' : ' Sesudah bayar, kirim buktinya lewat WhatsApp.') + '</p>';
+    selesaiPesan(`<b>Pesanan ${esc(no)} terkirim — pembelian selesai!</b>
+      <p>Terima kasih${nama ? ', ' + esc(nama) : ''}. Pesananmu dikirim ke WhatsApp <b>${esc(k.nama)}</b>. Penjual akan membalas untuk konfirmasi stok, ongkir resmi, dan total pembayaran.</p>${bayarTeks}
+      <p style="font-size:12px">WhatsApp tidak terbuka atau pesan belum terkirim? Tekan tombol di bawah.</p>`);
+    $('psAksi').innerHTML = `<a class="utama" href="${esc(waUrl)}" target="_blank" rel="noopener">💬 Buka WhatsApp lagi</a><button type="button" data-tutup-selesai>Lanjut belanja</button>`;
+    keKatalog();
   });
   pasangKonfirmasi();
   if ('IntersectionObserver' in window) {
@@ -463,8 +527,13 @@ function pasangKonfirmasi() {
       const r = await fetch(SERVER, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(data)});
       const j = await r.json();
       if (!j.ok) throw new Error(/Aksi tidak dikenal/.test(j.error || '') ? 'Fitur ini belum aktif di server toko. Kirim bukti lewat WhatsApp dulu ya.' : j.error);
-      m.textContent = j.sudahLunas ? 'Pesanan ' + data.no + ' sudah tercatat lunas. Terima kasih!' : 'Terima kasih! Bukti pembayaran sudah terkirim dan akan dicek penjual. Kamu akan dikabari lewat WhatsApp.';
-      f.bukti.value = ''; $('konfPrev').innerHTML = ''; f.jumlah.value = ''; f.catatan.value = '';
+      f.bukti.value = ''; $('konfPrev').innerHTML = ''; f.jumlah.value = ''; f.catatan.value = ''; m.textContent = '';
+      const nomor = data.no ? ' untuk pesanan <b>' + esc(data.no) + '</b>' : '';
+      tutupSelesai();
+      selesaiPesan(j.sudahLunas ? `<b>Pesanan ${esc(data.no)} sudah tercatat lunas — pembelian selesai!</b><p>Terima kasih sudah berbelanja di Gatar Gear.</p>`
+        : `<b>Bukti pembayaran terkirim — pembelian selesai!</b><p>Bukti ${esc(data.metode)} ${rp(data.jumlah)}${nomor} sudah kami terima dan akan dicek penjual. Kamu akan dikabari lewat WhatsApp. Terima kasih!</p>`);
+      $('psAksi').innerHTML = '<button type="button" data-tutup-selesai>Lanjut belanja</button>';
+      keKatalog();
     } catch (err) {
       m.className = 'psn-msg err'; m.textContent = 'Gagal mengirim: ' + (err.message || err);
     } finally { btn.disabled = false; }
