@@ -25,7 +25,9 @@ const ANGKA = {jumlah: true, minimal: true, dibayar: true};
 // Spreadsheet list barang (tab List Barang & Stok di website).
 const PRODUK_ID = '10BPc-57hbCEhMs1jY3Naoy1Vi1XOhqA2YHTxQHAYdag';
 const PRODUK_SHEET = {sparepart: 'List Barang Sparepart', elektronik: 'List Barang Elektronik'};
-const KOLOM_BARANG = {id: 'ID item', nama: 'Nama item', jenis: 'Jenis', beli: 'Harga Beli', jual: 'Harga Jual', stok: 'Stok', status: 'Status', best: 'Best Seller'};
+const KOLOM_BARANG = {id: 'ID item', nama: 'Nama item', jenis: 'Jenis', beli: 'Harga Beli', jual: 'Harga Jual', stok: 'Stok', status: 'Status', best: 'Best Seller', gambar: 'Gambar'};
+// Kolom yang boleh dilihat publik di katalog (tanpa harga beli).
+const KOLOM_KATALOG = ['id', 'nama', 'jenis', 'jual', 'stok', 'status', 'gambar'];
 const ANGKA_BARANG = {beli: true, jual: true, stok: true, best: true};
 
 /** Jalankan sekali dari editor (pilih "siapkan" lalu Run) untuk membuat tab dan memberi izin. */
@@ -47,6 +49,8 @@ function doPost(e) {
 
 function tangani(req) {
   try {
+    // Katalog publik: tanpa kode akses, hanya kolom KOLOM_KATALOG (harga beli tidak dikirim).
+    if (req.action === 'katalog') return keluar({ok: true, data: bacaKatalog()});
     if (KODE_AKSES === 'GANTI-KODE-INI') return keluar({ok: false, error: 'Server belum disiapkan: KODE_AKSES belum diganti.'});
     if (String(req.kode || '') !== KODE_AKSES) return keluar({ok: false, error: 'Kode akses salah.'});
     const aksi = req.action || 'semua';
@@ -200,6 +204,18 @@ function bacaBarang() {
       });
     }
     out[key] = rows;
+  });
+  return out;
+}
+
+function bacaKatalog() {
+  const semua = bacaBarang(), out = {};
+  Object.keys(semua).forEach(key => {
+    out[key] = semua[key].filter(r => r.nama).map(r => {
+      const o = {};
+      KOLOM_KATALOG.forEach(k => { o[k] = r[k]; });
+      return o;
+    });
   });
   return out;
 }

@@ -4,6 +4,7 @@ List Item Barang Toko
 Website untuk mencatat stok barang, pendapatan & pengeluaran bulanan, serta sisa hutang Gatar Gear.
 
 - `index.html` — website (bisa dibuka langsung atau lewat GitHub Pages).
+- `katalog.html` — katalog untuk pembeli: foto, harga jual, dan stok (hanya-lihat). Linknya dibagikan lewat menu **Bagikan katalog**.
 - `Dashboard Gatar Gear.html` — versi dashboard asli untuk Claude.
 
 ## Menjalankan sebagai website (GitHub Pages)

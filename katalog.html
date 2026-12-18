@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a0a0b">
+<title>Katalog Gatar Gear · Harga &amp; Stok</title>
+<meta name="description" content="Katalog barang Gatar Gear: sparepart motor dan elektronik, harga jual, dan ketersediaan stok.">
+<meta property="og:title" content="Katalog Gatar Gear">
+<meta property="og:description" content="Lihat barang, harga jual, dan stok terbaru Gatar Gear.">
+<meta property="og:image" content="icons/icon-512.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+:root{--bg:#111214;--panel:#1c1d21;--panel-2:#26282d;--line:#34363c;--text:#f3f4f6;--muted:#a1a5ad;--card:#fff;--ink:#1a1b1f;--ink-muted:#6b6f78;--accent:#f97316;--accent-strong:#ea580c;--ok:#15803d;--bad:#b91c1c;--warn:#c2410c}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.4}
+a{color:var(--accent)}
+header{background:#0a0a0b;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header .in{max-width:1400px;margin:auto;padding:12px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;color:#fff;text-decoration:none}
+.logo .mark{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--accent);color:#111;font-size:14px;font-weight:800}
+.upd{margin-left:auto;color:var(--muted);font-size:12px;display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block}
+.dot.off{background:#ef4444}
+.hero{max-width:1400px;margin:auto;padding:22px 20px 6px}
+.hero h1{margin:0;font-size:24px}
+.hero h1::after{content:"";display:block;width:44px;height:3px;background:var(--accent);border-radius:2px;margin-top:8px}
+.hero p{margin:10px 0 0;color:var(--muted);font-size:14px;max-width:760px}
+.tools{max-width:1400px;margin:auto;padding:14px 20px;display:grid;gap:10px;position:sticky;top:57px;z-index:4;background:linear-gradient(var(--bg) 85%,transparent)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select,button{font:inherit;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);color:#fff;min-width:0}
+input[type=search]{flex:1 1 240px}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+.chip{flex:none;white-space:nowrap;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer;font-size:13px}
+.chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#111;font-weight:600}
+label.cek{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:13px;cursor:pointer}
+label.cek input{width:16px;height:16px;accent-color:var(--accent)}
+main{max-width:1400px;margin:auto;padding:4px 20px 30px}
+.info{color:var(--muted);font-size:13px;margin:0 0 12px}
+.err{color:#fca5a5}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.item{background:var(--card);color:var(--ink);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.img{aspect-ratio:1/1;background:radial-gradient(circle at 30% 25%,#2d2f35,#17181b);display:grid;place-items:center;position:relative}
+.img img{width:100%;height:100%;object-fit:cover;background:#fff}
+.img svg{width:46%;height:46%;color:var(--accent)}
+.img .jenis{position:absolute;left:10px;top:10px;font-size:11px;font-weight:600;background:rgba(10,10,11,.75);color:#fff;padding:3px 8px;border-radius:999px}
+.body{padding:12px 14px 14px;display:grid;gap:6px;flex:1;align-content:start}
+.id{font-size:11px;color:var(--ink-muted);font-weight:600;letter-spacing:.3px}
+.nama{font-weight:600;font-size:15px;line-height:1.3}
+.harga{font-size:18px;font-weight:800;color:var(--accent-strong);font-variant-numeric:tabular-nums}
+.harga.kosong{font-size:13px;font-weight:500;color:var(--ink-muted)}
+.stok{display:flex;align-items:center;gap:6px;font-size:13px;margin-top:auto}
+.badge{font-size:12px;padding:2px 9px;border-radius:999px;font-weight:600}
+.badge.ok{background:#dcfce7;color:var(--ok)}
+.badge.bad{background:#fee2e2;color:var(--bad)}
+.badge.warn{background:#ffedd5;color:var(--warn)}
+.item.habis .img{filter:grayscale(.6) brightness(.8)}
+.empty{color:var(--muted);padding:40px 0;text-align:center}
+footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-size:12px}
+.skel{height:300px;border-radius:14px;background:linear-gradient(90deg,var(--panel) 25%,var(--panel-2) 50%,var(--panel) 75%);background-size:200% 100%;animation:sk 1.2s infinite}
+@keyframes sk{to{background-position:-200% 0}}
+@media (max-width:600px){
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .body{padding:10px}
+  .nama{font-size:14px}
+  .harga{font-size:16px}
+  .hero h1{font-size:20px}
+  .tools{top:57px}
+}
+@media (min-width:1024px) and (orientation:landscape){
+  .grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <span class="logo"><span class="mark">GG</span>Gatar Gear</span>
+  <span class="upd" id="upd"></span>
+</div></header>
+
+<div class="hero">
+  <h1>Katalog barang</h1>
+  <p>Sparepart motor dan elektronik. Harga jual dan stok diperbarui otomatis dari data toko.</p>
+</div>
+
+<div class="tools">
+  <div class="row">
+    <input type="search" id="cari" placeholder="Cari nama atau ID barang…" aria-label="Cari barang">
+    <select id="urut" aria-label="Urutkan">
+      <option value="">Urutan toko</option>
+      <option value="nama">Nama A–Z</option>
+      <option value="murah">Harga termurah</option>
+      <option value="mahal">Harga termahal</option>
+    </select>
+    <label class="cek"><input type="checkbox" id="adaSaja"> Hanya yang tersedia</label>
+  </div>
+  <div class="chips" id="chips" role="toolbar" aria-label="Filter jenis"></div>
+</div>
+
+<main>
+  <p class="info" id="info">Memuat katalog…</p>
+  <div class="grid" id="grid"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+</main>
+<footer>Gatar Gear · Harga dapat berubah sewaktu-waktu. Hubungi toko untuk memastikan ketersediaan.</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+const params = new URLSearchParams(location.search);
+const SHEET_ID = '10BPc-57hbCEhMs1jY3Naoy1Vi1XOhqA2YHTxQHAYdag';
+const SHEETS = [{key: 'sparepart', name: 'List Barang Sparepart'}, {key: 'elektronik', name: 'List Barang Elektronik'}];
+const SERVER = /^https:\/\/script\.google(usercontent)?\.com\//.test(params.get('s') || '') ? params.get('s') : '';
+const HANYA = SHEETS.some(s => s.key === params.get('sheet')) ? params.get('sheet') : '';
+const STOK_RINGKAS = params.get('stok') === 'ringkas';
+let items = [], jenisAktif = '', updated = null;
+
+// Ikon per jenis barang (dipakai kalau belum ada foto)
+const IKON = {
+  oli: '<path d="M22 14h14l4 6v34a4 4 0 0 1-4 4H22a4 4 0 0 1-4-4V20z"/><path d="M26 8h8v6h-8z"/><path d="M40 22l8-4 4 6-12 6"/><path d="M24 34h12M24 42h12"/>',
+  gear: '<circle cx="32" cy="32" r="9"/><path d="M32 6v8M32 50v8M6 32h8M50 32h8M13.6 13.6l5.7 5.7M44.7 44.7l5.7 5.7M13.6 50.4l5.7-5.7M44.7 19.3l5.7-5.7"/><circle cx="32" cy="32" r="18"/>',
+  accu: '<rect x="8" y="18" width="48" height="34" rx="4"/><path d="M16 12h8v6h-8zM40 12h8v6h-8z"/><path d="M17 32h8M21 28v8M39 32h8"/>',
+  sparepart: '<path d="M40 8a12 12 0 0 0-11 16L10 43a5 5 0 0 0 7 7l19-19a12 12 0 0 0 16-11l-7 7-7-2-2-7z"/>',
+  ban: '<circle cx="32" cy="32" r="24"/><circle cx="32" cy="32" r="12"/><circle cx="32" cy="32" r="3"/><path d="M32 8v6M32 50v6M8 32h6M50 32h6M15 15l4 4M45 45l4 4M15 49l4-4M45 19l4-4"/>',
+  pilox: '<rect x="20" y="20" width="22" height="38" rx="4"/><path d="M24 20v-6h14v6M28 14V8h6"/><path d="M40 10l6-2M40 6l6-4M40 14l6 2"/><path d="M20 32h22"/>',
+  lampu: '<path d="M32 6a16 16 0 0 0-9 29c2 2 3 4 3 7v4h12v-4c0-3 1-5 3-7A16 16 0 0 0 32 6z"/><path d="M26 52h12M28 58h8"/>',
+  kabel: '<path d="M10 50c10 0 10-14 22-14s12-14 22-14"/><rect x="44" y="12" width="12" height="14" rx="2"/><path d="M48 6v6M52 6v6"/><circle cx="10" cy="50" r="4"/>',
+  saklar: '<rect x="14" y="8" width="36" height="48" rx="5"/><rect x="24" y="20" width="16" height="24" rx="3"/><path d="M24 32h16"/>',
+  fitting: '<path d="M22 8h20v10H22z"/><path d="M20 18h24l-4 16H24z"/><path d="M26 34h12v10a6 6 0 0 1-12 0z"/><path d="M27 40h10"/>',
+  mcb: '<rect x="18" y="6" width="28" height="52" rx="3"/><rect x="26" y="22" width="12" height="18" rx="2"/><path d="M26 30h12M32 6v8M32 50v8"/>',
+  tambahan: '<rect x="10" y="22" width="44" height="26" rx="5"/><circle cx="24" cy="35" r="4"/><circle cx="40" cy="35" r="4"/><path d="M20 14v8M44 14v8"/>',
+  lain: '<path d="M8 20l24-12 24 12v24L32 56 8 44z"/><path d="M8 20l24 12 24-12M32 32v24"/>',
+};
+const ikonJenis = j => {
+  const k = String(j || '').toLowerCase();
+  const key = Object.keys(IKON).find(x => k.includes(x)) || (k.includes('aki') ? 'accu' : 'lain');
+  return `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IKON[key]}</svg>`;
+};
+
+// Link foto: link Google Drive diubah ke link gambar langsung
+function urlGambar(u) {
+  u = String(u || '').trim();
+  if (!/^https:\/\//i.test(u)) return '';
+  const m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{20,})/);
+  return m ? 'https://lh3.googleusercontent.com/d/' + m[1] + '=w600' : u;
+}
+
+function fetchGviz(name) {
+  return new Promise((resolve, reject) => {
+    const cb = '__kat_' + Math.random().toString(36).slice(2);
+    const el = document.createElement('script');
+    let done = false;
+    const finish = (err, val) => { if (done) return; done = true; clearTimeout(t); delete window[cb]; el.remove(); err ? reject(err) : resolve(val); };
+    const t = setTimeout(() => finish(new Error('Waktu habis')), 20000);
+    window[cb] = res => res && res.status !== 'error' ? finish(null, res.table) : finish(new Error('Data tidak bisa dibaca'));
+    el.onerror = () => finish(new Error('Data tidak bisa dibuka'));
+    el.onload = () => setTimeout(() => finish(new Error('Data tidak bisa dibaca')), 0);
+    el.src = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?headers=1&tqx=responseHandler:' + cb + '&sheet=' + encodeURIComponent(name) + '&_=' + Date.now();
+    document.head.appendChild(el);
+  });
+}
+function gvizRows(table) {
+  const cols = table.cols.map(c => String(c.label || '').trim().toLowerCase());
+  const get = (r, label, raw) => { const i = cols.indexOf(label); const c = i >= 0 && r.c ? r.c[i] : null; if (!c) return ''; return raw ? (c.v ?? '') : String(c.f ?? c.v ?? '').trim(); };
+  return (table.rows || []).map(r => ({id: get(r, 'id item'), nama: get(r, 'nama item'), jenis: get(r, 'jenis'), jual: get(r, 'harga jual', true), stok: get(r, 'stok', true), status: get(r, 'status'), gambar: get(r, 'gambar')}));
+}
+
+async function muat() {
+  const pilih = HANYA ? SHEETS.filter(s => s.key === HANYA) : SHEETS;
+  try {
+    let data = {};
+    if (SERVER) {
+      const r = await fetch(SERVER, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({action: 'katalog'})});
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || 'Server menolak');
+      data = j.data;
+    } else {
+      const res = await Promise.all(pilih.map(s => fetchGviz(s.name)));
+      pilih.forEach((s, i) => { data[s.key] = gvizRows(res[i]); });
+    }
+    items = pilih.flatMap(s => (data[s.key] || []).filter(r => r.nama));
+    updated = new Date();
+    $('upd').innerHTML = '<span class="dot"></span>Diperbarui ' + updated.toLocaleTimeString('id-ID', {hour: '2-digit', minute: '2-digit'});
+    $('info').classList.remove('err');
+    render();
+  } catch (e) {
+    $('upd').innerHTML = '<span class="dot off"></span>Gagal memuat';
+    if (!items.length) { $('grid').innerHTML = ''; $('info').textContent = 'Katalog belum bisa dimuat. Periksa koneksi internet lalu muat ulang halaman.'; $('info').classList.add('err'); }
+  }
+}
+
+const tersedia = r => r.stok === '' || r.stok == null ? !/perlu|habis|kosong/i.test(r.status) : Number(r.stok) > 0;
+
+function render() {
+  const jenis = [...new Set(items.map(r => r.jenis).filter(Boolean))];
+  $('chips').innerHTML = ['', ...jenis].map(j => `<button type="button" class="chip" data-j="${esc(j)}" aria-pressed="${j === jenisAktif}">${j ? esc(j) : 'Semua'} <span style="opacity:.7">${j ? items.filter(r => r.jenis === j).length : items.length}</span></button>`).join('');
+  const q = $('cari').value.trim().toLowerCase(), ada = $('adaSaja').checked, urut = $('urut').value;
+  let view = items.filter(r => (!jenisAktif || r.jenis === jenisAktif) && (!q || (r.nama + ' ' + r.id).toLowerCase().includes(q)) && (!ada || tersedia(r)));
+  const harga = r => r.jual === '' || r.jual == null ? Infinity : Number(r.jual);
+  if (urut === 'nama') view = [...view].sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+  if (urut === 'murah') view = [...view].sort((a, b) => harga(a) - harga(b));
+  if (urut === 'mahal') view = [...view].sort((a, b) => (harga(b) === Infinity ? -1 : harga(b)) - (harga(a) === Infinity ? -1 : harga(a)));
+  $('info').textContent = view.length + ' barang' + (jenisAktif ? ' · ' + jenisAktif : '') + (ada ? ' · hanya yang tersedia' : '');
+  $('grid').innerHTML = view.length ? view.map(r => {
+    const ok = tersedia(r), img = urlGambar(r.gambar);
+    const stokTxt = ok
+      ? (STOK_RINGKAS || r.stok === '' || r.stok == null ? '<span class="badge ok">Tersedia</span>' : `<span class="badge ok">Stok ${Number(r.stok).toLocaleString('id-ID')}</span>`)
+      : '<span class="badge bad">Stok habis</span>';
+    return `<article class="item${ok ? '' : ' habis'}">
+      <div class="img">${img ? `<img src="${esc(img)}" alt="${esc(r.nama)}" loading="lazy" referrerpolicy="no-referrer" data-j="${esc(r.jenis)}">` : ikonJenis(r.jenis)}${r.jenis ? `<span class="jenis">${esc(r.jenis)}</span>` : ''}</div>
+      <div class="body">
+        ${r.id ? `<div class="id">${esc(r.id)}</div>` : ''}
+        <div class="nama">${esc(r.nama)}</div>
+        ${r.jual === '' || r.jual == null || isNaN(Number(r.jual)) ? '<div class="harga kosong">Harga: tanya toko</div>' : `<div class="harga">${rp(r.jual)}</div>`}
+        <div class="stok">${stokTxt}</div>
+      </div>
+    </article>`;
+  }).join('') : '<div class="empty" style="grid-column:1/-1">Tidak ada barang yang cocok.</div>';
+  // Foto gagal dimuat: ganti dengan ikon jenis
+  $('grid').querySelectorAll('img').forEach(im => im.addEventListener('error', () => { im.outerHTML = ikonJenis(im.dataset.j); }, {once: true}));
+}
+
+$('chips').addEventListener('click', e => { const b = e.target.closest('[data-j]'); if (b) { jenisAktif = b.dataset.j; render(); } });
+$('cari').addEventListener('input', render);
+$('urut').addEventListener('change', render);
+$('adaSaja').addEventListener('change', render);
+muat();
+setInterval(() => { if (!document.hidden) muat(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && updated && Date.now() - updated > 30000) muat(); });
+</script>
+</body>
+</html>

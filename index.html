@@ -151,9 +151,19 @@ dialog#barangDlg::backdrop{background:rgba(0,0,0,.65)}
 #barangForm .msg.err{color:var(--bad)}
 nav a.nav-install{color:var(--accent);font-weight:600}
 nav a.nav-install:hover{color:#111;background:var(--accent)}
-dialog#installDlg{border:0;border-radius:14px;padding:0;width:min(560px,94vw);background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.6)}
-dialog#installDlg::backdrop{background:rgba(0,0,0,.65)}
-#installDlg .dlg-body{padding:20px;display:grid;gap:14px}
+dialog#installDlg,dialog#shareDlg{border:0;border-radius:14px;padding:0;width:min(560px,94vw);background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+dialog#installDlg::backdrop,dialog#shareDlg::backdrop{background:rgba(0,0,0,.65)}
+#installDlg .dlg-body,#shareDlg .dlg-body{padding:20px;display:grid;gap:14px}
+#shareDlg h2{margin:0;font-size:19px}
+#shareDlg .share-opts{display:grid;gap:10px}
+#shareDlg label.cek{display:flex;flex-direction:row;color:var(--ink);align-items:flex-start;gap:8px;font-size:13px}
+#shareDlg label.cek input{width:16px;height:16px;margin-top:2px;flex:none;accent-color:var(--accent)}
+#shareDlg .share-link{display:flex;gap:8px}
+#shareDlg .share-link input{flex:1;min-width:0;font-size:13px}
+#shareDlg .dlg-actions{flex-wrap:wrap}
+a.btn{display:inline-flex;align-items:center;text-decoration:none;font:inherit;padding:8px 10px;border:1px solid #d4d4d8;border-radius:8px;background:#fff;color:var(--ink);font-weight:500;cursor:pointer}
+a.btn:hover{border-color:var(--accent);color:var(--accent-strong);background:var(--accent-soft)}
+#barangForm .grid .wide{grid-column:1/-1}
 .install-head{display:flex;gap:14px;align-items:center}
 .install-head img{border-radius:14px;flex:none}
 .install-head h2{margin:0 0 4px;font-size:19px}
@@ -248,6 +258,8 @@ dialog#serverDlg::backdrop{background:rgba(0,0,0,.65)}
     <a href="#keuangan">Keuangan</a>
     <a href="#hutang">Hutang</a>
     <a href="#barang">List Barang &amp; Stok</a>
+    <a href="katalog.html" target="_blank" rel="noopener" id="navKatalog">Katalog</a>
+    <a href="#" id="navShare">Bagikan katalog</a>
     <a href="#" id="navInstall" class="nav-install">⬇ Install aplikasi</a>
   </nav>
 </div></div>
@@ -343,6 +355,7 @@ dialog#serverDlg::backdrop{background:rgba(0,0,0,.65)}
         <label>Harga beli (Rp)<input name="beli" inputmode="numeric"></label>
         <label>Harga jual (Rp)<input name="jual" inputmode="numeric"></label>
         <label>Stok<input name="stok" type="number" min="0" value="0"></label>
+        <label>Link foto (opsional)<input name="gambar" type="url" placeholder="https://drive.google.com/file/d/…"></label>
         <button type="submit">Tambah ke spreadsheet</button>
       </form>
       <datalist id="jenisList"></datalist>
@@ -363,7 +376,9 @@ dialog#serverDlg::backdrop{background:rgba(0,0,0,.65)}
       <label>Stok<input name="stok" type="number" min="0"></label>
       <label>Status<select name="status"><option>Tersedia</option><option>Perlu pembelian ulang</option></select></label>
       <label>Best seller<input name="best" type="number" min="0"></label>
+      <label class="wide">Link foto (untuk Katalog)<input name="gambar" type="url" placeholder="https://drive.google.com/file/d/… atau link gambar .jpg/.png"></label>
     </div>
+    <p class="sub" style="margin:0;font-size:12px">Foto dari Google Drive: klik kanan file → Bagikan → ubah akses ke <b>Siapa saja yang memiliki link</b> → Salin link, lalu tempel di sini. Kosongkan untuk memakai ikon jenis barang.</p>
     <div id="barangDlgMsg" class="msg"></div>
     <div class="dlg-actions">
       <button type="button" class="ghost" id="barangHapus" style="color:var(--bad)">Hapus barang</button>
@@ -388,6 +403,26 @@ dialog#serverDlg::backdrop{background:rgba(0,0,0,.65)}
       <button type="submit" id="srvSave">Hubungkan</button>
     </div>
   </form>
+</dialog>
+<dialog id="shareDlg">
+  <div class="dlg-body">
+    <h2>Bagikan katalog</h2>
+    <p class="sub" style="margin:0">Siapa pun yang membuka link ini bisa melihat foto barang, harga jual, dan stok terbaru. Link ini <b>hanya untuk melihat</b>: tidak bisa mengubah data, dan tidak menampilkan harga beli atau keuangan.</p>
+    <div class="share-opts">
+      <label>Barang yang ditampilkan<select id="shSheet"><option value="">Semua (Sparepart &amp; Elektronik)</option><option value="sparepart">Sparepart saja</option><option value="elektronik">Elektronik saja</option></select></label>
+      <label class="cek"><input type="checkbox" id="shJumlah" checked> Tampilkan jumlah stok (kalau tidak dicentang, hanya "Tersedia" / "Stok habis")</label>
+      <label class="cek" id="shServerWrap" hidden><input type="checkbox" id="shServer"> Ambil data lewat server sinkron (pakai ini kalau spreadsheet tidak dibagikan lewat link)</label>
+    </div>
+    <div class="share-link"><input id="shLink" readonly aria-label="Link katalog"><button type="button" id="shCopy">Salin link</button></div>
+    <div id="shMsg" class="msg" role="status"></div>
+    <div class="dlg-actions">
+      <a class="btn ghost" id="shWa" target="_blank" rel="noopener">Kirim via WhatsApp</a>
+      <button type="button" class="ghost" id="shNative" hidden>Bagikan…</button>
+      <a class="btn ghost" id="shOpen" target="_blank" rel="noopener">Buka katalog</a>
+      <span class="spacer"></span>
+      <button type="button" class="ghost" id="shClose">Tutup</button>
+    </div>
+  </div>
 </dialog>
 <dialog id="installDlg">
   <div class="dlg-body">
@@ -635,7 +670,7 @@ $('importFile').addEventListener('change', async e => {
 });
 
 // Sorot menu sesuai bagian yang sedang dilihat
-const navLinks = [...document.querySelectorAll('nav a')];
+const navLinks = [...document.querySelectorAll('nav a[href^="#"]:not([href="#"])')];
 const io = new IntersectionObserver(entries => entries.forEach(en => {
   if (en.isIntersecting) navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + en.target.id));
 }), {rootMargin: '-40% 0px -55% 0px'});
@@ -676,7 +711,7 @@ function tableToRows(table) {
   return (table.rows || []).map(r => ({
     id: txt(r, 'ID item'), nama: txt(r, 'Nama item'), jenis: txt(r, 'Jenis'),
     beli: raw(r, 'Harga Beli'), jual: raw(r, 'Harga Jual'),
-    stok: raw(r, 'Stok'), status: txt(r, 'Status'), best: raw(r, 'Best Seller'),
+    stok: raw(r, 'Stok'), status: txt(r, 'Status'), best: raw(r, 'Best Seller'), gambar: txt(r, 'Gambar'),
   }));
 }
 
@@ -913,7 +948,7 @@ const bfSay = (t, err) => { $('barangDlgMsg').textContent = t; $('barangDlgMsg')
 function bukaEdit(r) {
   barangAktif = r;
   $('barangDlgInfo').textContent = 'Sheet ' + (SHEETS.find(sh => sh.key === r.sheet) || {}).label + ', baris ' + r.row;
-  ['id', 'nama', 'jenis'].forEach(f => bf[f].value = r[f] || '');
+  ['id', 'nama', 'jenis', 'gambar'].forEach(f => bf[f].value = r[f] || '');
   ['beli', 'jual'].forEach(f => bf[f].value = ribuan(r[f]));
   bf.stok.value = r.stok; bf.best.value = r.best;
   const st = bf.status;
@@ -930,7 +965,7 @@ bf.addEventListener('submit', async e => {
   e.preventDefault();
   const r = barangAktif; if (!r) return;
   const data = {};
-  ['id', 'nama', 'jenis'].forEach(f => { const v = bf[f].value.trim(); if (v !== (r[f] || '')) data[f] = v; });
+  ['id', 'nama', 'jenis', 'gambar'].forEach(f => { const v = bf[f].value.trim(); if (v !== (r[f] || '')) data[f] = v; });
   ['beli', 'jual', 'stok', 'best'].forEach(f => { const v = angka(bf[f].value); if (String(v) !== String(r[f] ?? '')) data[f] = v; });
   if (bf.status.value !== bf.status.dataset.awal) data.status = bf.status.value;
   if (!data.nama && 'nama' in data) return bfSay('Nama item wajib diisi.', true);
@@ -962,6 +997,7 @@ $('tambahForm').addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target, btn = f.querySelector('button[type=submit]');
   const data = {id: f.id.value.trim().toUpperCase() || idBerikutnya(f.jenis.value), nama: f.nama.value.trim(), jenis: f.jenis.value.trim(), beli: angka(f.beli.value), jual: angka(f.jual.value), stok: angka(f.stok.value)};
+  if (f.gambar.value.trim()) data.gambar = f.gambar.value.trim();
   if (!data.nama) return;
   btn.disabled = true;
   try {
@@ -1161,6 +1197,41 @@ $('navInstall').addEventListener('click', e => {
   $('installNow').hidden = !installEvt || isStandalone();
   $('installDlg').showModal();
 });
+// ===== Bagikan katalog (link hanya-lihat; tidak pernah memuat kode akses) =====
+function linkKatalog() {
+  const u = new URL('katalog.html', location.href);
+  u.hash = ''; u.search = '';
+  if ($('shSheet').value) u.searchParams.set('sheet', $('shSheet').value);
+  if (!$('shJumlah').checked) u.searchParams.set('stok', 'ringkas');
+  const c = serverCfg.get();
+  if (c && $('shServer').checked) u.searchParams.set('s', c.url);
+  return u.toString();
+}
+function updateShare() {
+  const link = linkKatalog();
+  $('shLink').value = link;
+  $('shOpen').href = link;
+  $('shWa').href = 'https://wa.me/?text=' + encodeURIComponent('Katalog Gatar Gear (harga & stok terbaru): ' + link);
+}
+$('navShare').addEventListener('click', e => {
+  e.preventDefault();
+  $('shServerWrap').hidden = !serverCfg.get();
+  $('shNative').hidden = !navigator.share;
+  $('shMsg').textContent = '';
+  updateShare();
+  $('shareDlg').showModal();
+});
+['shSheet', 'shJumlah', 'shServer'].forEach(id => $(id).addEventListener('change', updateShare));
+$('shCopy').addEventListener('click', async () => {
+  const link = $('shLink').value;
+  try { await navigator.clipboard.writeText(link); }
+  catch { $('shLink').select(); document.execCommand('copy'); }
+  $('shMsg').textContent = 'Link disalin. Tempel di WhatsApp, Instagram, atau status untuk dibagikan.'; $('shMsg').className = 'msg';
+});
+$('shLink').addEventListener('focus', e => e.target.select());
+$('shNative').addEventListener('click', () => navigator.share({title: 'Katalog Gatar Gear', text: 'Harga & stok terbaru Gatar Gear', url: $('shLink').value}).catch(() => {}));
+$('shClose').addEventListener('click', () => $('shareDlg').close());
+
 $('installClose').addEventListener('click', () => $('installDlg').close());
 $('installNow').addEventListener('click', async () => {
   if (!installEvt) return;

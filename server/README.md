@@ -51,5 +51,7 @@ Pemasangan cukup sekali. Sebaiknya lakukan dari laptop, karena editor Apps Scrip
 - Perubahan dari perangkat lain muncul dalam sekitar 15 detik.
 - Kalau kode di Apps Script diubah, buat versi deploy baru (**Kelola deployment → Edit → Versi: Baru**) supaya link server tetap sama.
 - Data keuangan bisa dilihat dan diedit langsung di tab *Transaksi* dan *Hutang* pada spreadsheet server. Jangan ubah kolom `id` dan baris judul.
-- Di spreadsheet "Gatar Gear - Product", jangan ganti nama baris judul (ID item, Nama item, Jenis, Harga Beli, Harga Jual, Stok, Status, Best Seller): server mencari kolom berdasarkan judul itu.
+- Di spreadsheet "Gatar Gear - Product", jangan ganti nama baris judul (ID item, Nama item, Jenis, Harga Beli, Harga Jual, Stok, Status, Best Seller, Gambar): server mencari kolom berdasarkan judul itu.
 - Saat stok diubah dari website, kolom Status ikut diisi otomatis: stok 0 → "Perlu pembelian ulang", stok > 0 → "Tersedia".
+- Katalog publik (`katalog.html`): link katalog yang memakai server hanya bisa memanggil aksi `katalog`, yang tidak butuh kode akses dan hanya mengirim ID, nama, jenis, harga jual, stok, status, dan link foto. Harga beli, keuangan, dan hutang tidak pernah ikut terkirim.
+- Kolom **Gambar** (kolom I) berisi link foto barang untuk katalog. Link Google Drive bisa dipakai asal file foto dibagikan "Siapa saja yang memiliki link".
