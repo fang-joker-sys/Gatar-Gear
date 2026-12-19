@@ -119,6 +119,17 @@ button:disabled{opacity:.5;cursor:default}
 .card .err{color:var(--bad)}
 .note{background:var(--panel-2);border:1px solid var(--panel-line);border-left:3px solid var(--accent);color:var(--text);border-radius:10px;padding:10px 14px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .note .spacer{flex:1}
+.buku .filters{margin-bottom:12px}
+.buku .kpis{margin:10px 0 16px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.buku .head{margin-top:18px}
+.buku-dua{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px}
+.buku tr.sub-row td{color:var(--muted)}
+.buku tr.tot-row td{border-top:2px solid var(--accent)}
+.buku tr.aktif td{background:rgba(249,115,22,.12)}
+.buku td.neg{color:#dc2626}
+#bukuPdf,#bukuXlsx{font-weight:700}
+.onl-kode{display:inline-block;font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;font-size:13px;letter-spacing:.04em;padding:2px 7px;border-radius:6px;background:#2a1a0e;border:1px dashed var(--accent);color:#fdba74;margin-right:4px}
+#onlCari{flex:1 1 220px;min-width:180px}
 .onl-sambung{display:block;margin-bottom:14px;line-height:1.55}.onl-sambung[hidden]{display:none}
 #storageText{flex:1 1 380px}
 .note button.ghost{background:transparent;color:var(--text);border-color:var(--panel-line)}
@@ -497,6 +508,7 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
     <a href="#ringkasan">Ringkasan</a>
     <a href="#keuangan">Keuangan</a>
     <a href="#hutang">Hutang</a>
+    <a href="#buku">Pembukuan</a>
     <a href="#barang">List Barang &amp; Stok</a>
     <a href="#foto">Foto barang</a>
     <a href="katalog.html" target="_blank" rel="noopener" id="navKatalog">Katalog</a>
@@ -679,6 +691,7 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
     <div class="filters">
       <input type="month" id="onlBulan" aria-label="Bulan">
       <select id="onlStatus" aria-label="Status"><option value="">Semua status</option><option value="perlu" selected>Perlu dicek</option><option>Belum bayar</option><option>Menunggu verifikasi</option><option>Perlu dicek penjual</option><option>Lunas</option><option>Kedaluwarsa</option><option>Ditolak</option><option>Batal</option></select>
+      <input type="search" id="onlCari" placeholder="Cari kode bayar (Q-/B-/M-/T-…), nama, WA" aria-label="Cari pemasukan online">
       <select id="onlMetode" aria-label="Metode"><option value="">Semua metode</option><option>QRIS</option><option>BRI</option><option>Mandiri</option><option>Tunai</option><option>Lainnya</option></select>
       <span class="sub" id="onlInfo"></span>
       <span class="spacer"></span>
@@ -779,6 +792,33 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
   </section>
 </main>
 </div>
+<div id="viewBuku" hidden>
+<div class="hero"><div class="in">
+  <h1>Pembukuan</h1>
+  <p>Laporan bulanan dari data <a href="#keuangan">Keuangan</a> (pendapatan &amp; pengeluaran) dan <a href="#hutang">Hutang</a>. Pemasukan online yang ditandai <b>Lunas</b> otomatis ikut tercatat. Unduh sebagai <b>PDF</b> atau <b>Excel</b> untuk arsip tiap bulan.</p>
+</div></div>
+<main>
+  <section class="block card buku">
+    <div class="filters">
+      <label style="display:flex;gap:8px;align-items:center">Bulan<input type="month" id="bukuBulan"></label>
+      <span class="spacer"></span>
+      <button type="button" id="bukuPdf">⬇ PDF</button>
+      <button type="button" id="bukuXlsx">⬇ Excel</button>
+    </div>
+    <div id="bukuMsg" class="msg" role="status"></div>
+    <div class="kpis" id="bukuKpi"></div>
+    <div class="head"><h2>Buku kas</h2><span class="spacer"></span><span class="sub" id="bukuInfo"></span></div>
+    <div class="tablewrap" id="bukuKas"></div>
+    <div class="buku-dua">
+      <div><div class="head"><h2>Sumber pendapatan</h2></div><div class="tablewrap" id="bukuSumber"></div></div>
+      <div><div class="head"><h2 id="bukuRekapJudul">Rekap tahun</h2></div><div class="tablewrap" id="bukuRekap"></div></div>
+    </div>
+    <div class="head"><h2>Hutang</h2></div>
+    <div class="tablewrap" id="bukuHutang"></div>
+  </section>
+</main>
+</div>
+
 <div id="viewVoucher" hidden>
 <div class="hero"><div class="in">
   <h1>Voucher</h1>
@@ -932,10 +972,11 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
 </dialog>
 <footer>Gatar Gear · List item barang toko</footer>
 
-<script src="ikon.js?v=20261219s"></script>
-<script src="lokasi.js?v=20261219s"></script>
-<script src="mirip.js?v=20261219s"></script>
-<script src="keatas.js?v=20261219s"></script>
+<script src="ikon.js?v=20261219t"></script>
+<script src="lokasi.js?v=20261219t"></script>
+<script src="mirip.js?v=20261219t"></script>
+<script src="keatas.js?v=20261219t"></script>
+<script src="pembukuan.js?v=20261219t" defer></script>
 <script>
 const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1098,6 +1139,7 @@ function render() {
         <button class="ghost small" data-act="hutang-del" data-id="${esc(h.id)}">Hapus</button>
       </td></tr>`; }).join('')}
   </table>` : '<div class="empty">Belum ada data hutang.</div>';
+  if (window.renderBuku) renderBuku();
 }
 
 async function write(fn, okMsg) {
@@ -1685,7 +1727,7 @@ $('sheetCari').addEventListener('input', renderSheet);
 
 // Pindah tampilan: #barang = List Barang, selain itu = dashboard
 function route() {
-  const barang = location.hash === '#barang', foto = location.hash === '#foto', lokasi = location.hash === '#lokasi', request = location.hash === '#request', aset = location.hash === '#aset', online = location.hash === '#online', ongkir = location.hash === '#ongkir', voucher = location.hash === '#voucher';
+  const barang = location.hash === '#barang', foto = location.hash === '#foto', lokasi = location.hash === '#lokasi', request = location.hash === '#request', aset = location.hash === '#aset', online = location.hash === '#online', buku = location.hash === '#buku', ongkir = location.hash === '#ongkir', voucher = location.hash === '#voucher';
   $('viewBarang').hidden = !barang;
   $('viewFoto').hidden = !foto;
   $('viewLokasi').hidden = !lokasi;
@@ -1694,7 +1736,13 @@ function route() {
   $('viewOnline').hidden = !online;
   $('viewOngkir').hidden = !ongkir;
   $('viewVoucher').hidden = !voucher;
-  $('viewDashboard').hidden = barang || foto || lokasi || request || aset || online || ongkir || voucher;
+  $('viewBuku').hidden = !buku;
+  $('viewDashboard').hidden = barang || foto || lokasi || request || aset || online || ongkir || voucher || buku;
+  if (buku) {
+    navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#buku'));
+    window.scrollTo(0, 0);
+    if (window.renderBuku) renderBuku();
+  }
   if (voucher) {
     navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#voucher'));
     window.scrollTo(0, 0);
@@ -2194,6 +2242,7 @@ function renderOnline() {
     : 'Gagal membaca pemasukan online: ' + esc(onlGagal);
   if (!onlData) { $('onlList').innerHTML = bisa && !onlGagal ? '<div class="empty">Memuat…</div>' : ''; $('onlKpi').innerHTML = ''; $('onlInfo').textContent = ''; return; }
   const bulan = $('onlBulan').value, st = $('onlStatus').value, mt = $('onlMetode').value;
+  const cari = $('onlCari').value.trim().toUpperCase().replace(/\s+/g, ' ');
   const bln = w => { const d = new Date(w); return isNaN(d) ? '' : d.getFullYear() + '-' + pad(d.getMonth() + 1); };
   const diBulan = onlData.filter(r => bln(r.waktu) === bulan || (st === 'perlu' && ONL_PERLU(r)));
   const lunas = onlData.filter(r => r.status === 'Lunas' && bln(r.waktu) === bulan);
@@ -2202,7 +2251,10 @@ function renderOnline() {
   $('onlKpi').innerHTML = `<div><small>Lunas bulan ini</small><b>${rp(sum(lunas.map(r => r.jumlah)))}</b></div>
     <div><small>QRIS</small><b>${rp(per('QRIS'))}</b></div><div><small>Transfer BRI</small><b>${rp(per('BRI'))}</b></div><div><small>Transfer Mandiri</small><b>${rp(per('Mandiri'))}</b></div>
     <div class="${nCek ? 'perlu' : ''}"><small>Bukti perlu dicek</small><b>${nCek}</b></div><div class="${nBaru ? 'perlu' : ''}"><small>Pesanan belum bayar</small><b>${nBaru}</b></div>${nOng ? `<div class="perlu"><small>Ongkir perlu dicek</small><b>${nOng}</b></div>` : ''}`;
-  const rows = diBulan.filter(r => (!st || (st === 'perlu' ? ONL_PERLU(r) : r.status === st)) && (!mt || r.metode === mt))
+  const cocok = r => [r.no, r.nama, r.wa, r.rincian, r.catatan].some(v => String(v || '').toUpperCase().includes(cari)) || (cari.replace(/\D/g, '').length >= 6 && String(r.wa || '').replace(/\D/g, '').includes(cari.replace(/\D/g, '')));
+  // Mencari kode bayar: semua bulan & semua status
+  const rows = (cari ? onlData.filter(cocok) : diBulan.filter(r => (!st || (st === 'perlu' ? ONL_PERLU(r) : r.status === st))))
+    .filter(r => !mt || r.metode === mt)
     .sort((a, b) => (b.status === 'Menunggu verifikasi') - (a.status === 'Menunggu verifikasi') || String(b.waktu).localeCompare(String(a.waktu)));
   $('onlInfo').textContent = rows.length + ' data · total ' + rp(sum(rows.map(r => r.jumlah)));
   const tagSt = {'Lunas': 'ok', 'Menunggu verifikasi': 'warn', 'Perlu dicek penjual': 'warn', 'Belum bayar': '', 'Kedaluwarsa': 'bad', 'Ditolak': 'bad', 'Batal': 'bad'};
@@ -2212,7 +2264,7 @@ function renderOnline() {
       const wa = waNomor(r.wa), sapa = 'Halo' + (r.nama ? ' ' + r.nama : '') + ', ini Gatar Gear. ';
       const pesanWa = r.status === 'Lunas' ? sapa + 'Pembayaran ' + rp(r.jumlah) + (r.no ? ' untuk pesanan ' + r.no : '') + ' sudah kami terima. Terima kasih!' : sapa + (r.no ? 'Terkait pesanan ' + r.no + ', ' : '') ;
       return `<div class="onl-it${ONL_PERLU(r) ? ' perlu' : ''}">
-        <div><div class="judul">${esc(r.nama || 'Tanpa nama')} <span class="tag mtd">${esc(r.metode)}</span> <span class="tag ${tagSt[r.status] || ''}">${esc(r.status)}</span></div>
+        <div><div class="judul">${r.no ? `<span class="onl-kode" title="Kode pembayaran">${esc(r.no)}</span> ` : ''}${esc(r.nama || 'Tanpa nama')} <span class="tag mtd">${esc(r.metode)}</span> <span class="tag ${tagSt[r.status] || ''}">${esc(r.status)}</span></div>
           <div class="meta">${esc(waktuReq(r.waktu))}${r.no ? ' · ' + esc(r.no) : ''}${r.wa ? ' · ' + esc(r.wa) : ''} · ${esc(r.sumber || '')}${r.status === 'Belum bayar' && r.kadaluarsa ? ' · batas bayar ' + esc(waktuReq(r.kadaluarsa)) : ''}${r.kode_unik ? ' · kode unik ' + esc(r.kode_unik) : ''}${r.voucher ? ' · voucher ' + esc(r.voucher) + (r.potongan_voucher ? ' −' + rp(r.potongan_voucher) : '') : ''}${r.ongkir_final !== '' && r.ongkir_final != null ? ' · ongkir final ' + rp(r.ongkir_final) : ''}${r.induk ? ' · selisih dari ' + esc(r.induk) : ''}</div></div>
         <div class="jml">${rp(r.jumlah)}</div>
         ${r.rincian || r.catatan ? `<details><summary>Rincian${r.catatan ? ' & catatan' : ''}</summary><pre>${esc([r.rincian, r.catatan && 'Catatan: ' + r.catatan].filter(Boolean).join('\n'))}</pre></details>` : ''}
@@ -2271,6 +2323,7 @@ async function ubahOnline(id, data, pesanOk) {
   } catch (err) { onlSay('Gagal menyimpan: ' + (err.message || err), true); renderOnline(); }
 }
 ['onlBulan', 'onlStatus', 'onlMetode'].forEach(id => $(id).addEventListener('change', renderOnline));
+$('onlCari').addEventListener('input', renderOnline);
 $('onlReload').addEventListener('click', () => muatOnline(true));
 $('onlNotif').addEventListener('click', async () => {
   const h = await Notification.requestPermission();

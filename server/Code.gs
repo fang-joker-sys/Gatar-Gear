@@ -593,7 +593,7 @@ function catatPesanan(req) {
   if (req.hp) return {};
   batasPublik('psn', 20);
   const no = potongTeks(req.no, 30), nama = potongTeks(req.nama, 60), wa = potongTeks(req.wa, 20);
-  if (!/^GG-[\w-]{4,26}$/.test(no)) throw new Error('Nomor pesanan tidak valid.');
+  if (!POLA_NO.test(no)) throw new Error('Nomor pesanan tidak valid.');
   if (nama.length < 2 || digitWa(wa).length < 9) throw new Error('Nama dan nomor WhatsApp wajib diisi.');
   const metode = METODE_BAYAR.indexOf(req.metode) >= 0 ? req.metode : 'Lainnya';
   const jumlah = Math.max(0, Math.min(1e9, Math.round(Number(req.jumlah) || 0)));
@@ -657,7 +657,7 @@ function konfirmasiBayar(req) {
 // Harga barang selalu diambil dari spreadsheet produk, angka dari browser tidak dipakai.
 const ONGKIR_BAWAAN = {
   menitBayar: 30,           // batas waktu bayar pesanan (menit)
-  kodeUnik: true,           // tambah Rp1-99 supaya pembayaran mudah dicocokkan
+  kodeUnik: false,          // tambah Rp1-99 (opsional); pencocokan utama memakai kode pembayaran Q/B/M/T
   toko: {lat: -5.1050284, lng: 105.6593502},
   lokal: {aktif: true, nama: 'Kurir lokal / ojek online', minimal: 10000, kmMinimal: 4, perKm: 2500, maksKm: 40, faktorJalan: 1.35, pembulatan: 1000},
   ekspedisi: {aktif: true, nama: 'Ekspedisi reguler (JNE / J&T / SiCepat)', beratMin: 1, pembulatan: 500, zona: [
@@ -701,7 +701,7 @@ function rapikanOngkir(c) {
     nama: potongTeks(z.nama, 60) || 'Zona ' + (i + 1), perKg: Math.round(angkaOk(z.perKg, 0, 1e7, 0)), hari: potongTeks(z.hari, 12), aktif: z.aktif !== false,
   })).filter(z => z.nama);
   return {
-    menitBayar: Math.round(angkaOk(c.menitBayar, 5, 1440, B.menitBayar)), kodeUnik: c.kodeUnik !== false,
+    menitBayar: Math.round(angkaOk(c.menitBayar, 5, 1440, B.menitBayar)), kodeUnik: c.kodeUnik === undefined ? B.kodeUnik : c.kodeUnik !== false,
     toko: {lat: angkaOk(T.lat, -90, 90, B.toko.lat), lng: angkaOk(T.lng, -180, 180, B.toko.lng)},
     lokal: {aktif: L.aktif !== false, nama: potongTeks(L.nama, 60) || B.lokal.nama, minimal: Math.round(angkaOk(L.minimal, 0, 1e7, B.lokal.minimal)),
       kmMinimal: angkaOk(L.kmMinimal, 0, 500, B.lokal.kmMinimal), perKm: Math.round(angkaOk(L.perKm, 0, 1e6, B.lokal.perKm)),
@@ -1044,10 +1044,14 @@ function lihatTagihan(req) {
     rincian: String(o.rincian || ''), induk: o.induk || '', kadaluarsa: o.kadaluarsa instanceof Date ? o.kadaluarsa.toISOString() : ''};
 }
 
-function nomorPesananServer(sh) {
+// Kode pembayaran = nomor pesanan dengan awalan metode: Q (QRIS), B (BRI), M (Mandiri), T (Tunai).
+// Pembeli menulisnya di berita transfer / menyebutnya saat kirim bukti, penjual mencocokkan di Pemasukan online.
+const AWALAN_METODE = {QRIS: 'Q', BRI: 'B', Mandiri: 'M', Tunai: 'T'};
+const POLA_NO = /^(GG|Q|B|M|T)-[\w-]{4,26}$/;
+function nomorPesananServer(sh, metode) {
   const tz = Session.getScriptTimeZone(), now = new Date();
   for (let i = 0; i < 20; i++) {
-    const no = 'GG-' + Utilities.formatDate(now, tz, 'ddMM-HHmm') + '-' + Math.random().toString(36).slice(2, 5).toUpperCase().replace(/[^A-Z0-9]/g, 'X');
+    const no = (AWALAN_METODE[metode] || 'GG') + '-' + Utilities.formatDate(now, tz, 'ddMM-HHmm') + '-' + Math.random().toString(36).slice(2, 5).toUpperCase().replace(/[^A-Z0-9]/g, 'X');
     if (barisBayar(sh, 'no', no) < 0) return no;
   }
   throw new Error('Gagal membuat nomor pesanan, coba lagi.');
@@ -1084,7 +1088,7 @@ function buatPesanan(req) {
     kedaluwarsakan(sh);
     const h = hitungPesanan(req, false);
     if (h.voucherError) throw new Error('Voucher: ' + h.voucherError);
-    const no = nomorPesananServer(sh);
+    const no = nomorPesananServer(sh, metode);
     const tunai = metode === 'Tunai';
     const kode = !h.perluCek && !tunai && c.kodeUnik ? pilihKodeUnik(sh, h.total) : 0;
     const total = h.total + kode;
@@ -1116,7 +1120,8 @@ function statusPesanan(req) {
   if (r < 0) throw new Error('Pesanan tidak ditemukan.');
   const o = bacaBaris(sh, r);
   if (digitWa(o.wa).slice(-6) !== digitWa(wa).slice(-6)) throw new Error('Pesanan tidak ditemukan.');
-  return {no: o.no, status: o.status, total: Number(o.jumlah) || 0, kadaluarsa: o.kadaluarsa instanceof Date ? o.kadaluarsa.toISOString() : ''};
+  return {no: o.no, status: o.status, total: Number(o.jumlah) || 0, metode: o.metode, nama: o.nama, bukti: !!o.bukti,
+    kadaluarsa: o.kadaluarsa instanceof Date ? o.kadaluarsa.toISOString() : '', diubah: o.diubah instanceof Date ? o.diubah.toISOString() : ''};
 }
 // Pesanan "Belum bayar" yang lewat batas waktu menjadi "Kedaluwarsa"
 function kedaluwarsakan(sh) {
