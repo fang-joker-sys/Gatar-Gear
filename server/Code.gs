@@ -116,6 +116,7 @@ function tangani(req) {
       else if (aksi === 'bayar-tambah') { tambahBayarManual(req.data || {}); naikkanVersi(); return keluar({ok: true, data: bacaBayar()}); }
       else if (aksi === 'bayar-hapus') { hapusBayar(req.id); naikkanVersi(); return keluar({ok: true, data: bacaBayar()}); }
       else if (aksi === 'aset-simpan') { const url = simpanAset(req.jenis, req.data, req.mime); return keluar({ok: true, url: url, data: bacaAset()}); }
+      else if (aksi === 'server-umum') { return keluar({ok: true, server: aturServerUmum(req.url)}); }
       else if (aksi === 'aset-hapus') { hapusAset(req.jenis); return keluar({ok: true, data: bacaAset()}); }
       else if (aksi === 'ongkir-simpan') { return keluar({ok: true, data: simpanOngkir(req.data || {})}); }
       else if (aksi === 'ongkir-final') { const hasil = ongkirFinal(req.id, req.ongkir); naikkanVersi(); return keluar({ok: true, hasil: hasil, data: bacaBayar()}); }
@@ -489,6 +490,19 @@ function simpanAset(jenis, data, mime) {
   const lama = fileFoto(idDrive(sh.getRange(r, 2).getValue()));
   sh.getRange(r, 2, 1, 2).setValues([[url, new Date()]]);
   if (lama && lama.getId() !== file.getId()) lama.setTrashed(true);
+  return url;
+}
+
+// Alamat server (/exec) ditulis ke tab Pengaturan (kunci "server") supaya katalog di
+// gatargear.web.id/katalog otomatis tersambung: checkout tercatat di Pemasukan Online.
+// URL /exec memang boleh dibagikan; kode akses TIDAK pernah ditulis di sini.
+function aturServerUmum(url) {
+  url = String(url || '').trim();
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) throw new Error('URL server tidak valid.');
+  const sh = sheetPengaturan();
+  let r = barisPengaturan(sh, 'server');
+  if (!r) { r = sh.getLastRow() + 1; sh.getRange(r, 1).setValue('server'); }
+  sh.getRange(r, 2, 1, 2).setValues([[url, new Date()]]);
   return url;
 }
 
