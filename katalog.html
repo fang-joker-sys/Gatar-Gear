@@ -101,42 +101,55 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
 @keyframes gePetir{0%,80%,100%{opacity:.9}82%{opacity:.15}84%{opacity:1}86%{opacity:.3}88%{opacity:1}}
 @keyframes gePetirKilat{0%,81%,89%,100%{opacity:0}84%{opacity:1}86%{opacity:.2}88%{opacity:.8}}
 @media (prefers-reduced-motion:reduce){.gg-duo .petir .inti,.gg-duo .bn-ge::after{animation:none}}
-/* Banner hidup: roda berputar & logo listrik menyala */
-.gg-duo .roda-wrap{position:relative;width:100%;max-width:640px;animation:bnMasuk .9s cubic-bezier(.2,.8,.2,1) both}
+/* Banner hidup: diputar 10 detik saat halaman awal dibuka (atau logo ditekan), lalu memudar kembali ke banner asli */
+.gg-duo .roda-wrap{position:relative;width:100%;max-width:640px}
 .gg-duo .roda-wrap img{max-width:none}
-.gg-duo .roda{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;animation:bnGoyang 1.6s ease-in-out 5}
+.gg-duo .roda,.gg-duo .ge-fx{opacity:0;pointer-events:none}
+.gg-duo.main .roda,.gg-duo.main .ge-fx{animation:bnPudar 10s ease both}
+.gg-duo.main .roda-wrap{animation:bnMasuk .9s cubic-bezier(.2,.8,.2,1) both}
+.gg-duo .roda{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.gg-duo.main .roda g.goyang{animation:bnGoyang 1.6s ease-in-out infinite}
 .gg-duo .roda .ban{fill:none;stroke:#fff;stroke-width:9;stroke-dasharray:26 34;stroke-linecap:round;opacity:.55}
 .gg-duo .roda .kilau{fill:none;stroke:#fff7ed;stroke-width:12;stroke-dasharray:140 930;stroke-linecap:round;opacity:.9;filter:drop-shadow(0 0 6px #fff)}
 .gg-duo .roda .jari{stroke:#fff;stroke-width:7;stroke-linecap:round;opacity:.42}
 .gg-duo .roda .as{fill:#fff;opacity:.85}
-.gg-duo .roda .putar{transform-box:fill-box;transform-origin:center;animation:rodaPutar 1.1s linear 6,rodaHenti 1.6s cubic-bezier(.2,.7,.3,1) 6.6s 1}
-.gg-duo .roda .putar.lambat{animation:rodaPutar 2.2s linear 3,rodaHenti 1.6s cubic-bezier(.2,.7,.3,1) 6.6s 1}
-.gg-duo .roda .angin line{stroke:#fff;stroke-width:7;stroke-linecap:round;opacity:0;animation:rodaAngin 1.1s linear 6}
-.gg-duo .roda .angin line:nth-child(2){animation-delay:.35s}
-.gg-duo .roda .angin line:nth-child(3){animation-delay:.7s}
-.gg-duo .roda .angin line:nth-child(4){animation-delay:.2s}
-.gg-duo.selesai *,.gg-duo.selesai *::before,.gg-duo.selesai *::after{animation:none!important}
+.gg-duo .roda .putar{transform-box:fill-box;transform-origin:center}
+.gg-duo.main .roda .putar{animation:rodaPutar 1.1s linear infinite}
+.gg-duo.main .roda .putar.lambat{animation-duration:2.2s}
+.gg-duo .roda .angin line{stroke:#fff;stroke-width:7;stroke-linecap:round;opacity:0}
+.gg-duo.main .roda .angin line{animation:rodaAngin 1.1s linear infinite}
+.gg-duo.main .roda .angin line:nth-child(2){animation-delay:.35s}
+.gg-duo.main .roda .angin line:nth-child(3){animation-delay:.7s}
+.gg-duo.main .roda .angin line:nth-child(4){animation-delay:.2s}
+.gg-duo:not(.main) .petir .inti,.gg-duo:not(.main) .bn-ge::after{animation:none}
+@keyframes bnPudar{0%{opacity:0}5%{opacity:1}85%{opacity:1}100%{opacity:0}}
 @keyframes rodaPutar{to{transform:rotate(360deg)}}
-@keyframes rodaHenti{to{transform:rotate(360deg)}}
-@keyframes rodaAngin{0%{transform:translateX(60px);opacity:0}25%{opacity:.75}100%{transform:translateX(-90px);opacity:0}}
+@keyframes rodaAngin{0%{transform:translateX(-70px);opacity:0}30%{opacity:.75}100%{transform:translateX(45px);opacity:0}}
 @keyframes bnGoyang{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 @keyframes bnMasuk{from{transform:translateX(-60px);opacity:0}to{transform:none;opacity:1}}
-.gg-duo .ge-logo{position:relative;display:block;width:92%;max-width:340px;animation:geNyala 3.2s 2}
-.gg-duo .ge-logo img{display:block;width:100%;max-width:none;filter:none}
-.gg-duo .ge-logo .baut{position:absolute;inset:0;filter:drop-shadow(0 0 4px #fde047) drop-shadow(0 0 10px #facc15);opacity:0;animation:geBaut 3.2s 2}
-.gg-duo .ge-logo .baut::before,.gg-duo .ge-logo::after{content:"";position:absolute;inset:0;-webkit-mask:url(brand/gatar-elektronic.png) 0 0/100% 100% no-repeat;mask:url(brand/gatar-elektronic.png) 0 0/100% 100% no-repeat}
-.gg-duo .ge-logo .baut::before{clip-path:inset(10% 41% 28% 32%);background:linear-gradient(180deg,#fffbe6,#fde047 60%,#f59e0b)}
-.gg-duo .ge-logo::after{background:linear-gradient(105deg,transparent 40%,rgba(186,230,253,.95) 50%,transparent 60%) -150% 0/250% 100% no-repeat;animation:geSapu 3.2s ease-in-out 2;pointer-events:none}
-.gg-duo .ge-logo .percik{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
-.gg-duo .ge-logo .percik polyline{fill:none;stroke:#fef9c3;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 0 3px #facc15);opacity:0;animation:gePercik 3.2s 2}
-.gg-duo .ge-logo .percik polyline:nth-child(2){animation-delay:.12s}
-.gg-duo .ge-logo .percik polyline:nth-child(3){animation-delay:1.7s}
-.gg-duo .ge-logo .percik polyline:nth-child(4){animation-delay:1.82s}
-@keyframes geNyala{0%,100%{filter:drop-shadow(0 0 3px rgba(125,211,252,.55)) drop-shadow(0 2px 6px rgba(0,0,0,.25))}8%{filter:drop-shadow(0 0 10px rgba(125,211,252,1)) drop-shadow(0 0 22px rgba(56,189,248,.8))}11%{filter:drop-shadow(0 0 2px rgba(125,211,252,.3))}14%{filter:drop-shadow(0 0 12px rgba(186,230,253,1)) drop-shadow(0 0 26px rgba(56,189,248,.9))}30%{filter:drop-shadow(0 0 5px rgba(125,211,252,.7)) drop-shadow(0 2px 6px rgba(0,0,0,.25))}55%{filter:drop-shadow(0 0 4px rgba(125,211,252,.6))}58%{filter:drop-shadow(0 0 11px rgba(186,230,253,1)) drop-shadow(0 0 22px rgba(56,189,248,.8))}64%{filter:drop-shadow(0 0 4px rgba(125,211,252,.6))}}
+.gg-duo .ge-logo{position:relative;display:block;width:92%;max-width:340px}
+.gg-duo .ge-logo img{display:block;width:100%;max-width:none}
+.gg-duo .ge-fx{position:absolute;inset:0}
+.gg-duo .ge-fx .sinar,.gg-duo .ge-fx .baut{position:absolute;inset:0}
+.gg-duo .ge-fx .sinar::before,.gg-duo .ge-fx .baut::before,.gg-duo .ge-fx::after{content:"";position:absolute;inset:0;-webkit-mask:url(brand/gatar-elektronic.png) 0 0/100% 100% no-repeat;mask:url(brand/gatar-elektronic.png) 0 0/100% 100% no-repeat}
+.gg-duo .ge-fx .sinar::before{background:#fff}
+.gg-duo .ge-fx .baut{filter:drop-shadow(0 0 4px #fde047) drop-shadow(0 0 10px #facc15);opacity:0}
+.gg-duo .ge-fx .baut::before{clip-path:inset(10% 41% 28% 32%);background:linear-gradient(180deg,#fffbe6,#fde047 60%,#f59e0b)}
+.gg-duo .ge-fx::after{background:linear-gradient(105deg,transparent 40%,rgba(186,230,253,.95) 50%,transparent 60%) -150% 0/250% 100% no-repeat}
+.gg-duo .ge-fx .percik{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.gg-duo .ge-fx .percik polyline{fill:none;stroke:#fef9c3;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 0 3px #facc15);opacity:0}
+.gg-duo.main .ge-fx .sinar{animation:geNyala 3.2s infinite}
+.gg-duo.main .ge-fx .baut{animation:geBaut 3.2s infinite}
+.gg-duo.main .ge-fx::after{animation:geSapu 3.2s ease-in-out infinite}
+.gg-duo.main .ge-fx .percik polyline{animation:gePercik 3.2s infinite}
+.gg-duo.main .ge-fx .percik polyline:nth-child(2){animation-delay:.12s}
+.gg-duo.main .ge-fx .percik polyline:nth-child(3){animation-delay:1.7s}
+.gg-duo.main .ge-fx .percik polyline:nth-child(4){animation-delay:1.82s}
+@keyframes geNyala{0%,100%{filter:drop-shadow(0 0 3px rgba(125,211,252,.55))}8%{filter:drop-shadow(0 0 10px rgba(125,211,252,1)) drop-shadow(0 0 22px rgba(56,189,248,.8))}11%{filter:drop-shadow(0 0 2px rgba(125,211,252,.3))}14%{filter:drop-shadow(0 0 12px rgba(186,230,253,1)) drop-shadow(0 0 26px rgba(56,189,248,.9))}30%{filter:drop-shadow(0 0 5px rgba(125,211,252,.7))}55%{filter:drop-shadow(0 0 4px rgba(125,211,252,.6))}58%{filter:drop-shadow(0 0 11px rgba(186,230,253,1)) drop-shadow(0 0 22px rgba(56,189,248,.8))}64%{filter:drop-shadow(0 0 4px rgba(125,211,252,.6))}}
 @keyframes geBaut{0%,4%{opacity:0}6%{opacity:1}9%{opacity:.15}12%{opacity:1}40%{opacity:.9}50%{opacity:.2}56%{opacity:1}59%{opacity:.3}62%{opacity:1}90%{opacity:.85}100%{opacity:0}}
 @keyframes geSapu{0%,15%{background-position:-150% 0}55%,100%{background-position:250% 0}}
 @keyframes gePercik{0%,5%{opacity:0}7%{opacity:1}10%{opacity:0}13%{opacity:1}16%,100%{opacity:0}}
-@media (prefers-reduced-motion:reduce){.gg-duo .roda-wrap,.gg-duo .roda,.gg-duo .roda .putar,.gg-duo .ge-logo,.gg-duo .ge-logo::after,.gg-duo .ge-logo .baut,.gg-duo .ge-logo .percik polyline{animation:none}.gg-duo .roda .angin,.gg-duo .ge-logo::after,.gg-duo .ge-logo .percik{display:none}}
+@media (prefers-reduced-motion:reduce){.gg-duo.main *,.gg-duo.main *::before,.gg-duo.main *::after{animation:none!important}}
 @media (max-width:640px){.gg-duo .bn-gg{padding-right:8px}.gg-duo .bn-ge{margin-left:-18px;padding:8px 6px 8px 26px;clip-path:polygon(30px 0,100% 0,100% 100%,4px 100%,24px 52%,12px 45%)}
   .gg-duo .petir{left:calc(70% - 18px);width:36px}.gg-duo .ge-isi p,.gg-duo .ge-isi ul{display:none}.gg-duo .ge-logo{width:96%}}
 .hero{max-width:1400px;margin:auto;padding:22px 20px 6px}
@@ -219,7 +232,7 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
   </div>
 </div></header>
 
-<div class="gg-banner gg-duo"><div class="bn"><div class="bn-gg"><div class="roda-wrap"><picture><source type="image/webp" srcset="brand/banner-900.webp 980w, brand/banner.webp 1691w" sizes="(max-width:640px) 70vw, 640px"><img src="brand/banner.jpg" srcset="brand/banner-900.jpg 980w, brand/banner.jpg 1691w" sizes="(max-width:640px) 70vw, 640px" width="1691" height="672" alt="Gatar Gear &amp; Sparepart" fetchpriority="high"></picture><svg class="roda" viewBox="0 0 1691 672" aria-hidden="true"><g class="angin"><line x1="30" y1="300" x2="110" y2="300"/><line x1="10" y1="370" x2="115" y2="370"/><line x1="40" y1="440" x2="112" y2="440"/><line x1="20" y1="505" x2="100" y2="505"/></g><circle class="ban putar" cx="290" cy="388" r="176"/><circle class="kilau putar lambat" cx="290" cy="388" r="176"/><g class="putar"><circle cx="290" cy="388" r="88" fill="none" stroke="none"/><line class="jari" x1="290" y1="388" x2="290" y2="300" transform="rotate(0 290 388)"/><line class="jari" x1="290" y1="388" x2="290" y2="300" transform="rotate(60 290 388)"/><line class="jari" x1="290" y1="388" x2="290" y2="300" transform="rotate(120 290 388)"/><line class="jari" x1="290" y1="388" x2="290" y2="300" transform="rotate(180 290 388)"/><line class="jari" x1="290" y1="388" x2="290" y2="300" transform="rotate(240 290 388)"/><line class="jari" x1="290" y1="388" x2="290" y2="300" transform="rotate(300 290 388)"/></g><circle class="as" cx="290" cy="388" r="14"/><circle class="ban putar" cx="641" cy="388" r="176"/><circle class="kilau putar lambat" cx="641" cy="388" r="176"/><g class="putar"><circle cx="641" cy="388" r="88" fill="none" stroke="none"/><line class="jari" x1="641" y1="388" x2="641" y2="300" transform="rotate(0 641 388)"/><line class="jari" x1="641" y1="388" x2="641" y2="300" transform="rotate(60 641 388)"/><line class="jari" x1="641" y1="388" x2="641" y2="300" transform="rotate(120 641 388)"/><line class="jari" x1="641" y1="388" x2="641" y2="300" transform="rotate(180 641 388)"/><line class="jari" x1="641" y1="388" x2="641" y2="300" transform="rotate(240 641 388)"/><line class="jari" x1="641" y1="388" x2="641" y2="300" transform="rotate(300 641 388)"/></g><circle class="as" cx="641" cy="388" r="14"/></svg></div></div><div class="bn-ge"><div class="ge-isi"><span class="ge-logo"><img src="brand/gatar-elektronic.png" alt="Gatar Elektro.nic" width="900" height="282" loading="eager"><span class="baut"></span><svg class="percik" viewBox="0 0 900 282" preserveAspectRatio="none" aria-hidden="true"><polyline points="520,150 556,138 544,128 584,112"/><polyline points="526,176 566,184 556,196 598,204"/><polyline points="430,40 452,10 440,8 466,-22"/><polyline points="300,190 276,214 290,218 262,246"/></svg></span></div></div><svg class="petir" viewBox="0 0 60 100" preserveAspectRatio="none" aria-hidden="true"><polyline class="glow" points="52,0 22,45 40,52 8,100"/><polyline class="inti" points="52,0 22,45 40,52 8,100"/></svg></div></div>
+<div class="gg-banner gg-duo"><div class="bn"><div class="bn-gg"><div class="roda-wrap"><picture><source type="image/webp" srcset="brand/banner-900.webp 980w, brand/banner.webp 1691w" sizes="(max-width:640px) 70vw, 640px"><img src="brand/banner.jpg" srcset="brand/banner-900.jpg 980w, brand/banner.jpg 1691w" sizes="(max-width:640px) 70vw, 640px" width="1691" height="672" alt="Gatar Gear &amp; Sparepart" fetchpriority="high"></picture><svg class="roda" viewBox="0 0 1691 672" aria-hidden="true"><g class="goyang"><g class="angin"><line x1="30" y1="300" x2="110" y2="300"/><line x1="10" y1="370" x2="115" y2="370"/><line x1="40" y1="440" x2="112" y2="440"/><line x1="20" y1="505" x2="100" y2="505"/></g><circle class="ban putar" cx="290" cy="388" r="176"/><circle class="kilau putar lambat" cx="290" cy="388" r="176"/><g class="putar"><circle cx="290" cy="388" r="88" fill="none" stroke="none"/><line class="jari" x1="290" y1="388" x2="290" y2="300" transform="rotate(0 290 388)"/><line class="jari" x1="290" y1="388" x2="290" y2="300" transform="rotate(60 290 388)"/><line class="jari" x1="290" y1="388" x2="290" y2="300" transform="rotate(120 290 388)"/><line class="jari" x1="290" y1="388" x2="290" y2="300" transform="rotate(180 290 388)"/><line class="jari" x1="290" y1="388" x2="290" y2="300" transform="rotate(240 290 388)"/><line class="jari" x1="290" y1="388" x2="290" y2="300" transform="rotate(300 290 388)"/></g><circle class="as" cx="290" cy="388" r="14"/><circle class="ban putar" cx="641" cy="388" r="176"/><circle class="kilau putar lambat" cx="641" cy="388" r="176"/><g class="putar"><circle cx="641" cy="388" r="88" fill="none" stroke="none"/><line class="jari" x1="641" y1="388" x2="641" y2="300" transform="rotate(0 641 388)"/><line class="jari" x1="641" y1="388" x2="641" y2="300" transform="rotate(60 641 388)"/><line class="jari" x1="641" y1="388" x2="641" y2="300" transform="rotate(120 641 388)"/><line class="jari" x1="641" y1="388" x2="641" y2="300" transform="rotate(180 641 388)"/><line class="jari" x1="641" y1="388" x2="641" y2="300" transform="rotate(240 641 388)"/><line class="jari" x1="641" y1="388" x2="641" y2="300" transform="rotate(300 641 388)"/></g><circle class="as" cx="641" cy="388" r="14"/></g></svg></div></div><div class="bn-ge"><div class="ge-isi"><span class="ge-logo"><img src="brand/gatar-elektronic.png" alt="Gatar Elektro.nic" width="900" height="282" loading="eager"><span class="ge-fx"><span class="sinar"></span><span class="baut"></span><svg class="percik" viewBox="0 0 900 282" preserveAspectRatio="none" aria-hidden="true"><polyline points="520,150 556,138 544,128 584,112"/><polyline points="526,176 566,184 556,196 598,204"/><polyline points="430,40 452,10 440,8 466,-22"/><polyline points="300,190 276,214 290,218 262,246"/></svg></span></span></div></div><svg class="petir" viewBox="0 0 60 100" preserveAspectRatio="none" aria-hidden="true"><polyline class="glow" points="52,0 22,45 40,52 8,100"/><polyline class="inti" points="52,0 22,45 40,52 8,100"/></svg></div></div>
 <div class="hero">
   <h1>Katalog barang</h1>
   <p>Sparepart motor dan elektronik. Harga jual dan stok diperbarui otomatis dari data toko.</p>
@@ -367,8 +380,8 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
 </dialog>
 <footer>Gatar Gear · Harga dapat berubah sewaktu-waktu. Hubungi toko untuk memastikan ketersediaan.</footer>
 
-<script src="ikon.js?v=20261219o"></script>
-<script src="lokasi.js?v=20261219o"></script>
+<script src="ikon.js?v=20261219p"></script>
+<script src="lokasi.js?v=20261219p"></script>
 <script>
 // ===== Kontak person (pesan lewat WhatsApp)
 const KONTAK = [
@@ -699,6 +712,7 @@ $('cari').addEventListener('input', render);
 // Logo: kembali ke halaman awal katalog (filter direset, paling atas)
 $('logoHome').addEventListener('click', e => {
   e.preventDefault();
+  if (window.ggBannerMain) ggBannerMain();
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   $('cari').value = ''; $('urut').value = ''; $('adaSaja').checked = false; jenisAktif = '';
   render();
@@ -733,18 +747,23 @@ $('reqForm').addEventListener('submit', async e => {
 });
 tampilkanLokasi($('lokasiToko'));
 </script>
-<script src="qris.js?v=20261219o"></script>
-<script src="pesan.js?v=20261219o"></script>
-<script src="keatas.js?v=20261219o"></script>
+<script src="qris.js?v=20261219p"></script>
+<script src="pesan.js?v=20261219p"></script>
+<script src="keatas.js?v=20261219p"></script>
 <script>
 muat();
 setInterval(() => { if (!document.hidden) muat(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && updated && Date.now() - updated > 30000) muat(); });
 </script>
 <script>
-// Animasi banner hanya diputar sekali (±8 detik) per pembukaan halaman;
-// pindah menu tidak memutarnya ulang.
-setTimeout(function () { document.querySelectorAll('.gg-duo').forEach(function (e) { e.classList.add('selesai'); }); }, 8500);
+// Banner hidup 10 detik: saat halaman awal dibuka dan setiap logo ditekan.
+window.ggBannerMain = function () {
+  document.querySelectorAll('.gg-duo').forEach(function (e) {
+    e.classList.remove('main'); void e.offsetWidth; e.classList.add('main');
+    clearTimeout(e._t); e._t = setTimeout(function () { e.classList.remove('main'); }, 10000);
+  });
+};
+ggBannerMain();
 </script>
 </body>
 </html>
