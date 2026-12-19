@@ -1,8 +1,8 @@
 // Service worker Gatar Gear: membuat website bisa dipasang sebagai aplikasi dan tetap terbuka saat offline.
 // Halaman selalu diambil dari internet dulu (supaya update langsung terlihat), salinan dipakai saat offline.
 // Permintaan ke Google (spreadsheet & server sinkron) tidak pernah disimpan di cache.
-const CACHE = 'gatar-gear-v3';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/favicon-32.png'];
+const CACHE = 'gatar-gear-v4';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/logo-192.png', './icons/logo-512.png', './icons/logo-favicon-32.png', './icons/logo-64.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

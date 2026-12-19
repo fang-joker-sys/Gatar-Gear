@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0a0a0b">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
-<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/logo-favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/logo-192.png">
+<link rel="apple-touch-icon" href="icons/logo-apple-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -34,7 +34,8 @@ a{color:var(--accent)}
 .logo{font-weight:700;font-size:18px;display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none}
 .logo .nama{display:flex;flex-direction:column;line-height:1.1;letter-spacing:.04em;white-space:nowrap}
 .logo .nama small{font-size:11px;font-weight:500;letter-spacing:.03em;color:#a1a1aa;margin-top:2px}
-.logo span.mark{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--accent);color:#111;font-size:14px;font-weight:800}
+.logo span.mark{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--accent);color:#111;font-size:14px;font-weight:800;overflow:hidden;flex:none}
+.logo span.mark img{width:100%;height:100%;display:block}
 nav{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
 nav a{color:var(--text-muted);text-decoration:none;padding:7px 12px;border-radius:8px;font-size:14px;border-left:3px solid transparent}
 nav a:hover{color:#fff;background:var(--panel-2)}
@@ -394,7 +395,7 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
 </head>
 <body>
 <div class="topbar"><div class="in">
-  <a class="logo" href="#ringkasan"><span class="mark">GG</span><span class="nama">GATAR GEAR<small>Fadhil Motor</small></span></a>
+  <a class="logo" href="#ringkasan"><span class="mark"><img src="icons/logo-64.png" alt="" width="32" height="32"></span><span class="nama">GATAR GEAR<small>Fadhil Motor</small></span></a>
   <nav>
     <a href="#ringkasan">Ringkasan</a>
     <a href="#keuangan">Keuangan</a>
@@ -729,17 +730,17 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
 </dialog>
 <dialog id="installDlg">
   <div class="dlg-body">
-    <div class="install-head"><img src="icons/icon-192.png" alt="" width="56" height="56"><div><h2>Install Gatar Gear</h2><p class="sub">Pasang website ini sebagai aplikasi: punya ikon sendiri, terbuka di jendela sendiri tanpa bilah browser, dan tetap bisa dibuka saat sinyal hilang.</p></div></div>
+    <div class="install-head"><img src="icons/logo-192.png" alt="" width="56" height="56"><div><h2>Install Gatar Gear</h2><p class="sub">Pasang website ini sebagai aplikasi: punya ikon sendiri, terbuka di jendela sendiri tanpa bilah browser, dan tetap bisa dibuka saat sinyal hilang.</p></div></div>
     <div id="installBody"></div>
     <div class="dlg-actions"><span class="spacer"></span><button type="button" class="ghost" id="installClose">Tutup</button><button type="button" id="installNow" hidden>Install sekarang</button></div>
   </div>
 </dialog>
 <footer>Gatar Gear · List item barang toko</footer>
 
-<script src="ikon.js?v=20261219c"></script>
-<script src="lokasi.js?v=20261219c"></script>
-<script src="mirip.js?v=20261219c"></script>
-<script src="keatas.js?v=20261219c"></script>
+<script src="ikon.js?v=20261219d"></script>
+<script src="lokasi.js?v=20261219d"></script>
+<script src="mirip.js?v=20261219d"></script>
+<script src="keatas.js?v=20261219d"></script>
 <script>
 const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1930,7 +1931,7 @@ function cekNotifOnline() {
 // Notifikasi umum: notifikasi browser/HP (kalau diizinkan) + kotak notifikasi di aplikasi
 function notifToko(judul, isi, hash, tag) {
   if ('Notification' in window && Notification.permission === 'granted') {
-    const opsi = {body: isi, icon: 'icons/icon-192.png', badge: 'icons/favicon-32.png', tag, data: {url: location.href.split('#')[0] + hash}};
+    const opsi = {body: isi, icon: 'icons/logo-192.png', badge: 'icons/logo-badge-96.png', tag, data: {url: location.href.split('#')[0] + hash}};
     (navigator.serviceWorker && navigator.serviceWorker.controller ? navigator.serviceWorker.ready.then(reg => reg.showNotification(judul, opsi)) : Promise.reject())
       .catch(() => { try { new Notification(judul, opsi); } catch {} });
   }
@@ -2169,7 +2170,7 @@ function cekNotifRequest() {
 function tampilNotifRequest(g) {
   const judul = g.rows.length + ' orang meminta barang mirip', isi = '"' + g.judul + '" — buka menu Request barang untuk menindaklanjuti.';
   if ('Notification' in window && Notification.permission === 'granted') {
-    const opsi = {body: isi, icon: 'icons/icon-192.png', badge: 'icons/favicon-32.png', tag: 'req-' + g.rows[0].id, data: {url: location.href.split('#')[0] + '#request'}};
+    const opsi = {body: isi, icon: 'icons/logo-192.png', badge: 'icons/logo-badge-96.png', tag: 'req-' + g.rows[0].id, data: {url: location.href.split('#')[0] + '#request'}};
     (navigator.serviceWorker && navigator.serviceWorker.controller ? navigator.serviceWorker.ready.then(reg => reg.showNotification(judul, opsi)) : Promise.reject())
       .catch(() => { try { new Notification(judul, opsi); } catch {} });
   }

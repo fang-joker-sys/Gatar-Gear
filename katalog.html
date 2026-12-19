@@ -8,9 +8,10 @@
 <meta name="description" content="Katalog barang Gatar Gear: sparepart motor dan elektronik, harga jual, dan ketersediaan stok.">
 <meta property="og:title" content="Katalog Gatar Gear">
 <meta property="og:description" content="Lihat barang, harga jual, dan stok terbaru Gatar Gear.">
-<meta property="og:image" content="icons/icon-512.png">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta property="og:image" content="icons/logo-512.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/logo-favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/logo-192.png">
+<link rel="apple-touch-icon" href="icons/logo-apple-180.png">
 <style>
 :root{--bg:#111214;--panel:#1c1d21;--panel-2:#26282d;--line:#34363c;--text:#f3f4f6;--muted:#a1a5ad;--card:#fff;--ink:#1a1b1f;--ink-muted:#6b6f78;--accent:#f97316;--accent-strong:#ea580c;--ok:#15803d;--bad:#b91c1c;--warn:#c2410c}
 *{box-sizing:border-box}
@@ -30,7 +31,8 @@ header .in{max-width:1400px;margin:auto;padding:12px 20px;display:flex;align-ite
 .kontak a.tel{font-size:12px;color:var(--muted);text-decoration:none;padding:4px}
 .kontak a.tel:hover{color:#fff}
 @media (max-width:600px){.kontak .judul{flex-basis:100%}.kontak a.kp{flex:1 1 calc(50% - 8px);min-width:150px}}
-.logo .mark{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--accent);color:#111;font-size:14px;font-weight:800}
+.logo .mark{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--accent);color:#111;font-size:14px;font-weight:800;overflow:hidden;flex:none}
+.logo .mark img{width:100%;height:100%;display:block}
 .aksi{display:flex;gap:8px}
 .aksi button{padding:7px 12px;font-size:14px;font-weight:600;background:var(--accent);border-color:var(--accent);color:#111;cursor:pointer}
 .aksi a{display:inline-flex;align-items:center;padding:7px 12px;font-size:14px;font-weight:600;border-radius:10px;border:1px solid var(--line);color:#fff;text-decoration:none}
@@ -150,7 +152,7 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
 </head>
 <body>
 <header><div class="in">
-  <span class="logo"><span class="mark">GG</span><span class="nama">GATAR GEAR<small>Fadhil Motor</small></span></span>
+  <span class="logo"><span class="mark"><img src="icons/logo-64.png" alt="" width="32" height="32"></span><span class="nama">GATAR GEAR<small>Fadhil Motor</small></span></span>
   <span class="upd" id="upd"></span>
   <div class="aksi">
     <a href="#pesan" id="btnPesan" class="ghost">🛒 Pesan</a>
@@ -307,8 +309,8 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
 </dialog>
 <footer>Gatar Gear · Harga dapat berubah sewaktu-waktu. Hubungi toko untuk memastikan ketersediaan.</footer>
 
-<script src="ikon.js?v=20261219c"></script>
-<script src="lokasi.js?v=20261219c"></script>
+<script src="ikon.js?v=20261219d"></script>
+<script src="lokasi.js?v=20261219d"></script>
 <script>
 // ===== Kontak person (pesan lewat WhatsApp)
 const KONTAK = [
@@ -500,6 +502,7 @@ async function buatPdf(onProgres) {
   if (pdfCache && pdfCache.sig === sig) return pdfCache.file;
   if (!daftar.length) throw new Error('Tidak ada barang untuk dibuat PDF.');
   const {jsPDF} = await muatJsPDF();
+  const logoPdf = await muatGambar('icons/logo-192.png').then(im => { const cv = document.createElement('canvas'); cv.width = cv.height = 192; cv.getContext('2d').drawImage(im, 0, 0, 192, 192); return cv.toDataURL('image/png'); }).catch(() => null);
   const gambar = new Array(daftar.length); let selesai = 0;
   for (let i = 0; i < daftar.length; i += 6) {
     await Promise.all(daftar.slice(i, i + 6).map(async (r, j) => { gambar[i + j] = await fotoJpeg(r).catch(() => null); onProgres && onProgres(++selesai, daftar.length); }));
@@ -513,8 +516,8 @@ async function buatPdf(onProgres) {
     hal++;
     if (hal === 1) {
       doc.setFillColor(17, 18, 20); doc.rect(0, 0, PW, 30, 'F');
-      doc.setFillColor(249, 115, 22); doc.roundedRect(M, 8, 14, 14, 2, 2, 'F');
-      doc.setTextColor(17, 17, 17); doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text('GG', M + 7, 16.6, {align: 'center'});
+      if (logoPdf) doc.addImage(logoPdf, 'PNG', M, 8, 14, 14);
+      else { doc.setFillColor(249, 115, 22); doc.roundedRect(M, 8, 14, 14, 2, 2, 'F'); doc.setTextColor(17, 17, 17); doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text('GG', M + 7, 16.6, {align: 'center'}); }
       doc.setTextColor(255, 255, 255); doc.setFontSize(17); doc.text('Katalog Gatar Gear', M + 19, 15); { const w = doc.getTextWidth('Katalog Gatar Gear'); doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(170, 172, 178); doc.text('(Fadhil Motor)', M + 21 + w, 15); doc.setFont('helvetica', 'bold'); }
       doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(200, 202, 207);
       doc.text('Sparepart motor & elektronik · harga & stok per ' + tglJam(updated || new Date()), M + 19, 21);
@@ -652,9 +655,9 @@ $('reqForm').addEventListener('submit', async e => {
 });
 tampilkanLokasi($('lokasiToko'));
 </script>
-<script src="qris.js?v=20261219c"></script>
-<script src="pesan.js?v=20261219c"></script>
-<script src="keatas.js?v=20261219c"></script>
+<script src="qris.js?v=20261219d"></script>
+<script src="pesan.js?v=20261219d"></script>
+<script src="keatas.js?v=20261219d"></script>
 <script>
 muat();
 setInterval(() => { if (!document.hidden) muat(); }, 30000);
