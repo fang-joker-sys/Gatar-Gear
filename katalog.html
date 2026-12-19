@@ -172,7 +172,7 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
 </head>
 <body>
 <header><div class="in">
-  <span class="logo"><span class="mark"><img src="icons/logo-64.png" alt="" width="32" height="32"></span><span class="nama">GATAR GEAR<small>Fadhil Motor</small></span></span>
+  <a class="logo" href="#" id="logoHome" title="Halaman awal katalog" aria-label="Gatar Gear - halaman awal katalog"><span class="mark"><img src="icons/logo-64.png" alt="" width="32" height="32"></span><span class="nama">GATAR GEAR<small>Fadhil Motor</small></span></a>
   <span class="upd" id="upd"></span>
   <div class="aksi">
     <a href="#pesan" id="btnPesan" class="ghost">🛒 Pesan</a>
@@ -329,8 +329,8 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
 </dialog>
 <footer>Gatar Gear · Harga dapat berubah sewaktu-waktu. Hubungi toko untuk memastikan ketersediaan.</footer>
 
-<script src="ikon.js?v=20261219e"></script>
-<script src="lokasi.js?v=20261219e"></script>
+<script src="ikon.js?v=20261219f"></script>
+<script src="lokasi.js?v=20261219f"></script>
 <script>
 // ===== Kontak person (pesan lewat WhatsApp)
 const KONTAK = [
@@ -647,6 +647,15 @@ $('shClose').addEventListener('click', () => $('shareDlg').close());
 
 $('chips').addEventListener('click', e => { const b = e.target.closest('[data-j]'); if (b) { jenisAktif = b.dataset.j; render(); } });
 $('cari').addEventListener('input', render);
+// Logo: kembali ke halaman awal katalog (filter direset, paling atas)
+$('logoHome').addEventListener('click', e => {
+  e.preventDefault();
+  document.querySelectorAll('dialog[open]').forEach(d => d.close());
+  $('cari').value = ''; $('urut').value = ''; $('adaSaja').checked = false; jenisAktif = '';
+  render();
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  window.scrollTo({top: 0, behavior: 'smooth'});
+});
 $('urut').addEventListener('change', render);
 $('adaSaja').addEventListener('change', render);
 // ===== Request barang (butuh link katalog yang memuat server) =====
@@ -675,9 +684,9 @@ $('reqForm').addEventListener('submit', async e => {
 });
 tampilkanLokasi($('lokasiToko'));
 </script>
-<script src="qris.js?v=20261219e"></script>
-<script src="pesan.js?v=20261219e"></script>
-<script src="keatas.js?v=20261219e"></script>
+<script src="qris.js?v=20261219f"></script>
+<script src="pesan.js?v=20261219f"></script>
+<script src="keatas.js?v=20261219f"></script>
 <script>
 muat();
 setInterval(() => { if (!document.hidden) muat(); }, 30000);

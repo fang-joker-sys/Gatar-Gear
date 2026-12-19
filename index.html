@@ -395,7 +395,7 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
 </head>
 <body>
 <div class="topbar"><div class="in">
-  <a class="logo" href="#ringkasan"><span class="mark"><img src="icons/logo-64.png" alt="" width="32" height="32"></span><span class="nama">GATAR GEAR<small>Fadhil Motor</small></span></a>
+  <a class="logo" href="./" id="logoHome" title="Halaman awal" aria-label="Gatar Gear - halaman awal"><span class="mark"><img src="icons/logo-64.png" alt="" width="32" height="32"></span><span class="nama">GATAR GEAR<small>Fadhil Motor</small></span></a>
   <nav>
     <a href="#ringkasan">Ringkasan</a>
     <a href="#keuangan">Keuangan</a>
@@ -737,10 +737,10 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
 </dialog>
 <footer>Gatar Gear · List item barang toko</footer>
 
-<script src="ikon.js?v=20261219d"></script>
-<script src="lokasi.js?v=20261219d"></script>
-<script src="mirip.js?v=20261219d"></script>
-<script src="keatas.js?v=20261219d"></script>
+<script src="ikon.js?v=20261219f"></script>
+<script src="lokasi.js?v=20261219f"></script>
+<script src="mirip.js?v=20261219f"></script>
+<script src="keatas.js?v=20261219f"></script>
 <script>
 const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1510,6 +1510,14 @@ function route() {
   }
 }
 addEventListener('hashchange', route);
+// Logo: kembali ke halaman awal (dashboard paling atas)
+$('logoHome').addEventListener('click', e => {
+  e.preventDefault();
+  document.querySelectorAll('dialog[open]').forEach(d => d.close());
+  if (location.hash) { history.pushState(null, '', location.pathname + location.search); route(); }
+  window.scrollTo({top: 0, behavior: 'smooth'});
+});
+addEventListener('popstate', route);
 // Menekan menu yang sedang dibuka: kembali ke atas menu itu
 document.addEventListener('click', e => {
   const a = e.target.closest('a[href^="#"]');
