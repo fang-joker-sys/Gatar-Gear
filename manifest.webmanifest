@@ -3,7 +3,7 @@
   "short_name": "Gatar Gear",
   "description": "Stok barang, keuangan, hutang, dan list barang toko Gatar Gear.",
   "id": "./",
-  "start_url": "./",
+  "start_url": "admin",
   "scope": "./",
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone"],
@@ -17,7 +17,7 @@
     {"src": "icons/logo-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
   ],
   "shortcuts": [
-    {"name": "List Barang", "url": "./#barang", "icons": [{"src": "icons/logo-192.png", "sizes": "192x192"}]},
-    {"name": "Stok", "url": "./#stok", "icons": [{"src": "icons/logo-192.png", "sizes": "192x192"}]}
+    {"name": "List Barang", "url": "admin#barang", "icons": [{"src": "icons/logo-192.png", "sizes": "192x192"}]},
+    {"name": "Stok", "url": "admin#stok", "icons": [{"src": "icons/logo-192.png", "sizes": "192x192"}]}
   ]
 }

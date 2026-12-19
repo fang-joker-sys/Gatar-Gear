@@ -468,6 +468,7 @@ function bacaAset() {
   sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().forEach(r => {
     const k = String(r[0]).trim();
     if (ASET[k] && r[1]) hasil[k] = String(r[1]).trim();
+    else if (k === 'server' && /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(String(r[1]).trim())) hasil.server = String(r[1]).trim();
   });
   return hasil;
 }
@@ -522,7 +523,7 @@ function hapusAset(jenis) {
 // Saat ditandai Lunas, otomatis dicatat sebagai Pendapatan di Keuangan (tab Transaksi).
 // Kolom baru selalu ditambahkan di akhir supaya data lama tetap terbaca.
 const KOLOM_BAYAR = ['id', 'waktu', 'no', 'nama', 'wa', 'metode', 'jumlah', 'rincian', 'status', 'bukti', 'catatan', 'sumber', 'diubah',
-  'kirim', 'alamat', 'subtotal', 'ongkir', 'kode_unik', 'kadaluarsa', 'barang', 'potongan', 'promo', 'voucher', 'potongan_voucher', 'ongkir_final', 'token', 'induk'];
+  'kirim', 'alamat', 'subtotal', 'ongkir', 'kode_unik', 'kadaluarsa', 'barang', 'potongan', 'promo', 'voucher', 'potongan_voucher', 'ongkir_final', 'token', 'induk', 'stok_dipotong'];
 const ANGKA_BAYAR = {jumlah: true, subtotal: true, ongkir: true, kode_unik: true, potongan: true, potongan_voucher: true, ongkir_final: true};
 const STATUS_BAYAR = ['Belum bayar', 'Menunggu verifikasi', 'Lunas', 'Perlu dicek penjual', 'Kedaluwarsa', 'Ditolak', 'Batal'];
 const METODE_BAYAR = ['QRIS', 'BRI', 'Mandiri', 'Tunai', 'Lainnya'];
@@ -1157,14 +1158,71 @@ function sinkronTrx(o) {
     if (r > 0) s.sh.deleteRow(r);
   }
 }
+// Stok barang di "Gatar Gear - Product" otomatis berkurang saat pesanan online ditandai Lunas,
+// dan dikembalikan bila status Lunas dibatalkan/diubah. Kolom "stok_dipotong" mencatat apa yang
+// sudah dipotong supaya tidak terpotong dua kali. Barang dengan stok kosong (tidak dihitung) dilewati.
+// baruLunas: status baru saja diubah menjadi Lunas (pesanan lama yang sudah Lunas tidak dipotong ulang).
+function sinkronStok(o, baruLunas) {
+  const lunas = o.status === 'Lunas', sudah = String(o.stok_dipotong == null ? '' : o.stok_dipotong).trim();
+  if (lunas === !!sudah || (lunas && !baruLunas)) return;
+  const sheets = {}, ambil = key => sheets[key] || (sheets[key] = sheetBarang(key));
+  const cari = (key, id, nama) => {
+    const s = ambil(key), n = s.sh.getLastRow();
+    if (n < 2) return 0;
+    const ids = s.kol.id ? s.sh.getRange(2, s.kol.id, n - 1, 1).getValues() : null;
+    const nm = s.sh.getRange(2, s.kol.nama, n - 1, 1).getValues();
+    let i = -1;
+    if (id && ids) i = ids.findIndex((r, j) => String(r[0]).trim() === id && (!nama || String(nm[j][0]).trim() === nama));
+    if (i < 0 && nama) i = nm.findIndex(r => String(r[0]).trim() === nama);
+    return i < 0 ? 0 : i + 2;
+  };
+  const ubahStok = (key, row, delta) => {
+    const s = ambil(key);
+    if (!s.kol.stok) return 0;
+    const v = s.sh.getRange(row, s.kol.stok).getValue();
+    if (v === '' || v == null || isNaN(Number(v))) return 0;
+    const lama = Number(v), baru = Math.max(0, lama + delta);
+    if (baru !== lama) tulisBarang(s, row, {stok: baru});
+    return baru - lama;
+  };
+  if (lunas) {
+    let daftar = [];
+    try { daftar = JSON.parse(String(o.barang || '[]')); } catch (e) {}
+    if (!Array.isArray(daftar)) daftar = [];
+    const catat = [];
+    daftar.forEach(b => {
+      const q = Math.floor(Number(b && b.q) || 0), id = String(b && b.id || '').trim(), nama = String(b && b.nama || '').trim();
+      if (q < 1) return;
+      for (const key of Object.keys(PRODUK_SHEET)) {
+        const row = cari(key, id, nama);
+        if (!row) continue;
+        const d = ubahStok(key, row, -q);
+        if (d) catat.push({s: key, id: id, nama: nama, q: -d});
+        break;
+      }
+    });
+    o.stok_dipotong = JSON.stringify(catat);
+  } else {
+    let catat = [];
+    try { catat = JSON.parse(sudah); } catch (e) {}
+    (Array.isArray(catat) ? catat : []).forEach(c => {
+      if (!c || !PRODUK_SHEET[c.s] || !(c.q > 0)) return;
+      const row = cari(c.s, String(c.id || ''), String(c.nama || ''));
+      if (row) ubahStok(c.s, row, Number(c.q));
+    });
+    o.stok_dipotong = '';
+  }
+  try { CacheService.getScriptCache().remove('katalog-hitung'); } catch (e) {}
+}
 function ubahBayar(id, data) {
   const sh = sheetBayar(), r = barisBayar(sh, 'id', id);
   if (r < 0) throw new Error('Data pemasukan tidak ditemukan (mungkin sudah dihapus).');
-  const o = bacaBaris(sh, r);
+  const o = bacaBaris(sh, r), statusLama = o.status;
   if (data.status != null) { if (STATUS_BAYAR.indexOf(data.status) < 0) throw new Error('Status tidak dikenal.'); o.status = data.status; }
   if (data.metode != null) { if (METODE_BAYAR.indexOf(data.metode) < 0) throw new Error('Metode tidak dikenal.'); o.metode = data.metode; }
   if (data.jumlah != null) o.jumlah = Math.max(0, Math.round(Number(data.jumlah) || 0));
   if (data.catatan != null) o.catatan = potongTeks(data.catatan, 600);
+  sinkronStok(o, statusLama !== 'Lunas');
   tulisBaris(sh, r, o);
   sinkronTrx(o);
 }
@@ -1183,7 +1241,7 @@ function hapusBayar(id) {
   const sh = sheetBayar(), r = barisBayar(sh, 'id', id);
   if (r < 0) return;
   const o = bacaBaris(sh, r);
-  o.status = 'Batal'; sinkronTrx(o);
+  o.status = 'Batal'; sinkronTrx(o); sinkronStok(o);
   if (o.bukti) { try { DriveApp.getFileById(o.bukti).setTrashed(true); } catch (e) {} }
   sh.deleteRow(r);
 }

@@ -3,7 +3,8 @@ List Item Barang Toko
 
 Website untuk mencatat stok barang, pendapatan & pengeluaran bulanan, serta sisa hutang Gatar Gear.
 
-- `index.html` — website (bisa dibuka langsung atau lewat GitHub Pages).
+- `index.html` — halaman utama **gatargear.web.id**: langsung membuka katalog pembeli. (Aplikasi toko yang sudah terpasang dan link perangkat `#hubung=` diteruskan ke dashboard.)
+- `admin.html` — dashboard toko (stok, keuangan, hutang, list barang, pemasukan online, pembukuan) di **gatargear.web.id/admin**. Pasang aplikasi toko dari alamat ini.
 - `katalog.html` — katalog untuk pembeli: foto, harga jual, dan stok (hanya-lihat). Bisa disimpan/dibagikan sebagai PDF. Linknya dibagikan lewat menu **Bagikan katalog**.
 - `lokasi.js` — lokasi toko (Google Maps) dan foto toko; dipakai menu **Lokasi toko** dan halaman katalog. Foto toko diganti lewat menu **QRIS & foto toko** (disimpan di Drive, link di tab "Pengaturan" spreadsheet produk); folder `toko/` dipakai sebagai cadangan.
 - `brand/` — banner headline "Gatar Gear & Sparepart" (JPG + WebP) di dashboard (Ringkasan) dan katalog, dibagi 70:30 dengan logo Gatar Elektro.nic (`gatar-elektronic.png`), dipisah efek petir.
@@ -14,7 +15,7 @@ Website untuk mencatat stok barang, pendapatan & pengeluaran bulanan, serta sisa
 - `pembukuan.js` — menu **Pembukuan** di dashboard: laporan bulanan (saldo awal, pendapatan per sumber, pengeluaran, laba/rugi, saldo akhir, buku kas berjalan, hutang, rekap tahunan) dari data Keuangan & Hutang, bisa diunduh sebagai **PDF** dan **Excel (.xlsx)**. File .xlsx dibuat langsung di browser tanpa library tambahan.
 - `keatas.js` — tombol **↑ Ke atas** yang muncul saat halaman digulir (aplikasi & katalog).
 - `mirip.js` — pencocok kemiripan nama barang untuk menu **Request barang** (salinan fungsi yang sama di `server/Code.gs`; ubah keduanya bersamaan).
-- `ikon.js` — ikon jenis barang dan pengubah link foto, dipakai bersama `index.html` dan `katalog.html`.
+- `ikon.js` — ikon jenis barang dan pengubah link foto, dipakai bersama `admin.html` dan `katalog.html`.
 - `vendor/jspdf.umd.min.js` — [jsPDF](https://github.com/parallax/jsPDF) 2.5.2 (lisensi MIT) untuk membuat PDF katalog.
 - `Dashboard Gatar Gear.html` — versi dashboard asli untuk Claude.
 

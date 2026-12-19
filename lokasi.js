@@ -11,9 +11,20 @@ const LOKASI = {
 // Link-nya ada di tab "Pengaturan" spreadsheet Gatar Gear - Product (dibaca tanpa login).
 const ASET_SHEET_ID = '10BPc-57hbCEhMs1jY3Naoy1Vi1XOhqA2YHTxQHAYdag';
 let asetJanji = null;
+// Dibaca lewat server toko (aksi publik "aset") bila ada, supaya spreadsheet bisa dibuat privat;
+// cadangannya baca tab Pengaturan langsung (hanya berhasil bila spreadsheet masih dibagikan).
 function muatAset(segar) {
   if (asetJanji && !segar) return asetJanji;
-  asetJanji = new Promise(resolve => {
+  const srv = typeof window.ggServerUrl === 'function' ? window.ggServerUrl() : '';
+  asetJanji = (srv ? Promise.race([
+    fetch(srv, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({action: 'aset'})})
+      .then(r => r.json()).then(j => j && j.ok && j.data && typeof j.data === 'object' && !Array.isArray(j.data) ? j.data : null),
+    new Promise(r => setTimeout(() => r(null), 15000)),
+  ]).catch(() => null) : Promise.resolve(null)).then(v => v || asetGviz());
+  return asetJanji;
+}
+function asetGviz() {
+  return new Promise(resolve => {
     const cb = '__aset_' + Math.random().toString(36).slice(2), el = document.createElement('script');
     let selesai = false;
     const fin = v => { if (selesai) return; selesai = true; clearTimeout(t); delete window[cb]; el.remove(); resolve(v); };
@@ -33,7 +44,6 @@ function muatAset(segar) {
     el.src = 'https://docs.google.com/spreadsheets/d/' + ASET_SHEET_ID + '/gviz/tq?headers=1&tqx=responseHandler:' + cb + '&sheet=Pengaturan&_=' + Date.now();
     document.head.appendChild(el);
   });
-  return asetJanji;
 }
 // Link Google Drive -> link gambar langsung (lebar w piksel)
 function asetUrl(u, w) {
