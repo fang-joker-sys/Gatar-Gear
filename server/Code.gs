@@ -85,6 +85,7 @@ function tangani(req) {
     if (req.action === 'ongkir-opsi') return keluar({ok: true, data: opsiOngkirPublik()});
     if (req.action === 'hitung') { batasPublik('htg', 120); return keluar({ok: true, data: hitungPesanan(req, true)}); }
     if (req.action === 'buat-pesanan') return keluar({ok: true, data: buatPesanan(req)});
+    if (req.action === 'tagihan') return keluar({ok: true, data: lihatTagihan(req)});
     if (req.action === 'status-pesanan') return keluar({ok: true, data: statusPesanan(req)});
     if (KODE_AKSES === KODE_CONTOH) return keluar({ok: false, error: 'Server belum disiapkan: KODE_AKSES belum diganti.'});
     if (String(req.kode || '') !== KODE_AKSES) return keluar({ok: false, error: 'Kode akses salah.'});
@@ -117,6 +118,7 @@ function tangani(req) {
       else if (aksi === 'aset-simpan') { const url = simpanAset(req.jenis, req.data, req.mime); return keluar({ok: true, url: url, data: bacaAset()}); }
       else if (aksi === 'aset-hapus') { hapusAset(req.jenis); return keluar({ok: true, data: bacaAset()}); }
       else if (aksi === 'ongkir-simpan') { return keluar({ok: true, data: simpanOngkir(req.data || {})}); }
+      else if (aksi === 'ongkir-final') { const hasil = ongkirFinal(req.id, req.ongkir); naikkanVersi(); return keluar({ok: true, hasil: hasil, data: bacaBayar()}); }
       else if (aksi === 'voucher-simpan') { simpanVoucher(req.data || []); return keluar({ok: true, data: dataVoucherAdmin()}); }
       else if (aksi === 'barang-foto-hapus') { hapusFoto(req.sheet, req.row, req.nama); naikkanVersi(); return keluar({ok: true}); }
       else if (aksi === 'impor') {
@@ -506,8 +508,8 @@ function hapusAset(jenis) {
 // Saat ditandai Lunas, otomatis dicatat sebagai Pendapatan di Keuangan (tab Transaksi).
 // Kolom baru selalu ditambahkan di akhir supaya data lama tetap terbaca.
 const KOLOM_BAYAR = ['id', 'waktu', 'no', 'nama', 'wa', 'metode', 'jumlah', 'rincian', 'status', 'bukti', 'catatan', 'sumber', 'diubah',
-  'kirim', 'alamat', 'subtotal', 'ongkir', 'kode_unik', 'kadaluarsa', 'barang', 'potongan', 'promo', 'voucher', 'potongan_voucher'];
-const ANGKA_BAYAR = {jumlah: true, subtotal: true, ongkir: true, kode_unik: true, potongan: true, potongan_voucher: true};
+  'kirim', 'alamat', 'subtotal', 'ongkir', 'kode_unik', 'kadaluarsa', 'barang', 'potongan', 'promo', 'voucher', 'potongan_voucher', 'ongkir_final', 'token', 'induk'];
+const ANGKA_BAYAR = {jumlah: true, subtotal: true, ongkir: true, kode_unik: true, potongan: true, potongan_voucher: true, ongkir_final: true};
 const STATUS_BAYAR = ['Belum bayar', 'Menunggu verifikasi', 'Lunas', 'Perlu dicek penjual', 'Kedaluwarsa', 'Ditolak', 'Batal'];
 const METODE_BAYAR = ['QRIS', 'BRI', 'Mandiri', 'Tunai', 'Lainnya'];
 const NAMA_FOLDER_BUKTI = 'Gatar Gear - Bukti Pembayaran';
@@ -663,6 +665,8 @@ const ONGKIR_BAWAAN = {
   ]},
   // Potongan ongkir. Urutan: subsidi -> gratis ongkir. Jumlah semua potongan dibatasi
   // batasMargin % dari margin kotor pesanan (harga jual - harga beli), jadi toko tidak rugi karena ongkir.
+  // Ongkir final (diisi penjual setelah tahu ongkir sebenarnya)
+  selisih: {ambang: 5000, jamTagihan: 24, hariVoucher: 90, minKembali: 1000},
   promo: {
     batasMargin: 30,
     subsidi: {aktif: false, jenis: 'tetap', nilai: 5000, maks: 10000, lokal: true, ekspedisi: true},
@@ -690,6 +694,9 @@ function rapikanOngkir(c) {
       maksKm: angkaOk(L.maksKm, 1, 1000, B.lokal.maksKm), faktorJalan: angkaOk(L.faktorJalan, 1, 3, B.lokal.faktorJalan), pembulatan: Math.round(angkaOk(L.pembulatan, 1, 100000, B.lokal.pembulatan))},
     ekspedisi: {aktif: E.aktif !== false, nama: potongTeks(E.nama, 60) || B.ekspedisi.nama, beratMin: angkaOk(E.beratMin, 0.1, 100, B.ekspedisi.beratMin),
       pembulatan: Math.round(angkaOk(E.pembulatan, 1, 100000, B.ekspedisi.pembulatan)), zona: zona},
+    selisih: (() => { const X = c.selisih || {}, BX = B.selisih; return {ambang: Math.round(angkaOk(X.ambang, 0, 1e7, BX.ambang)),
+      jamTagihan: Math.round(angkaOk(X.jamTagihan, 1, 720, BX.jamTagihan)), hariVoucher: Math.round(angkaOk(X.hariVoucher, 1, 3650, BX.hariVoucher)),
+      minKembali: Math.round(angkaOk(X.minKembali, 0, 1e7, BX.minKembali))}; })(),
     promo: {
       batasMargin: angkaOk(P.batasMargin, 0, 100, B.promo.batasMargin),
       subsidi: {aktif: PS.aktif === true, jenis: PS.jenis === 'persen' ? 'persen' : 'tetap',
@@ -824,7 +831,7 @@ function hitungPotongan(P, barang, subtotal, ongkir, kirim) {
 // Pemakaian dihitung dari tab "Pemasukan Online" (kolom voucher + status), jadi selalu cocok dengan pesanan:
 // ditahan = pesanan aktif (Belum bayar yang belum lewat batas, Menunggu verifikasi, Perlu dicek penjual),
 // terpakai = Lunas, kembali otomatis kalau Kedaluwarsa / Batal / Ditolak.
-const KOLOM_VOUCHER = ['kode', 'jenis', 'nilai', 'maks', 'min_belanja', 'kuota', 'per_wa', 'mulai', 'sampai', 'aktif', 'keterangan'];
+const KOLOM_VOUCHER = ['kode', 'jenis', 'nilai', 'maks', 'min_belanja', 'kuota', 'per_wa', 'mulai', 'sampai', 'aktif', 'keterangan', 'wa'];
 function sheetVoucher() {
   const ss = ssServer();
   let sh = ss.getSheetByName('Voucher');
@@ -837,11 +844,11 @@ function sheetVoucher() {
 }
 const tglTeks = v => v instanceof Date ? Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd') : (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '').trim()) ? String(v).trim() : '');
 function rapikanVoucher(v) {
-  const jenis = v.jenis === 'ongkir' ? 'ongkir' : 'persen';
+  const jenis = v.jenis === 'ongkir' || v.jenis === 'saldo' ? v.jenis : 'persen';
   return {kode: String(v.kode || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20), jenis: jenis,
     nilai: angkaOk(v.nilai, 0, jenis === 'persen' ? 100 : 1e7, 0), maks: Math.round(angkaOk(v.maks, 0, 1e7, 0)),
     min_belanja: Math.round(angkaOk(v.min_belanja, 0, 1e9, 0)), kuota: Math.round(angkaOk(v.kuota, 0, 1e6, 0)), per_wa: Math.round(angkaOk(v.per_wa, 0, 1000, 1)),
-    mulai: tglTeks(v.mulai), sampai: tglTeks(v.sampai), aktif: v.aktif === true || v.aktif === 'TRUE' || v.aktif === 'ya', keterangan: potongTeks(v.keterangan, 100)};
+    mulai: tglTeks(v.mulai), sampai: tglTeks(v.sampai), aktif: v.aktif === true || v.aktif === 'TRUE' || v.aktif === 'ya', keterangan: potongTeks(v.keterangan, 100), wa: digitWa(v.wa)};
 }
 function bacaVoucher() {
   const sh = sheetVoucher(), n = sh.getLastRow();
@@ -898,6 +905,15 @@ function terapkanVoucher(h, kode, wa) {
   const p = pakaiVoucher()[kode] || {ditahan: 0, terpakai: 0, wa: {}};
   if (v.kuota > 0 && p.ditahan + p.terpakai >= v.kuota) throw new Error('Kuota voucher sudah habis.');
   const w = digitWa(wa);
+  if (v.wa) {
+    if (w.length < 9) throw new Error('Isi nomor WhatsApp dulu: voucher ini khusus untuk nomor tertentu.');
+    if (w !== v.wa) throw new Error('Voucher ini khusus untuk nomor WhatsApp lain.');
+  }
+  if (v.jenis === 'saldo') { // kelebihan bayar pembeli: tidak dibatasi margin
+    const n = Math.min(v.nilai, h.subtotal - (h.potonganBarang || 0));
+    if (p.ditahan + p.terpakai >= Math.max(1, v.kuota)) throw new Error('Voucher ini sudah dipakai.');
+    return {kode: v.kode, jenis: 'saldo', nilai: Math.round(n), penuh: Math.round(n), dibatasi: false, nama: 'Voucher ' + v.kode + ' (saldo)'};
+  }
   if (v.per_wa > 0 && w.length >= 9 && (p.wa[w] || 0) >= v.per_wa) throw new Error('Voucher ini sudah dipakai nomor WA kamu (maks. ' + v.per_wa + ' kali).');
   let n;
   if (v.jenis === 'ongkir') {
@@ -928,6 +944,90 @@ function hitungPesanan(req, pakaiCache) {
     h.total = h.subtotal - h.potonganBarang + (h.perluCek ? 0 : h.ongkir);
   } catch (e) { h.voucherError = e.message; }
   return h;
+}
+
+// ===== Ongkir final, tagihan selisih, voucher kelebihan bayar =====
+const tokenBaru = () => Utilities.getUuid().replace(/-/g, '').slice(0, 16);
+const AKTIF_BELUM_BAYAR = ['Perlu dicek penjual', 'Belum bayar', 'Kedaluwarsa'];
+function ongkirFinal(id, nilai) {
+  const final = Math.round(Number(nilai));
+  if (!(final >= 0) || String(nilai).trim() === '') throw new Error('Isi ongkir sebenarnya (Rp).');
+  const c = bacaOngkir(), X = c.selisih, sh = sheetBayar();
+  kedaluwarsakan(sh);
+  const r = barisBayar(sh, 'id', id);
+  if (r < 0) throw new Error('Pesanan tidak ditemukan.');
+  const o = bacaBaris(sh, r);
+  if (o.induk) throw new Error('Ini tagihan selisih. Ongkir final diisi di pesanan utamanya.');
+  if (o.kirim !== 'lokal' && o.kirim !== 'ekspedisi') throw new Error('Ongkir final hanya untuk pesanan yang dikirim (kurir lokal / ekspedisi).');
+  if (o.ongkir_final !== '' && o.ongkir_final != null && AKTIF_BELUM_BAYAR.indexOf(o.status) < 0) throw new Error('Ongkir final pesanan ini sudah dicatat.');
+  const subtotal = Number(o.subtotal) || 0, potV = Number(o.potongan_voucher) || 0, tz = Session.getScriptTimeZone();
+  // A. Belum dibayar (perlu dicek / belum bayar / kedaluwarsa): total diperbarui, link bayar baru
+  if (AKTIF_BELUM_BAYAR.indexOf(o.status) >= 0) {
+    let barang = []; try { barang = JSON.parse(o.barang || '[]'); } catch (e) {}
+    const kat = katalogUntukHitung(true);
+    barang.forEach(b => { const k = kat.find(x => (b.id && String(x.id) === String(b.id)) || x.nama === b.nama); b.beli = k ? Number(k.beli) || 0 : 0; });
+    const pr = hitungPotongan(c.promo, barang, subtotal, final, o.kirim);
+    const dasar = Math.max(0, subtotal + final - pr.total - potV);
+    o.status = 'Belum bayar'; // dulu, supaya kode unik baris ini sendiri tidak dihitung
+    const kode = c.kodeUnik && o.metode !== 'Tunai' ? pilihKodeUnik(sh, dasar) : 0;
+    const lama = Number(o.jumlah) || 0;
+    o.ongkir_final = final; o.potongan = pr.total || ''; o.promo = pr.daftar.map(x => x.nama + ' ' + x.nilai).concat(o.voucher ? [o.voucher + ' ' + potV] : []).join('; ');
+    o.kode_unik = kode || ''; o.jumlah = dasar + kode; o.token = o.token || tokenBaru();
+    o.kadaluarsa = new Date(Date.now() + X.jamTagihan * 3600000);
+    o.rincian = String(o.rincian || '') + '\n— Ongkir final ' + rupiah(final) + (pr.total ? ', ' + pr.daftar.map(x => x.nama + ' -' + rupiah(x.nilai)).join(', ') : '') +
+      (kode ? ', kode unik ' + rupiah(kode) : '') + ' → total ' + rupiah(o.jumlah) + ' (sebelumnya ' + rupiah(lama) + ')';
+    tulisBaris(sh, r, o);
+    return {jenis: 'revisi', no: o.no, token: o.token, jumlah: o.jumlah, ongkir: final, potongan: pr.total, kadaluarsa: o.kadaluarsa.toISOString(), jam: X.jamTagihan, nama: o.nama, wa: o.wa};
+  }
+  if (o.status !== 'Lunas' && o.status !== 'Menunggu verifikasi') throw new Error('Pesanan berstatus "' + o.status + '", ongkir final tidak bisa dicatat.');
+  // B. Sudah dibayar: bandingkan dengan ongkir yang dihitung saat pesanan dibuat
+  const asli = Number(o.ongkir) || 0, selisih = final - asli;
+  o.ongkir_final = final;
+  const hasil = {ongkir: final, ongkirAsli: asli, selisih: selisih, no: o.no, nama: o.nama, wa: o.wa};
+  if (selisih >= X.ambang && selisih > 0) {
+    const t = {id: Utilities.getUuid().slice(0, 8), waktu: new Date(), no: o.no + '-S', nama: o.nama, wa: o.wa, metode: o.metode === 'Tunai' ? 'QRIS' : o.metode,
+      status: 'Belum bayar', bukti: '', catatan: '', sumber: 'Tagihan selisih ongkir', kirim: o.kirim, subtotal: 0, ongkir: selisih, induk: o.no, token: tokenBaru()};
+    for (let i = 2; barisBayar(sh, 'no', t.no) >= 0; i++) t.no = o.no + '-S' + i;
+    const kode = c.kodeUnik ? pilihKodeUnik(sh, selisih) : 0;
+    t.kode_unik = kode || ''; t.jumlah = selisih + kode;
+    t.kadaluarsa = new Date(Date.now() + X.jamTagihan * 3600000);
+    t.rincian = 'Selisih ongkir pesanan ' + o.no + '\nOngkir sebenarnya ' + rupiah(final) + ' - sudah dihitung ' + rupiah(asli) + ' = ' + rupiah(selisih) + (kode ? '\nKode unik ' + rupiah(kode) : '');
+    tulisBaris(sh, sh.getLastRow() + 1, t);
+    o.rincian = String(o.rincian || '') + '\n— Ongkir final ' + rupiah(final) + ': tagihan selisih ' + t.no + ' ' + rupiah(t.jumlah);
+    tulisBaris(sh, r, o);
+    return Object.assign(hasil, {jenis: 'tagihan', no: t.no, induk: o.no, token: t.token, jumlah: t.jumlah, kadaluarsa: t.kadaluarsa.toISOString(), jam: X.jamTagihan});
+  }
+  if (selisih > 0) {
+    o.rincian = String(o.rincian || '') + '\n— Ongkir final ' + rupiah(final) + ': selisih ' + rupiah(selisih) + ' ditanggung toko';
+    tulisBaris(sh, r, o);
+    return Object.assign(hasil, {jenis: 'ditanggung'});
+  }
+  const lebih = Math.floor(-selisih / 100) * 100;
+  if (lebih > 0 && lebih >= X.minKembali && digitWa(o.wa).length >= 9) {
+    const vs = bacaVoucher();
+    let kode; do { kode = 'KB' + Math.random().toString(36).slice(2, 7).toUpperCase(); } while (vs.some(v => v.kode === kode));
+    const sampai = Utilities.formatDate(new Date(Date.now() + X.hariVoucher * 86400000), tz, 'yyyy-MM-dd');
+    simpanVoucher(vs.concat([{kode: kode, jenis: 'saldo', nilai: lebih, kuota: 1, per_wa: 1, mulai: '', sampai: sampai, aktif: true,
+      keterangan: 'Kelebihan ongkir ' + o.no, wa: o.wa}]));
+    o.rincian = String(o.rincian || '') + '\n— Ongkir final ' + rupiah(final) + ': kelebihan ' + rupiah(lebih) + ' jadi voucher ' + kode + ' (s/d ' + sampai + ')';
+    tulisBaris(sh, r, o);
+    return Object.assign(hasil, {jenis: 'voucher', voucher: {kode: kode, nilai: lebih, sampai: sampai}});
+  }
+  o.rincian = String(o.rincian || '') + '\n— Ongkir final ' + rupiah(final) + (selisih ? ' (selisih ' + rupiah(selisih) + ', di bawah batas pengembalian)' : ' (sesuai)');
+  tulisBaris(sh, r, o);
+  return Object.assign(hasil, {jenis: 'sama'});
+}
+// Pembeli membuka link bayar (no + token rahasia dari penjual)
+function lihatTagihan(req) {
+  batasPublik('tgh', 60);
+  const no = potongTeks(req.no, 30).toUpperCase(), t = potongTeks(req.t, 40);
+  const sh = sheetBayar();
+  kedaluwarsakan(sh);
+  const r = no ? barisBayar(sh, 'no', no) : -1;
+  const o = r > 0 ? bacaBaris(sh, r) : null;
+  if (!o || !o.token || String(o.token) !== t) throw new Error('Link pembayaran tidak valid. Minta link baru ke penjual.');
+  return {no: o.no, nama: o.nama, status: o.status, total: Number(o.jumlah) || 0, kodeUnik: Number(o.kode_unik) || 0, metode: o.metode,
+    rincian: String(o.rincian || ''), induk: o.induk || '', kadaluarsa: o.kadaluarsa instanceof Date ? o.kadaluarsa.toISOString() : ''};
 }
 
 function nomorPesananServer(sh) {

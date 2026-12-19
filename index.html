@@ -707,6 +707,15 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
           <label class="ong-cek"><input type="checkbox" name="promo.subsidi.ekspedisi"> Ekspedisi</label>
         </div>
       </div>
+      <div class="ong-sec"><h3>Ongkir final &amp; selisih</h3>
+        <p class="sub" style="margin:0">Di <a href="#online">Pemasukan online</a>, tekan <b>🚚 Ongkir final</b> setelah tahu ongkir sebenarnya. Belum dibayar → total dihitung ulang &amp; link bayar baru. Sudah dibayar → lebih mahal ≥ batas: tagihan selisih; lebih mahal &lt; batas: ditanggung toko; lebih murah: kelebihannya jadi voucher khusus nomor WA pembeli.</p>
+        <div class="ong-grid">
+          <label>Batas tagihan selisih (Rp)<input name="selisih.ambang" type="number" min="0" step="500"></label>
+          <label>Batas waktu bayar tagihan / link (jam)<input name="selisih.jamTagihan" type="number" min="1" max="720" step="1"></label>
+          <label>Masa berlaku voucher kelebihan (hari)<input name="selisih.hariVoucher" type="number" min="1" step="1"></label>
+          <label>Kelebihan minimal untuk voucher (Rp)<input name="selisih.minKembali" type="number" min="0" step="500"></label>
+        </div>
+      </div>
       <div class="ong-contoh" id="ongContoh"></div>
       <div class="ong-aksi"><button type="submit" id="ongSimpan">Simpan aturan ongkir</button><button type="button" class="ghost" id="ongMuat">Muat ulang</button><span class="sub">Perubahan langsung berlaku untuk checkout berikutnya.</span></div>
     </form>
@@ -866,10 +875,10 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
 </dialog>
 <footer>Gatar Gear · List item barang toko</footer>
 
-<script src="ikon.js?v=20261219j"></script>
-<script src="lokasi.js?v=20261219j"></script>
-<script src="mirip.js?v=20261219j"></script>
-<script src="keatas.js?v=20261219j"></script>
+<script src="ikon.js?v=20261219k"></script>
+<script src="lokasi.js?v=20261219k"></script>
+<script src="mirip.js?v=20261219k"></script>
+<script src="keatas.js?v=20261219k"></script>
 <script>
 const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2123,19 +2132,56 @@ function renderOnline() {
       const pesanWa = r.status === 'Lunas' ? sapa + 'Pembayaran ' + rp(r.jumlah) + (r.no ? ' untuk pesanan ' + r.no : '') + ' sudah kami terima. Terima kasih!' : sapa + (r.no ? 'Terkait pesanan ' + r.no + ', ' : '') ;
       return `<div class="onl-it${ONL_PERLU(r) ? ' perlu' : ''}">
         <div><div class="judul">${esc(r.nama || 'Tanpa nama')} <span class="tag mtd">${esc(r.metode)}</span> <span class="tag ${tagSt[r.status] || ''}">${esc(r.status)}</span></div>
-          <div class="meta">${esc(waktuReq(r.waktu))}${r.no ? ' · ' + esc(r.no) : ''}${r.wa ? ' · ' + esc(r.wa) : ''} · ${esc(r.sumber || '')}${r.status === 'Belum bayar' && r.kadaluarsa ? ' · batas bayar ' + esc(waktuReq(r.kadaluarsa)) : ''}${r.kode_unik ? ' · kode unik ' + esc(r.kode_unik) : ''}${r.voucher ? ' · voucher ' + esc(r.voucher) + (r.potongan_voucher ? ' −' + rp(r.potongan_voucher) : '') : ''}</div></div>
+          <div class="meta">${esc(waktuReq(r.waktu))}${r.no ? ' · ' + esc(r.no) : ''}${r.wa ? ' · ' + esc(r.wa) : ''} · ${esc(r.sumber || '')}${r.status === 'Belum bayar' && r.kadaluarsa ? ' · batas bayar ' + esc(waktuReq(r.kadaluarsa)) : ''}${r.kode_unik ? ' · kode unik ' + esc(r.kode_unik) : ''}${r.voucher ? ' · voucher ' + esc(r.voucher) + (r.potongan_voucher ? ' −' + rp(r.potongan_voucher) : '') : ''}${r.ongkir_final !== '' && r.ongkir_final != null ? ' · ongkir final ' + rp(r.ongkir_final) : ''}${r.induk ? ' · selisih dari ' + esc(r.induk) : ''}</div></div>
         <div class="jml">${rp(r.jumlah)}</div>
         ${r.rincian || r.catatan ? `<details><summary>Rincian${r.catatan ? ' & catatan' : ''}</summary><pre>${esc([r.rincian, r.catatan && 'Catatan: ' + r.catatan].filter(Boolean).join('\n'))}</pre></details>` : ''}
         <div class="onl-aksi">
           ${r.status !== 'Lunas' ? `<button type="button" class="small" data-onl-lunas="${esc(r.id)}">✓ Tandai Lunas</button>` : ''}
           ${r.adaBukti ? `<button type="button" class="ghost small" data-onl-bukti="${esc(r.id)}">🧾 Lihat bukti</button>` : ''}
           <select data-onl-status="${esc(r.id)}" aria-label="Ubah status"><option value="">Ubah status…</option>${['Belum bayar', 'Menunggu verifikasi', 'Perlu dicek penjual', 'Lunas', 'Kedaluwarsa', 'Ditolak', 'Batal'].filter(x => x !== r.status).map(x => `<option>${x}</option>`).join('')}</select>
+          ${(r.kirim === 'lokal' || r.kirim === 'ekspedisi') && !r.induk && (r.ongkir_final === '' || r.ongkir_final == null || ['Perlu dicek penjual', 'Belum bayar', 'Kedaluwarsa'].includes(r.status)) && !['Ditolak', 'Batal'].includes(r.status) ? `<button type="button" class="small${r.status === 'Perlu dicek penjual' ? '' : ' ghost'}" data-onl-ongkir="${esc(r.id)}">🚚 Ongkir final</button>` : ''}
+          ${r.token && r.status === 'Belum bayar' ? `<button type="button" class="ghost small" data-onl-link="${esc(r.id)}">🔗 Kirim link bayar</button>` : ''}
           <button type="button" class="ghost small" data-onl-jumlah="${esc(r.id)}">Ubah jumlah</button>
           <button type="button" class="ghost small" data-onl-hapus="${esc(r.id)}">Hapus</button>
           ${wa ? `<a href="https://wa.me/${wa}?text=${encodeURIComponent(pesanWa)}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}
         </div></div>`;
     }).join('');
 }
+// Link bayar untuk pembeli (katalog + server + nomor & token pesanan, tanpa kode akses)
+function linkBayar(no, token) {
+  const c = serverCfg.get(), u = new URL('katalog.html', location.href);
+  u.search = ''; if (c) u.searchParams.set('s', c.url);
+  u.hash = 'tagihan=' + encodeURIComponent(no) + '.' + token;
+  return u.toString();
+}
+function hasilOngkirFinal(h) {
+  const wa = waNomor(h.wa), sapa = 'Halo' + (h.nama ? ' ' + h.nama : '') + ', ini Gatar Gear. ';
+  const batas = h.kadaluarsa ? new Date(h.kadaluarsa).toLocaleString('id-ID', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : '';
+  let teks = '', info = '';
+  if (h.jenis === 'revisi') {
+    info = 'Total ' + h.no + ' diperbarui menjadi ' + rp(h.jumlah) + (h.potongan ? ' (sudah termasuk potongan ongkir ' + rp(h.potongan) + ')' : '') + '. Kirim link bayar ke pembeli.';
+    teks = sapa + 'Pesanan ' + h.no + (h.ongkir != null ? ' sudah kami cek, ongkirnya ' + rp(h.ongkir) + '.' : '.') + ' Total bayar ' + rp(h.jumlah) + (batas ? ', mohon dibayar sebelum ' + batas : '') + '. Bayar (QRIS / transfer) lewat link ini: ' + linkBayar(h.no, h.token) + ' Terima kasih!';
+  } else if (h.jenis === 'tagihan') {
+    info = (h.ulang ? '' : 'Ongkir sebenarnya ' + rp(h.ongkir) + ', lebih mahal ' + rp(h.selisih) + '. ') + 'Tagihan selisih ' + h.no + ' ' + rp(h.jumlah) + ' dibuat' + (batas ? ', berlaku sampai ' + batas : '') + '.';
+    teks = sapa + 'Untuk pesanan ' + (h.induk || '') + ', ongkir sebenarnya ternyata ' + (h.ulang ? 'lebih mahal' : rp(h.ongkir) + ', lebih mahal ' + rp(h.selisih)) + ' dari perhitungan. Mohon bayar selisihnya ' + rp(h.jumlah) + (batas ? ' sebelum ' + batas : '') + ' lewat link ini: ' + linkBayar(h.no, h.token) + ' Mohon maaf dan terima kasih!';
+  } else if (h.jenis === 'ditanggung') {
+    info = 'Ongkir sebenarnya ' + rp(h.ongkir) + ', lebih mahal ' + rp(h.selisih) + ' (di bawah batas selisih): ditanggung toko, tidak ada tagihan.';
+    teks = sapa + 'Pesanan ' + h.no + ' segera kami kirim. Terima kasih!';
+  } else if (h.jenis === 'voucher') {
+    info = 'Ongkir sebenarnya ' + rp(h.ongkir) + ', lebih murah ' + rp(h.voucher.nilai) + '. Voucher ' + h.voucher.kode + ' dibuat untuk nomor WA pembeli (berlaku s/d ' + h.voucher.sampai + ').';
+    teks = sapa + 'Ongkir pesanan ' + h.no + ' ternyata lebih murah ' + rp(h.voucher.nilai) + '. Kelebihannya kami jadikan voucher *' + h.voucher.kode + '* senilai ' + rp(h.voucher.nilai) + ', berlaku sampai ' + h.voucher.sampai + ' khusus untuk nomor WhatsApp ini. Masukkan kodenya saat checkout di katalog: ' + linkBayar('x', 'x').split('#')[0] + ' Terima kasih!';
+  } else {
+    info = 'Ongkir final ' + rp(h.ongkir) + ' dicatat, tidak ada selisih yang perlu ditagih / dikembalikan.';
+  }
+  $('onlMsg').className = 'msg';
+  $('onlMsg').innerHTML = esc(info) + (wa && teks ? ` <a href="https://wa.me/${wa}?text=${encodeURIComponent(teks)}" target="_blank" rel="noopener">💬 Kirim ke pembeli via WhatsApp</a>` : '') +
+    (h.token ? ` <button type="button" class="ghost small" data-salin-link="${esc(linkBayar(h.no, h.token))}">Salin link bayar</button>` : '');
+  $('onlMsg').scrollIntoView({block: 'nearest'});
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-salin-link]'); if (!b) return;
+  (navigator.clipboard ? navigator.clipboard.writeText(b.dataset.salinLink) : Promise.reject()).then(() => { b.textContent = 'Tersalin ✓'; }, () => prompt('Salin link ini:', b.dataset.salinLink));
+});
 async function ubahOnline(id, data, pesanOk) {
   try {
     const j = await db.call({action: 'bayar-ubah', id, data});
@@ -2177,6 +2223,31 @@ $('onlList').addEventListener('click', async e => {
     if (!jumlah) { onlSay('Jumlah harus diisi.', true); return; }
     l.disabled = true;
     return ubahOnline(r.id, {status: 'Lunas', jumlah}, 'Ditandai Lunas ' + rp(jumlah) + ' dan dicatat sebagai pendapatan di Keuangan.');
+  }
+  const og = e.target.closest('[data-onl-ongkir]');
+  if (og) {
+    const r = cari(og.dataset.onlOngkir); if (!r) return;
+    const sudahBayar = r.status === 'Lunas' || r.status === 'Menunggu verifikasi';
+    const v = prompt('Ongkir sebenarnya untuk ' + (r.no || '') + ' (Rp):\n' + (sudahBayar
+      ? 'Pesanan sudah dibayar dengan ongkir ' + rp(r.ongkir || 0) + '. Kalau lebih mahal ≥ batas selisih, dibuat tagihan selisih; kalau lebih murah, kelebihannya jadi voucher untuk pembeli.'
+      : 'Total pesanan dihitung ulang dengan ongkir ini, lalu kirim link bayar ke pembeli.'), String(r.ongkir_final || r.ongkir || ''));
+    if (v == null) return;
+    const ongkir = Number(String(v).replace(/\D/g, ''));
+    if (String(v).replace(/\D/g, '') === '') { onlSay('Isi ongkir dalam angka.', true); return; }
+    og.disabled = true;
+    try {
+      const x = await db.call({action: 'ongkir-final', id: r.id, ongkir});
+      onlData = x.data || onlData; cekNotifOnline(); renderOnline();
+      hasilOngkirFinal(x.hasil);
+      if (db.cek) db.cek().catch(() => {});
+    } catch (err) { onlSay('Gagal: ' + (err.message || err), true); og.disabled = false; }
+    return;
+  }
+  const lk = e.target.closest('[data-onl-link]');
+  if (lk) {
+    const r = cari(lk.dataset.onlLink); if (!r) return;
+    hasilOngkirFinal({jenis: r.induk ? 'tagihan' : 'revisi', no: r.no, induk: r.induk, token: r.token, jumlah: r.jumlah, ongkir: r.induk ? null : r.ongkir_final, kadaluarsa: r.kadaluarsa, nama: r.nama, wa: r.wa, ulang: true});
+    return;
   }
   const j = e.target.closest('[data-onl-jumlah]');
   if (j) {
@@ -2322,7 +2393,7 @@ const kartuVoucher = v => `<div class="vc-it${v.aktif === false ? ' mati' : ''}"
     <span class="vc-pakai">${v.kode ? 'Ditahan ' + (v.ditahan || 0) + ' · terpakai ' + (v.terpakai || 0) + (v.kuota ? ' dari ' + v.kuota : '') + (v.totalPotongan ? ' · total potongan lunas ' + rp(v.totalPotongan) : '') : 'Voucher baru'}</span>
     <span class="spacer" style="flex:1"></span><button type="button" class="ghost small" data-v-hapus>Hapus</button></div>
   <div class="vc-g">
-    <label>Jenis<select data-v="jenis"><option value="persen"${v.jenis !== 'ongkir' ? ' selected' : ''}>Persen dari belanja (%)</option><option value="ongkir"${v.jenis === 'ongkir' ? ' selected' : ''}>Potongan ongkir (Rp)</option></select></label>
+    <label>Jenis<select data-v="jenis"><option value="persen"${v.jenis !== 'ongkir' ? ' selected' : ''}>Persen dari belanja (%)</option><option value="ongkir"${v.jenis === 'ongkir' ? ' selected' : ''}>Potongan ongkir (Rp)</option><option value="saldo"${v.jenis === 'saldo' ? ' selected' : ''}>Saldo kelebihan bayar (Rp, tanpa batas margin)</option></select></label>
     <label>Nilai (% atau Rp)<input data-v="nilai" type="number" min="0" step="any" value="${esc(v.nilai ?? '')}"></label>
     <label>Potongan maks. (Rp, jenis %)<input data-v="maks" type="number" min="0" step="1000" value="${esc(v.maks || '')}"></label>
     <label>Minimal belanja (Rp)<input data-v="min_belanja" type="number" min="0" step="5000" value="${esc(v.min_belanja || '')}"></label>
@@ -2330,6 +2401,7 @@ const kartuVoucher = v => `<div class="vc-it${v.aktif === false ? ' mati' : ''}"
     <label>Maks. per nomor WA<input data-v="per_wa" type="number" min="0" step="1" value="${esc(v.per_wa ?? 1)}"></label>
     <label>Mulai<input data-v="mulai" type="date" value="${esc(v.mulai || '')}"></label>
     <label>Berakhir<input data-v="sampai" type="date" value="${esc(v.sampai || '')}"></label>
+    <label>Khusus nomor WA (opsional)<input data-v="wa" maxlength="20" inputmode="tel" value="${esc(v.wa || '')}" placeholder="semua pembeli"></label>
     <label style="grid-column:span 2">Keterangan (untuk kamu)<input data-v="keterangan" maxlength="100" value="${esc(v.keterangan || '')}"></label>
   </div></div>`;
 function isiVoucher() {
