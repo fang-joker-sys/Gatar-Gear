@@ -138,6 +138,14 @@ function batasEkspedisi(r) {
 .rek button:hover{border-color:var(--accent);color:var(--accent-strong)}
 .qris{background:#fff;border-radius:12px;padding:10px;text-align:center;color:var(--ink)}
 .qris img{width:100%;max-width:280px;display:block;margin:auto;border-radius:6px}
+.qd{display:grid;gap:6px;justify-items:center}
+.qd-nama{font-weight:800;font-size:15px;color:#1a1b1f}
+.qd img{width:100%;max-width:260px;image-rendering:pixelated;display:block}
+.qd-lbl{font-size:12px;color:#6b6f78;margin-top:2px}
+.qd-nom{font-size:24px;font-weight:800;color:#ea580c;font-variant-numeric:tabular-nums;line-height:1}
+.qd-ket{color:#52525b!important;text-align:center}
+.qd-unduh{margin-top:4px;padding:9px 16px;border-radius:9px;border:0;background:#111214;color:#fff;font-weight:700;font-size:13px;cursor:pointer}
+.qd-unduh:hover{background:var(--accent-strong)}
 .qris-kosong{background:repeating-linear-gradient(45deg,#f4f4f5 0 12px,#ececee 12px 24px);color:#52525b;border-radius:12px;padding:22px 14px;text-align:center;font-size:13px}
 .qris-kosong b{display:block;color:#1a1b1f;font-size:15px;margin-bottom:4px}
 .ringkas{display:grid;gap:6px;font-size:14px}
@@ -250,6 +258,7 @@ function renderPesan() {
   tunai.disabled = pesan.kirim !== 'ambil'; tunai.closest('label').classList.toggle('mati', tunai.disabled);
   if (tunai.disabled && pesan.bayar === 'tunai') { pesan.bayar = ''; tunai.checked = false; }
   $('bayarQris').hidden = pesan.bayar !== 'qris';
+  if (pesan.bayar === 'qris') perbaruiQris();
   $('bayarTf').hidden = !/^(bri|mandiri)$/.test(pesan.bayar);
   document.querySelectorAll('#bayarTf .rek').forEach(el => { el.style.outline = el.dataset.rek === pesan.bayar ? '2px solid var(--accent)' : ''; });
 
@@ -282,7 +291,7 @@ function teksPesanan(no) {
   const f = $('psnForm'), daftar = isiKeranjang().filter(x => x.r);
   const subtotal = daftar.reduce((s, x) => s + Number(x.r.jual) * x.q, 0);
   const o = hitungOngkir(daftar);
-  const bayar = {qris: 'QRIS', tunai: 'Tunai saat ambil di toko'};
+  const bayar = {qris: 'QRIS' + (qrisInfo ? ' (nominal di QR ' + rp(nominalQris().nominal) + ')' : ''), tunai: 'Tunai saat ambil di toko'};
   PEMBAYARAN.rekening.forEach(r => { bayar[r.kode] = 'Transfer ' + r.bank + ' ' + r.no + ' a.n. ' + r.an; });
   const baris = [
     '*PESANAN BARU - Gatar Gear (Fadhil Motor)*',
@@ -326,6 +335,7 @@ function muatQris() {
   const img = new Image();
   img.alt = 'QRIS Gatar Gear'; img.referrerPolicy = 'no-referrer';
   const kosong = () => {
+    if (qrisInfo) return tampilQris();
     box.innerHTML = '<div class="qris-kosong"><b>QRIS segera tersedia</b>Sementara gunakan transfer bank, atau minta QRIS ke penjual lewat WhatsApp.</div>';
     const opsi = document.querySelector('#bayarOpsi [value=qris]');
     opsi.closest('label').querySelector('small').textContent = 'Segera tersedia. Sementara QRIS bisa diminta ke penjual lewat WhatsApp.';
@@ -344,16 +354,102 @@ function muatQris() {
     }
     const src = daftar[i++]; img.src = /^https?:/.test(src) ? src : src + '?v=' + Math.floor(Date.now() / 600000);
   };
-  img.onload = () => { box.innerHTML = '<div class="qris"></div>'; box.firstChild.appendChild(img); box.firstChild.insertAdjacentHTML('beforeend', '<div class="catatan" style="color:#52525b;margin-top:6px">Scan dengan aplikasi bank / e-wallet. Bayar sesuai total yang dikonfirmasi penjual.</div>'); };
   img.onerror = coba;
+  img.onload = () => {
+    qrisStatisUrl = img.src;
+    if (qrisInfo) return tampilQris();
+    box.innerHTML = '<div class="qris"></div>'; box.firstChild.appendChild(img);
+    box.firstChild.insertAdjacentHTML('beforeend', '<div class="catatan" style="color:#52525b;margin-top:6px">Scan dengan aplikasi bank / e-wallet, lalu ketik nominal <b id="qrisNomStatis"></b>.</div><button type="button" class="qd-unduh" data-unduh-qris-statis>⬇ Unduh QRIS</button>');
+    perbaruiQris();
+  };
   // Urutan: QRIS dari menu "QRIS & foto toko" (Drive), lalu file di folder pembayaran/ GitHub
-  muatAset().then(a => { daftar = (a.qris ? [asetUrl(a.qris, 1000)] : []).concat(PEMBAYARAN.qris); coba(); });
+  muatAset().then(a => {
+    daftar = (a.qris ? [asetUrl(a.qris, 1000)] : []).concat(PEMBAYARAN.qris); coba();
+    ambilInfoQris(a).then(info => { if (info) { qrisInfo = info; tampilQris(); renderPesan(); } }).catch(() => {});
+  });
 }
+
+// ===== QRIS dinamis: nominal otomatis sesuai checkout =====
+let qrisInfo = null, qrisStatisUrl = '', qrisNominalTampil = -1, noCheckout = '', qrisTerakhir = null;
+const QRIS_KEY = 'gatar-gear-qris-v1';
+function muatSkrip(src) {
+  return new Promise((ok, gagal) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => gagal(new Error('gagal memuat ' + src)); document.head.appendChild(el); });
+}
+function muatGambarQ(src, cors) {
+  return new Promise((ok, gagal) => {
+    const im = new Image(); if (cors) im.crossOrigin = 'anonymous';
+    const t = setTimeout(() => gagal(new Error('timeout')), 15000);
+    im.onload = () => { clearTimeout(t); ok(im); }; im.onerror = () => { clearTimeout(t); gagal(new Error('gagal')); };
+    im.referrerPolicy = 'no-referrer'; im.src = src;
+  });
+}
+// Baca isi QRIS statis toko (sekali, lalu disimpan di perangkat)
+async function ambilInfoQris(a) {
+  if (typeof QRIS === 'undefined') return null;
+  const kunci = a.qris || 'github';
+  try { const c = JSON.parse(localStorage.getItem(QRIS_KEY)); if (c && c.kunci === kunci) { const i = QRIS.cek(c.payload); if (i) { await muatSkrip('vendor/qrcode.min.js?v=1'); return i; } } } catch {}
+  await Promise.all([muatSkrip('vendor/jsQR.min.js?v=1'), muatSkrip('vendor/qrcode.min.js?v=1')]);
+  const kandidat = [], id = a.qris && (String(a.qris).match(/(?:\/d\/|[?&]id=)([\w-]{20,})/) || [])[1];
+  if (SERVER && id) kandidat.push(async () => {
+    const j = await (await fetch(SERVER, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({action: 'foto', id})})).json();
+    if (!j.ok) throw new Error(j.error);
+    return muatGambarQ('data:' + j.data.mime + ';base64,' + j.data.data, false);
+  });
+  if (a.qris) kandidat.push(() => muatGambarQ(asetUrl(a.qris, 1200), true));
+  if (!a.qris) PEMBAYARAN.qris.forEach(src => kandidat.push(() => muatGambarQ(src, false)));
+  for (const k of kandidat) {
+    try {
+      const info = QRIS.bacaGambar(await k());
+      if (info) { try { localStorage.setItem(QRIS_KEY, JSON.stringify({kunci, payload: info.payload})); } catch {} return info; }
+    } catch {}
+  }
+  return null;
+}
+function nominalQris() {
+  const daftar = isiKeranjang().filter(x => x.r), o = hitungOngkir(daftar);
+  const subtotal = daftar.reduce((s, x) => s + Number(x.r.jual) * x.q, 0);
+  if (pesan.kirim === 'ambil') return {nominal: subtotal, ket: 'Sesuai total belanja (ambil di toko).'};
+  if (o.kosong) return {nominal: subtotal, ket: 'Belum termasuk ongkir. Isi jarak / daerah tujuan dulu supaya ongkir ikut masuk ke nominal QRIS.'};
+  return {nominal: subtotal + o.min, ket: 'Barang ' + rp(subtotal) + ' + ongkir ' + rp(o.min) + ' (perkiraan). Kalau ongkir resmi berbeda, penjual akan mengabari selisihnya.'};
+}
+function tampilQris() {
+  const box = $('qrisBox'); if (!qrisInfo || !box) return;
+  document.querySelector('#bayarOpsi [value=qris]').closest('label').querySelector('small').textContent = 'Scan dengan aplikasi bank / e-wallet apa saja. Nominal terisi otomatis.';
+  box.innerHTML = `<div class="qris qd"><div class="qd-nama">${esc(qrisInfo.nama || 'Gatar Gear')}</div><img id="qrisImg" alt="QRIS dengan nominal"><div class="qd-lbl">Total bayar (terisi otomatis saat di-scan)</div><div class="qd-nom" id="qrisNom"></div><div class="catatan qd-ket" id="qrisKet"></div><button type="button" class="qd-unduh" data-unduh-qris>⬇ Unduh QRIS</button></div>`;
+  qrisNominalTampil = -1; perbaruiQris();
+}
+function perbaruiQris() {
+  const n = nominalQris();
+  if (!qrisInfo) { const el = $('qrisNomStatis'); if (el) el.textContent = rp(n.nominal); return; }
+  if (!$('qrisImg')) return;
+  $('qrisKet').textContent = n.ket;
+  if (n.nominal === qrisNominalTampil) return;
+  qrisNominalTampil = n.nominal;
+  $('qrisNom').textContent = rp(n.nominal);
+  try { $('qrisImg').src = QRIS.gambarQr(QRIS.denganNominal(qrisInfo, n.nominal), 520).toDataURL('image/png'); } catch {}
+}
+function unduhQris(info, nominal, no) {
+  const cv = QRIS.kartu(info, nominal, {no});
+  cv.toBlob(b => {
+    const a = document.createElement('a'), u = URL.createObjectURL(b);
+    a.href = u; a.download = 'QRIS-Gatar-Gear-' + (no || 'pesanan') + '-Rp' + Math.round(nominal) + '.png';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 30000);
+  }, 'image/png');
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-unduh-qris]') && qrisInfo) unduhQris(qrisInfo, nominalQris().nominal, noCheckout);
+  if (e.target.closest('[data-unduh-qris-terakhir]') && qrisTerakhir) unduhQris(qrisTerakhir.info, qrisTerakhir.nominal, qrisTerakhir.no);
+  if (e.target.closest('[data-unduh-qris-statis]') && qrisStatisUrl) {
+    const a = document.createElement('a'); a.href = qrisStatisUrl; a.download = 'QRIS-Gatar-Gear.png'; a.target = '_blank'; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+});
 
 // ===== Tahap: keranjang → checkout → selesai =====
 let tahapPesan = 'keranjang';
 function aturTahap(t, gulir) {
   tahapPesan = t; $('pesan').dataset.tahap = t;
+  if (t === 'checkout' && !noCheckout) noCheckout = nomorPesanan();
   $('psnMsg').textContent = ''; $('psnMsg').className = 'psn-msg';
   if (gulir) $('pesan').scrollIntoView({behavior: 'smooth', block: 'start'});
 }
@@ -435,7 +531,8 @@ let pesanTerlihat = false;
     e.preventDefault();
     const m = $('psnMsg'), salah = cekForm();
     if (salah) { m.className = 'psn-msg err'; m.textContent = salah; return; }
-    const k = KONTAK[$('psnKontak').value] || KONTAK[0], no = nomorPesanan();
+    const k = KONTAK[$('psnKontak').value] || KONTAK[0], no = noCheckout || nomorPesanan();
+    qrisTerakhir = pesan.bayar === 'qris' && qrisInfo ? {info: qrisInfo, nominal: nominalQris().nominal, no} : null;
     const waUrl = 'https://wa.me/' + noWa(k.no) + '?text=' + encodeURIComponent(teksPesanan(no));
     window.open(waUrl, '_blank', 'noopener');
     catatPesananServer(no);
@@ -446,7 +543,8 @@ let pesanTerlihat = false;
     selesaiPesan(`<b>Pesanan ${esc(no)} terkirim — pembelian selesai!</b>
       <p>Terima kasih${nama ? ', ' + esc(nama) : ''}. Pesananmu dikirim ke WhatsApp <b>${esc(k.nama)}</b>. Penjual akan membalas untuk konfirmasi stok, ongkir resmi, dan total pembayaran.</p>${bayarTeks}
       <p style="font-size:12px">WhatsApp tidak terbuka atau pesan belum terkirim? Tekan tombol di bawah.</p>`);
-    $('psAksi').innerHTML = `<a class="utama" href="${esc(waUrl)}" target="_blank" rel="noopener">💬 Buka WhatsApp lagi</a><button type="button" data-tutup-selesai>Lanjut belanja</button>`;
+    $('psAksi').innerHTML = `<a class="utama" href="${esc(waUrl)}" target="_blank" rel="noopener">💬 Buka WhatsApp lagi</a>${qrisTerakhir ? `<button type="button" data-unduh-qris-terakhir>⬇ Unduh QRIS ${rp(qrisTerakhir.nominal)}</button>` : ''}<button type="button" data-tutup-selesai>Lanjut belanja</button>`;
+    noCheckout = '';
     keKatalog();
   });
   pasangKonfirmasi();
@@ -483,6 +581,7 @@ function isiKonfirmasi() {
   if (!f.wa.value) f.wa.value = l.wa;
   if (!f.nama.value) f.nama.value = l.nama || '';
   if (l.metode && l.metode !== 'Tunai' && l.metode !== 'Lainnya') f.metode.value = l.metode;
+  if (l.metode === 'QRIS' && !f.jumlah.value && l.jumlah) f.jumlah.value = l.jumlah;
   $('konfLast').textContent = 'Pesanan terakhir kamu: ' + l.no + ' (estimasi ' + rp(l.jumlah) + '). Bayar sesuai total yang dikonfirmasi penjual.';
 }
 function kecilkanBukti(file) {
