@@ -436,6 +436,7 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
 .gg-duo .roda .angin line:nth-child(2){animation-delay:.35s}
 .gg-duo .roda .angin line:nth-child(3){animation-delay:.7s}
 .gg-duo .roda .angin line:nth-child(4){animation-delay:.2s}
+.gg-duo.selesai *,.gg-duo.selesai *::before,.gg-duo.selesai *::after{animation:none!important}
 @keyframes rodaPutar{to{transform:rotate(360deg)}}
 @keyframes rodaHenti{to{transform:rotate(360deg)}}
 @keyframes rodaAngin{0%{transform:translateX(60px);opacity:0}25%{opacity:.75}100%{transform:translateX(-90px);opacity:0}}
@@ -927,10 +928,10 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
 </dialog>
 <footer>Gatar Gear · List item barang toko</footer>
 
-<script src="ikon.js?v=20261219n"></script>
-<script src="lokasi.js?v=20261219n"></script>
-<script src="mirip.js?v=20261219n"></script>
-<script src="keatas.js?v=20261219n"></script>
+<script src="ikon.js?v=20261219o"></script>
+<script src="lokasi.js?v=20261219o"></script>
+<script src="mirip.js?v=20261219o"></script>
+<script src="keatas.js?v=20261219o"></script>
 <script>
 const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2772,6 +2773,11 @@ $('installNow').addEventListener('click', async () => {
 
 render();
 init();
+</script>
+<script>
+// Animasi banner hanya diputar sekali (±8 detik) per pembukaan halaman;
+// pindah menu tidak memutarnya ulang.
+setTimeout(function () { document.querySelectorAll('.gg-duo').forEach(function (e) { e.classList.add('selesai'); }); }, 8500);
 </script>
 </body>
 </html>
