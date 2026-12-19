@@ -856,6 +856,7 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
       <label class="cek" id="shServerWrap" hidden><input type="checkbox" id="shServer" checked> Aktifkan form <b>Request barang</b> di katalog (lewat server sinkron; kode akses tidak ikut di link)</label>
     </div>
     <div class="share-link"><input id="shLink" readonly aria-label="Link katalog"><button type="button" id="shCopy">Salin link</button></div>
+    <div id="shPendek" class="edit-hint" hidden></div>
     <div id="shMsg" class="msg" role="status"></div>
     <div class="dlg-actions">
       <a class="btn ghost" id="shWa" target="_blank" rel="noopener">Kirim via WhatsApp</a>
@@ -875,10 +876,10 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
 </dialog>
 <footer>Gatar Gear · List item barang toko</footer>
 
-<script src="ikon.js?v=20261219k"></script>
-<script src="lokasi.js?v=20261219k"></script>
-<script src="mirip.js?v=20261219k"></script>
-<script src="keatas.js?v=20261219k"></script>
+<script src="ikon.js?v=20261219l"></script>
+<script src="lokasi.js?v=20261219l"></script>
+<script src="mirip.js?v=20261219l"></script>
+<script src="keatas.js?v=20261219l"></script>
 <script>
 const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2645,8 +2646,17 @@ function linkKatalog() {
   if (c && $('shServer').checked) u.searchParams.set('s', c.url);
   return u.toString();
 }
+// Link pendek (domain sendiri, tanpa ?s=...) bisa dipakai kalau tab Pengaturan berisi kunci "server" = URL server ini
+let shServerUtama = null;
+function linkPendekOk() {
+  const c = serverCfg.get();
+  return !!(c && shServerUtama === c.url && $('shServer').checked && !$('shSheet').value && $('shJumlah').checked);
+}
 function updateShare() {
-  const link = linkKatalog();
+  const c = serverCfg.get();
+  const link = linkPendekOk() ? new URL('katalog', location.href).toString().replace(/\/index\.html\/katalog$/, '/katalog') : linkKatalog();
+  $('shPendek').hidden = !c || shServerUtama === null || linkPendekOk() || !$('shServer').checked || !!$('shSheet').value || !$('shJumlah').checked;
+  $('shPendek').innerHTML = c ? `Mau link pendek <b>${esc(new URL('katalog', location.href).host)}/katalog</b> (tanpa Bitly) yang tetap tersambung ke server? Buka spreadsheet <a href="https://docs.google.com/spreadsheets/d/${ASET_SHEET_ID}/edit" target="_blank" rel="noopener">Gatar Gear - Product</a> → tab <b>Pengaturan</b>, tambahkan baris: kolom kunci <b>server</b>, kolom nilai = URL server <button type="button" class="small" id="shSalinServer">Salin URL server</button>. Lalu tutup &amp; buka lagi menu ini.` : '';
   $('shLink').value = link;
   $('shOpen').href = link;
   $('shWa').href = 'https://wa.me/?text=' + encodeURIComponent('Katalog Gatar Gear (harga & stok terbaru): ' + link);
@@ -2658,8 +2668,14 @@ $('navShare').addEventListener('click', e => {
   $('shMsg').textContent = '';
   updateShare();
   $('shareDlg').showModal();
+  if (serverCfg.get()) muatAset(true).then(a => { shServerUtama = String(a.server || '').trim(); updateShare(); });
 });
 ['shSheet', 'shJumlah', 'shServer'].forEach(id => $(id).addEventListener('change', updateShare));
+document.addEventListener('click', e => {
+  const b = e.target.closest('#shSalinServer'); if (!b) return;
+  const u = (serverCfg.get() || {}).url || '';
+  (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => { b.textContent = 'Tersalin ✓'; }, () => prompt('Salin URL server ini:', u));
+});
 $('shCopy').addEventListener('click', async () => {
   const link = $('shLink').value;
   try { await navigator.clipboard.writeText(link); }

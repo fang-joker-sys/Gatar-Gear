@@ -331,8 +331,8 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
 </dialog>
 <footer>Gatar Gear · Harga dapat berubah sewaktu-waktu. Hubungi toko untuk memastikan ketersediaan.</footer>
 
-<script src="ikon.js?v=20261219k"></script>
-<script src="lokasi.js?v=20261219k"></script>
+<script src="ikon.js?v=20261219l"></script>
+<script src="lokasi.js?v=20261219l"></script>
 <script>
 // ===== Kontak person (pesan lewat WhatsApp)
 const KONTAK = [
@@ -364,7 +364,18 @@ const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const params = new URLSearchParams(location.search);
 const SHEET_ID = '10BPc-57hbCEhMs1jY3Naoy1Vi1XOhqA2YHTxQHAYdag';
 const SHEETS = [{key: 'sparepart', name: 'List Barang Sparepart'}, {key: 'elektronik', name: 'List Barang Elektronik'}];
-const SERVER = /^https:\/\/script\.google(usercontent)?\.com\//.test(params.get('s') || '') ? params.get('s') : '';
+// Server toko: dari link (?s=...) atau, untuk link pendek gatargear.web.id/katalog, dari tab Pengaturan (kunci "server")
+const SRV_KEY = 'gatar-gear-server-katalog-v1';
+const srvUtama = u => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(String(u || '').trim());
+const SERVER = /^https:\/\/script\.google(usercontent)?\.com\//.test(params.get('s') || '') ? params.get('s')
+  : params.has('s') ? '' : (() => { try { const u = localStorage.getItem(SRV_KEY); return srvUtama(u) ? u : ''; } catch { return ''; } })();
+if (!params.has('s')) window.addEventListener('load', () => muatAset().then(a => {
+  if (!a || !Object.keys(a).length) return; // gagal dibaca: biarkan
+  const u = srvUtama(a.server) ? String(a.server).trim() : '';
+  if (u === SERVER) return;
+  try { if (u) localStorage.setItem(SRV_KEY, u); else localStorage.removeItem(SRV_KEY); } catch { return; }
+  location.reload();
+}));
 const HANYA = SHEETS.some(s => s.key === params.get('sheet')) ? params.get('sheet') : '';
 const STOK_RINGKAS = params.get('stok') === 'ringkas';
 let items = [], jenisAktif = '', updated = null, lastView = [];
@@ -686,9 +697,9 @@ $('reqForm').addEventListener('submit', async e => {
 });
 tampilkanLokasi($('lokasiToko'));
 </script>
-<script src="qris.js?v=20261219k"></script>
-<script src="pesan.js?v=20261219k"></script>
-<script src="keatas.js?v=20261219k"></script>
+<script src="qris.js?v=20261219l"></script>
+<script src="pesan.js?v=20261219l"></script>
+<script src="keatas.js?v=20261219l"></script>
 <script>
 muat();
 setInterval(() => { if (!document.hidden) muat(); }, 30000);
