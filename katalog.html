@@ -83,6 +83,26 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
 .gg-banner .bn{background:linear-gradient(90deg,#e1673a 0%,#dd6439 50%,#da613f 100%);border-radius:16px;overflow:hidden;display:flex;justify-content:center;box-shadow:0 10px 30px rgba(0,0,0,.35)}
 .gg-banner img{display:block;width:100%;max-width:640px;height:auto;-webkit-mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent);mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent)}
 @media (max-width:640px){.gg-banner{padding:0 12px;margin-top:12px}.gg-banner .bn{border-radius:12px}.gg-banner img{-webkit-mask-image:none;mask-image:none}}
+.gg-duo .bn{display:grid;grid-template-columns:7fr 3fr;position:relative;justify-content:stretch}
+.gg-duo .bn-gg{display:flex;justify-content:center;align-items:center;min-width:0;padding-right:18px}
+.gg-duo .bn-ge{position:relative;margin-left:-30px;padding:14px 14px 14px 46px;display:flex;align-items:center;justify-content:center;min-width:0;
+  background:linear-gradient(135deg,#2f428f 0%,#2f5a9a 50%,#3077a3 100%);
+  clip-path:polygon(52px 0,100% 0,100% 100%,8px 100%,40px 52%,22px 45%)}
+.gg-duo .bn-ge::after{content:"";position:absolute;inset:0;background:radial-gradient(60% 80% at 20% 50%,rgba(255,255,255,.55),transparent 70%);opacity:0;pointer-events:none;animation:gePetirKilat 6s infinite}
+.gg-duo .ge-isi{display:grid;justify-items:center;gap:6px;text-align:center;width:100%;position:relative;z-index:1}
+.gg-duo .bn-ge img{width:92%;max-width:340px;height:auto;-webkit-mask-image:none;mask-image:none;filter:drop-shadow(0 2px 6px rgba(0,0,0,.25))}
+.gg-duo .ge-isi p{margin:4px 0 0;color:#e0f2fe;font-size:13px;font-weight:600;letter-spacing:.3px}
+.gg-duo .ge-isi ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+.gg-duo .ge-isi li{font-size:12px;font-weight:600;color:#fff;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);padding:3px 9px;border-radius:999px}
+.gg-duo .petir{position:absolute;top:0;left:calc(70% - 30px);width:60px;height:100%;pointer-events:none;overflow:visible;z-index:2}
+.gg-duo .petir polyline{fill:none;stroke-linejoin:miter;vector-effect:non-scaling-stroke}
+.gg-duo .petir .glow{stroke:#93c5fd;stroke-width:9;opacity:.45;filter:blur(3px)}
+.gg-duo .petir .inti{stroke:#fffbe6;stroke-width:3;filter:drop-shadow(0 0 3px #fde047) drop-shadow(0 0 8px #60a5fa);animation:gePetir 6s infinite}
+@keyframes gePetir{0%,80%,100%{opacity:.9}82%{opacity:.15}84%{opacity:1}86%{opacity:.3}88%{opacity:1}}
+@keyframes gePetirKilat{0%,81%,89%,100%{opacity:0}84%{opacity:1}86%{opacity:.2}88%{opacity:.8}}
+@media (prefers-reduced-motion:reduce){.gg-duo .petir .inti,.gg-duo .bn-ge::after{animation:none}}
+@media (max-width:640px){.gg-duo .bn-gg{padding-right:8px}.gg-duo .bn-ge{margin-left:-18px;padding:8px 6px 8px 26px;clip-path:polygon(30px 0,100% 0,100% 100%,4px 100%,24px 52%,12px 45%)}
+  .gg-duo .petir{left:calc(70% - 18px);width:36px}.gg-duo .ge-isi p,.gg-duo .ge-isi ul{display:none}.gg-duo .bn-ge img{width:96%}}
 .hero{max-width:1400px;margin:auto;padding:22px 20px 6px}
 .hero h1{margin:0;font-size:24px}
 .hero h1::after{content:"";display:block;width:44px;height:3px;background:var(--accent);border-radius:2px;margin-top:8px}
@@ -163,7 +183,7 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
   </div>
 </div></header>
 
-<div class="gg-banner"><div class="bn"><picture><source type="image/webp" srcset="brand/banner-900.webp 980w, brand/banner.webp 1691w" sizes="(max-width:640px) 100vw, 640px"><img src="brand/banner.jpg" srcset="brand/banner-900.jpg 980w, brand/banner.jpg 1691w" sizes="(max-width:640px) 100vw, 640px" width="1691" height="672" alt="Gatar Gear &amp; Sparepart" fetchpriority="high"></picture></div></div>
+<div class="gg-banner gg-duo"><div class="bn"><div class="bn-gg"><picture><source type="image/webp" srcset="brand/banner-900.webp 980w, brand/banner.webp 1691w" sizes="(max-width:640px) 70vw, 640px"><img src="brand/banner.jpg" srcset="brand/banner-900.jpg 980w, brand/banner.jpg 1691w" sizes="(max-width:640px) 70vw, 640px" width="1691" height="672" alt="Gatar Gear &amp; Sparepart" fetchpriority="high"></picture></div><div class="bn-ge"><div class="ge-isi"><img src="brand/gatar-elektronic.png" alt="Gatar Elektro.nic" width="900" height="282" loading="eager"></div></div><svg class="petir" viewBox="0 0 60 100" preserveAspectRatio="none" aria-hidden="true"><polyline class="glow" points="52,0 22,45 40,52 8,100"/><polyline class="inti" points="52,0 22,45 40,52 8,100"/></svg></div></div>
 <div class="hero">
   <h1>Katalog barang</h1>
   <p>Sparepart motor dan elektronik. Harga jual dan stok diperbarui otomatis dari data toko.</p>
@@ -309,8 +329,8 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
 </dialog>
 <footer>Gatar Gear · Harga dapat berubah sewaktu-waktu. Hubungi toko untuk memastikan ketersediaan.</footer>
 
-<script src="ikon.js?v=20261219d"></script>
-<script src="lokasi.js?v=20261219d"></script>
+<script src="ikon.js?v=20261219e"></script>
+<script src="lokasi.js?v=20261219e"></script>
 <script>
 // ===== Kontak person (pesan lewat WhatsApp)
 const KONTAK = [
@@ -655,9 +675,9 @@ $('reqForm').addEventListener('submit', async e => {
 });
 tampilkanLokasi($('lokasiToko'));
 </script>
-<script src="qris.js?v=20261219d"></script>
-<script src="pesan.js?v=20261219d"></script>
-<script src="keatas.js?v=20261219d"></script>
+<script src="qris.js?v=20261219e"></script>
+<script src="pesan.js?v=20261219e"></script>
+<script src="keatas.js?v=20261219e"></script>
 <script>
 muat();
 setInterval(() => { if (!document.hidden) muat(); }, 30000);

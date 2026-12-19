@@ -6,7 +6,7 @@ Website untuk mencatat stok barang, pendapatan & pengeluaran bulanan, serta sisa
 - `index.html` — website (bisa dibuka langsung atau lewat GitHub Pages).
 - `katalog.html` — katalog untuk pembeli: foto, harga jual, dan stok (hanya-lihat). Bisa disimpan/dibagikan sebagai PDF. Linknya dibagikan lewat menu **Bagikan katalog**.
 - `lokasi.js` — lokasi toko (Google Maps) dan foto toko; dipakai menu **Lokasi toko** dan halaman katalog. Foto toko diganti lewat menu **QRIS & foto toko** (disimpan di Drive, link di tab "Pengaturan" spreadsheet produk); folder `toko/` dipakai sebagai cadangan.
-- `brand/` — banner headline "Gatar Gear & Sparepart" (JPG + WebP, ukuran besar & kecil) di dashboard (Ringkasan) dan katalog.
+- `brand/` — banner headline "Gatar Gear & Sparepart" (JPG + WebP) di dashboard (Ringkasan) dan katalog; di katalog banner dibagi 70:30 dengan logo Gatar Elektro.nic (`gatar-elektronic.png`), dipisah efek petir.
 - `qris.js` — QRIS dinamis: membaca QRIS statis toko (dari menu QRIS & foto toko) lalu membuat QRIS dengan nominal checkout terisi otomatis (tag 54 + CRC), plus kartu QRIS siap unduh. Library di `vendor/` (jsQR, qrcode-generator).
 - `pesan.js` — menu **Pesan online** di katalog: keranjang → **Checkout** → selesai (pembeli kembali ke katalog, keranjang dikosongkan), estimasi ongkir (kurir lokal per km & ekspedisi per zona/berat — angka perkiraan, atur di `ONGKIR`), pembayaran (QRIS dari folder `pembayaran/`, nomor rekening di `PEMBAYARAN`), kirim pesanan ke WhatsApp kontak toko (bernomor GG-…, otomatis tercatat), dan form **Konfirmasi pembayaran** (bukti transfer) yang masuk ke menu **Pemasukan online** di dashboard.
 - `keatas.js` — tombol **↑ Ke atas** yang muncul saat halaman digulir (aplikasi & katalog).
