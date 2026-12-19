@@ -53,6 +53,7 @@ function siapkan() {
   sheetRequest(); // tab "Request" untuk request barang dari pembeli
   sheetPengaturan(); // tab "Pengaturan" (QRIS & foto toko) di spreadsheet Gatar Gear - Product
   sheetBayar(); folderBukti(); // tab "Pemasukan Online" + folder bukti pembayaran (privat)
+  pasangPemicuKedaluwarsa(); // cek pesanan yang lewat batas bayar tiap 10 menit
   if (KIRIM_EMAIL) MailApp.getRemainingDailyQuota(); // memastikan izin kirim email notifikasi
   if (KODE_AKSES === KODE_CONTOH || KODE_AKSES.length < 8) {
     throw new Error('Ganti KODE_AKSES di baris atas dengan kode rahasia minimal 8 karakter, lalu Run lagi.');
@@ -80,6 +81,11 @@ function tangani(req) {
     // Pesanan & konfirmasi pembayaran dari katalog (tanpa kode akses, dibatasi)
     if (req.action === 'pesanan') return keluar(Object.assign({ok: true}, catatPesanan(req)));
     if (req.action === 'bayar') return keluar(Object.assign({ok: true}, konfirmasiBayar(req)));
+    // Ongkir & total dihitung di server (harga dari spreadsheet, tarif dari menu Aturan ongkir)
+    if (req.action === 'ongkir-opsi') return keluar({ok: true, data: opsiOngkirPublik()});
+    if (req.action === 'hitung') { batasPublik('htg', 120); return keluar({ok: true, data: hitungPesanan(req, true)}); }
+    if (req.action === 'buat-pesanan') return keluar({ok: true, data: buatPesanan(req)});
+    if (req.action === 'status-pesanan') return keluar({ok: true, data: statusPesanan(req)});
     if (KODE_AKSES === KODE_CONTOH) return keluar({ok: false, error: 'Server belum disiapkan: KODE_AKSES belum diganti.'});
     if (String(req.kode || '') !== KODE_AKSES) return keluar({ok: false, error: 'Kode akses salah.'});
     const aksi = req.action || 'semua';
@@ -91,6 +97,7 @@ function tangani(req) {
     if (aksi === 'request-hapus') { hapusRequest(req.ids || [req.id]); return keluar({ok: true}); }
     if (aksi === 'bayar-list') return keluar({ok: true, data: bacaBayar()});
     if (aksi === 'bayar-bukti') return keluar({ok: true, data: ambilBukti(req.id)});
+    if (aksi === 'ongkir-baca') return keluar({ok: true, data: bacaOngkir()});
 
     const lock = LockService.getScriptLock();
     lock.waitLock(20000);
@@ -108,6 +115,7 @@ function tangani(req) {
       else if (aksi === 'bayar-hapus') { hapusBayar(req.id); naikkanVersi(); return keluar({ok: true, data: bacaBayar()}); }
       else if (aksi === 'aset-simpan') { const url = simpanAset(req.jenis, req.data, req.mime); return keluar({ok: true, url: url, data: bacaAset()}); }
       else if (aksi === 'aset-hapus') { hapusAset(req.jenis); return keluar({ok: true, data: bacaAset()}); }
+      else if (aksi === 'ongkir-simpan') { return keluar({ok: true, data: simpanOngkir(req.data || {})}); }
       else if (aksi === 'barang-foto-hapus') { hapusFoto(req.sheet, req.row, req.nama); naikkanVersi(); return keluar({ok: true}); }
       else if (aksi === 'impor') {
         const data = req.data || {};
@@ -494,8 +502,11 @@ function hapusAset(jenis) {
 // Tab "Pemasukan Online" di spreadsheet server. Bukti pembayaran disimpan PRIVAT di folder
 // "Gatar Gear - Bukti Pembayaran" (hanya bisa dilihat lewat aplikasi toko dengan kode akses).
 // Saat ditandai Lunas, otomatis dicatat sebagai Pendapatan di Keuangan (tab Transaksi).
-const KOLOM_BAYAR = ['id', 'waktu', 'no', 'nama', 'wa', 'metode', 'jumlah', 'rincian', 'status', 'bukti', 'catatan', 'sumber', 'diubah'];
-const STATUS_BAYAR = ['Belum bayar', 'Menunggu verifikasi', 'Lunas', 'Ditolak', 'Batal'];
+// Kolom baru selalu ditambahkan di akhir supaya data lama tetap terbaca.
+const KOLOM_BAYAR = ['id', 'waktu', 'no', 'nama', 'wa', 'metode', 'jumlah', 'rincian', 'status', 'bukti', 'catatan', 'sumber', 'diubah',
+  'kirim', 'alamat', 'subtotal', 'ongkir', 'kode_unik', 'kadaluarsa', 'barang'];
+const ANGKA_BAYAR = {jumlah: true, subtotal: true, ongkir: true, kode_unik: true};
+const STATUS_BAYAR = ['Belum bayar', 'Menunggu verifikasi', 'Lunas', 'Perlu dicek penjual', 'Kedaluwarsa', 'Ditolak', 'Batal'];
 const METODE_BAYAR = ['QRIS', 'BRI', 'Mandiri', 'Tunai', 'Lainnya'];
 const NAMA_FOLDER_BUKTI = 'Gatar Gear - Bukti Pembayaran';
 const MAKS_BUKTI = 3 * 1024 * 1024;
@@ -508,6 +519,8 @@ function sheetBayar() {
     sh.getRange(1, 1, 1, KOLOM_BAYAR.length).setValues([KOLOM_BAYAR]).setFontWeight('bold');
     sh.setFrozenRows(1);
     sh.getRange('C:C').setNumberFormat('@'); sh.getRange('E:E').setNumberFormat('@');
+  } else if (sh.getLastColumn() < KOLOM_BAYAR.length) {
+    sh.getRange(1, 1, 1, KOLOM_BAYAR.length).setValues([KOLOM_BAYAR]).setFontWeight('bold'); // tambah judul kolom baru
   }
   return sh;
 }
@@ -521,11 +534,13 @@ function folderBukti() {
   return folder;
 }
 function bacaBayar() {
-  const sh = sheetBayar(), n = sh.getLastRow();
+  const sh = sheetBayar();
+  kedaluwarsakan(sh);
+  const n = sh.getLastRow();
   if (n < 2) return [];
   return sh.getRange(2, 1, n - 1, KOLOM_BAYAR.length).getValues().filter(r => r[0] !== '').map(r => {
     const o = {};
-    KOLOM_BAYAR.forEach((k, i) => { o[k] = r[i] instanceof Date ? r[i].toISOString() : (k === 'jumlah' ? (Number(r[i]) || 0) : teks(r[i])); });
+    KOLOM_BAYAR.forEach((k, i) => { o[k] = r[i] instanceof Date ? r[i].toISOString() : (ANGKA_BAYAR[k] ? (r[i] === '' ? '' : Number(r[i]) || 0) : teks(r[i])); });
     o.adaBukti = !!o.bukti; delete o.bukti;
     return o;
   });
@@ -617,6 +632,240 @@ function konfirmasiBayar(req) {
     kirimNotifBayar('Bukti bayar ' + metode + ' Rp ' + jumlah.toLocaleString('id-ID') + (no ? ' (' + no + ')' : ''), o, 'Pembeli mengirim bukti pembayaran. Cek mutasi rekening / aplikasi QRIS, lalu tandai Lunas di menu Pemasukan online.');
     return {no: no, terkirim: true};
   } finally { lock.releaseLock(); }
+}
+
+// ===== Ongkir & pesanan: dihitung di server =====
+// Tarif ongkir disimpan di Script Properties ("ongkir") dan diatur dari menu "Aturan ongkir" di aplikasi.
+// Harga barang selalu diambil dari spreadsheet produk, angka dari browser tidak dipakai.
+const ONGKIR_BAWAAN = {
+  menitBayar: 30,           // batas waktu bayar pesanan (menit)
+  kodeUnik: true,           // tambah Rp1-99 supaya pembayaran mudah dicocokkan
+  toko: {lat: -5.1050284, lng: 105.6593502},
+  lokal: {aktif: true, nama: 'Kurir lokal / ojek online', minimal: 10000, kmMinimal: 4, perKm: 2500, maksKm: 40, faktorJalan: 1.35, pembulatan: 1000},
+  ekspedisi: {aktif: true, nama: 'Ekspedisi reguler (JNE / J&T / SiCepat)', beratMin: 1, pembulatan: 500, zona: [
+    {id: 'z1', nama: 'Bandar Lampung / Lampung Selatan', perKg: 10000, hari: '1–2', aktif: true},
+    {id: 'z2', nama: 'Lampung (kabupaten/kota lain)', perKg: 13000, hari: '2–3', aktif: true},
+    {id: 'z3', nama: 'DKI Jakarta / Banten', perKg: 17000, hari: '2–3', aktif: true},
+    {id: 'z4', nama: 'Jawa Barat', perKg: 20000, hari: '2–4', aktif: true},
+    {id: 'z5', nama: 'Sumatera Selatan / Bengkulu / Jambi', perKg: 21000, hari: '2–4', aktif: true},
+    {id: 'z6', nama: 'Jawa Tengah / DI Yogyakarta', perKg: 25000, hari: '3–5', aktif: true},
+    {id: 'z7', nama: 'Jawa Timur', perKg: 27000, hari: '3–5', aktif: true},
+    {id: 'z8', nama: 'Sumbar / Riau / Kepri / Bangka Belitung', perKg: 31000, hari: '3–5', aktif: true},
+    {id: 'z9', nama: 'Sumatera Utara / Aceh', perKg: 37500, hari: '3–6', aktif: true},
+    {id: 'z10', nama: 'Bali / NTB', perKg: 40000, hari: '3–6', aktif: true},
+    {id: 'z11', nama: 'Kalimantan', perKg: 51500, hari: '3–7', aktif: true},
+    {id: 'z12', nama: 'NTT', perKg: 57500, hari: '4–7', aktif: true},
+    {id: 'z13', nama: 'Sulawesi', perKg: 62500, hari: '4–8', aktif: true},
+    {id: 'z14', nama: 'Maluku / Maluku Utara', perKg: 90000, hari: '5–10', aktif: true},
+    {id: 'z15', nama: 'Papua', perKg: 125000, hari: '6–14', aktif: true},
+  ]},
+};
+const angkaOk = (v, min, maks, bawaan) => { const n = Number(v); return isNaN(n) || v === '' || v == null ? bawaan : Math.max(min, Math.min(maks, n)); };
+function bacaOngkir() {
+  let c = null;
+  try { c = JSON.parse(PropertiesService.getScriptProperties().getProperty('ongkir') || 'null'); } catch (e) {}
+  return rapikanOngkir(c || ONGKIR_BAWAAN);
+}
+function rapikanOngkir(c) {
+  const B = ONGKIR_BAWAAN, L = c.lokal || {}, E = c.ekspedisi || {}, T = c.toko || {};
+  const zona = (Array.isArray(E.zona) ? E.zona : B.ekspedisi.zona).slice(0, 40).map((z, i) => ({
+    id: /^[\w-]{1,20}$/.test(z.id || '') ? z.id : 'z' + Date.now().toString(36) + i,
+    nama: potongTeks(z.nama, 60) || 'Zona ' + (i + 1), perKg: Math.round(angkaOk(z.perKg, 0, 1e7, 0)), hari: potongTeks(z.hari, 12), aktif: z.aktif !== false,
+  })).filter(z => z.nama);
+  return {
+    menitBayar: Math.round(angkaOk(c.menitBayar, 5, 1440, B.menitBayar)), kodeUnik: c.kodeUnik !== false,
+    toko: {lat: angkaOk(T.lat, -90, 90, B.toko.lat), lng: angkaOk(T.lng, -180, 180, B.toko.lng)},
+    lokal: {aktif: L.aktif !== false, nama: potongTeks(L.nama, 60) || B.lokal.nama, minimal: Math.round(angkaOk(L.minimal, 0, 1e7, B.lokal.minimal)),
+      kmMinimal: angkaOk(L.kmMinimal, 0, 500, B.lokal.kmMinimal), perKm: Math.round(angkaOk(L.perKm, 0, 1e6, B.lokal.perKm)),
+      maksKm: angkaOk(L.maksKm, 1, 1000, B.lokal.maksKm), faktorJalan: angkaOk(L.faktorJalan, 1, 3, B.lokal.faktorJalan), pembulatan: Math.round(angkaOk(L.pembulatan, 1, 100000, B.lokal.pembulatan))},
+    ekspedisi: {aktif: E.aktif !== false, nama: potongTeks(E.nama, 60) || B.ekspedisi.nama, beratMin: angkaOk(E.beratMin, 0.1, 100, B.ekspedisi.beratMin),
+      pembulatan: Math.round(angkaOk(E.pembulatan, 1, 100000, B.ekspedisi.pembulatan)), zona: zona},
+  };
+}
+function simpanOngkir(c) {
+  const r = rapikanOngkir(c);
+  PropertiesService.getScriptProperties().setProperty('ongkir', JSON.stringify(r));
+  return r;
+}
+// Data untuk katalog (tanpa tarif internal)
+function opsiOngkirPublik() {
+  const c = bacaOngkir();
+  return {menitBayar: c.menitBayar, kodeUnik: c.kodeUnik,
+    lokal: {aktif: c.lokal.aktif, nama: c.lokal.nama, maksKm: c.lokal.maksKm},
+    ekspedisi: {aktif: c.ekspedisi.aktif, nama: c.ekspedisi.nama, zona: c.ekspedisi.zona.filter(z => z.aktif).map(z => ({id: z.id, nama: z.nama, hari: z.hari}))}};
+}
+// Perkiraan berat (kg) per barang dari nama/jenis (sama dengan katalog)
+function beratBarangServer(r) {
+  const t = (r.nama + ' ' + r.jenis).toLowerCase();
+  let m = t.match(/(\d+(?:[.,]\d+)?)\s*(?:l|lt|ltr|liter)\b/);
+  if (m) return parseFloat(m[1].replace(',', '.')) * 0.9 + 0.15;
+  m = t.match(/(\d+)\s*ml\b/);
+  if (m) return parseInt(m[1], 10) / 1000 * 0.9 + 0.1;
+  const aturan = [[/\b(accu|aki)\b/, 2.5], [/ban dalam/, 0.35], [/\bban\b/, 1.6], [/gear set|gir set|paket|rantai/, 1.4], [/\b(gear|gir)\b/, 0.6],
+    [/pilox|pilok|semprot|aerosol/, 0.4], [/\boli\b/, 1], [/kabel/, 1], [/kampas|filter/, 0.3], [/mcb/, 0.2],
+    [/lampu|bohlam|led/, 0.15], [/saklar|fitting|stop ?kontak|steker|colokan/, 0.15], [/busi/, 0.08]];
+  for (let i = 0; i < aturan.length; i++) if (aturan[i][0].test(t)) return aturan[i][1];
+  return 0.5;
+}
+function batasEkspedisiServer(r) {
+  const t = (r.nama + ' ' + r.jenis).toLowerCase();
+  if (/pilox|pilok|semprot|aerosol/.test(t)) return 'cat semprot (aerosol)';
+  if (/\b(accu|aki)\b/.test(t)) return 'aki';
+  return '';
+}
+function katalogUntukHitung(segar) {
+  const cache = CacheService.getScriptCache();
+  if (!segar) { const c = cache.get('katalog-hitung'); if (c) { try { return JSON.parse(c); } catch (e) {} } }
+  const k = bacaKatalog(), semua = [].concat.apply([], Object.keys(k).map(s => k[s]));
+  try { cache.put('katalog-hitung', JSON.stringify(semua), 60); } catch (e) {}
+  return semua;
+}
+const rupiah = n => 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID');
+const bulatKe = (n, ke) => Math.round(n / ke) * ke;
+// Hitung rincian pesanan. Error = input pembeli kurang/salah; perluCek = ongkir tidak bisa dihitung otomatis.
+function hitungPesanan(req, pakaiCache) {
+  const c = bacaOngkir(), katalog = katalogUntukHitung(!pakaiCache);
+  const daftar = Array.isArray(req.items) ? req.items.slice(0, 60) : [];
+  if (!daftar.length) throw new Error('Keranjang masih kosong.');
+  const barang = [];
+  daftar.forEach(x => {
+    const q = Math.floor(Number(x.q) || 0), id = potongTeks(x.id, 40), nama = potongTeks(x.nama, 150);
+    if (q < 1 || q > 999) throw new Error('Jumlah barang tidak valid.');
+    const r = katalog.find(b => id && String(b.id) === id && (!nama || b.nama === nama)) || katalog.find(b => b.nama === nama);
+    if (!r) throw new Error('"' + (nama || id) + '" sudah tidak ada di katalog. Hapus dari keranjang lalu coba lagi.');
+    const harga = Number(r.jual);
+    if (r.jual === '' || r.jual == null || isNaN(harga) || harga <= 0) throw new Error('Harga "' + r.nama + '" belum tersedia. Tanyakan ke toko lewat WhatsApp.');
+    if (r.stok !== '' && r.stok != null && !isNaN(Number(r.stok)) && q > Number(r.stok)) throw new Error('Stok "' + r.nama + '" tinggal ' + Number(r.stok) + '.');
+    barang.push({id: r.id, nama: r.nama, jenis: r.jenis, harga: harga, q: q, jumlah: harga * q});
+  });
+  const subtotal = barang.reduce((s, b) => s + b.jumlah, 0);
+  const berat = barang.reduce((s, b) => s + beratBarangServer(b) * b.q, 0);
+  const out = {barang: barang.map(b => ({id: b.id, nama: b.nama, harga: b.harga, q: b.q, jumlah: b.jumlah})), subtotal: subtotal,
+    berat: Math.round(berat * 100) / 100, kirim: '', ongkir: 0, ongkirKet: '', perluCek: false, alasan: '', total: subtotal};
+  const kirim = ['ambil', 'lokal', 'ekspedisi'].indexOf(req.kirim) >= 0 ? req.kirim : 'ambil';
+  out.kirim = kirim;
+  const perluCek = alasan => { out.perluCek = true; out.alasan = alasan; out.ongkir = null; out.total = subtotal; return out; };
+  if (kirim === 'ambil') { out.ongkirKet = 'Ambil di toko'; return out; }
+  if (kirim === 'lokal') {
+    const L = c.lokal;
+    if (!L.aktif) return perluCek('Kurir lokal sedang tidak tersedia.');
+    let km = Number(String(req.km == null ? '' : req.km).replace(',', '.'));
+    const lat = Number(req.lat), lng = Number(req.lng);
+    if (req.lat != null && req.lng != null && !isNaN(lat) && !isNaN(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+      const R = 6371, d = v => v * Math.PI / 180;
+      const a = Math.pow(Math.sin(d(lat - c.toko.lat) / 2), 2) + Math.cos(d(c.toko.lat)) * Math.cos(d(lat)) * Math.pow(Math.sin(d(lng - c.toko.lng) / 2), 2);
+      km = 2 * R * Math.asin(Math.sqrt(a)) * L.faktorJalan;
+    }
+    if (!(km > 0)) throw new Error('Isi jarak dari toko atau ketuk "Pakai lokasi saya".');
+    km = Math.round(km * 10) / 10;
+    out.km = km;
+    if (km > L.maksKm) return perluCek('Jarak ±' + Math.round(km) + ' km di luar jangkauan kurir lokal (maks. ' + L.maksKm + ' km).');
+    out.ongkir = bulatKe(L.minimal + Math.max(0, Math.ceil(km) - L.kmMinimal) * L.perKm, L.pembulatan);
+    out.ongkirKet = L.nama + ' ±' + String(km).replace('.', ',') + ' km';
+  } else {
+    const E = c.ekspedisi;
+    if (!E.aktif) return perluCek('Pengiriman ekspedisi sedang tidak tersedia.');
+    if (!req.zona) throw new Error('Pilih provinsi/daerah tujuan.');
+    const z = E.zona.find(v => v.id === req.zona);
+    if (!z || !z.aktif) return perluCek('Daerah tujuan belum ada di daftar ongkir toko.');
+    const terbatas = barang.map(batasEkspedisiServer).filter(String);
+    if (terbatas.length) return perluCek('Keranjang berisi ' + terbatas.filter((v, i, a) => a.indexOf(v) === i).join(' dan ') + ' yang biasanya ditolak ekspedisi reguler.');
+    const kg = Math.max(E.beratMin, Math.ceil(berat * 1.1 - 0.3));
+    out.kg = kg;
+    out.ongkir = bulatKe(kg * z.perKg, E.pembulatan);
+    out.ongkirKet = E.nama + ' ke ' + z.nama + ' (±' + kg + ' kg' + (z.hari ? ', ' + z.hari + ' hari' : '') + ')';
+  }
+  out.total = subtotal + out.ongkir;
+  return out;
+}
+function nomorPesananServer(sh) {
+  const tz = Session.getScriptTimeZone(), now = new Date();
+  for (let i = 0; i < 20; i++) {
+    const no = 'GG-' + Utilities.formatDate(now, tz, 'ddMM-HHmm') + '-' + Math.random().toString(36).slice(2, 5).toUpperCase().replace(/[^A-Z0-9]/g, 'X');
+    if (barisBayar(sh, 'no', no) < 0) return no;
+  }
+  throw new Error('Gagal membuat nomor pesanan, coba lagi.');
+}
+// Kode unik 1-99 yang belum dipakai pesanan lain yang sedang menunggu bayar dengan total sama
+function pilihKodeUnik(sh, dasar) {
+  const n = sh.getLastRow(), dipakai = {};
+  if (n >= 2) {
+    const iS = KOLOM_BAYAR.indexOf('status'), iJ = KOLOM_BAYAR.indexOf('jumlah');
+    sh.getRange(2, 1, n - 1, KOLOM_BAYAR.length).getValues().forEach(r => { if (r[iS] === 'Belum bayar') dipakai[Number(r[iJ])] = true; });
+  }
+  const acak = [];
+  for (let k = 1; k <= 99; k++) acak.push(k);
+  acak.sort(() => Math.random() - 0.5);
+  for (let i = 0; i < acak.length; i++) if (!dipakai[dasar + acak[i]]) return acak[i];
+  return acak[0];
+}
+const METODE_PESAN = {qris: 'QRIS', bri: 'BRI', mandiri: 'Mandiri', tunai: 'Tunai'};
+function buatPesanan(req) {
+  if (req.hp) return {};
+  batasPublik('psn', 20);
+  const nama = potongTeks(req.nama, 60), wa = potongTeks(req.wa, 20), alamat = potongTeks(req.alamat, 300);
+  if (nama.length < 2) throw new Error('Isi nama pemesan.');
+  if (digitWa(wa).length < 9) throw new Error('Isi nomor WhatsApp yang benar.');
+  const metode = METODE_PESAN[req.metode];
+  if (!metode) throw new Error('Pilih metode pembayaran.');
+  if (req.kirim && req.kirim !== 'ambil' && alamat.length < 8) throw new Error('Isi alamat pengiriman lengkap.');
+  if (metode === 'Tunai' && req.kirim && req.kirim !== 'ambil') throw new Error('Bayar tunai hanya untuk pesanan yang diambil di toko.');
+  const h = hitungPesanan(req, false), c = bacaOngkir();
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = sheetBayar(), no = nomorPesananServer(sh);
+    const tunai = metode === 'Tunai';
+    const kode = !h.perluCek && !tunai && c.kodeUnik ? pilihKodeUnik(sh, h.total) : 0;
+    const total = h.total + kode;
+    const kadaluarsa = h.perluCek || tunai ? '' : new Date(Date.now() + c.menitBayar * 60000);
+    const status = h.perluCek ? 'Perlu dicek penjual' : 'Belum bayar';
+    const rincian = h.barang.map(b => b.nama + ' x' + b.q + ' = ' + rupiah(b.jumlah)).join('\n') + '\nSubtotal ' + rupiah(h.subtotal) +
+      '\n' + (h.perluCek ? 'Ongkir perlu dicek: ' + h.alasan : (h.kirim === 'ambil' ? 'Ambil di toko' : h.ongkirKet + ' = ' + rupiah(h.ongkir))) +
+      (kode ? '\nKode unik ' + rupiah(kode) : '') + (alamat && h.kirim !== 'ambil' ? '\nAlamat: ' + alamat : '');
+    const o = {id: Utilities.getUuid().slice(0, 8), waktu: new Date(), no: no, nama: nama, wa: wa, metode: metode, jumlah: total, rincian: rincian,
+      status: status, bukti: '', catatan: potongTeks(req.catatan, 300), sumber: 'Pesanan katalog',
+      kirim: h.kirim, alamat: h.kirim === 'ambil' ? '' : alamat, subtotal: h.subtotal, ongkir: h.perluCek ? '' : h.ongkir, kode_unik: kode || '',
+      kadaluarsa: kadaluarsa, barang: JSON.stringify(h.barang)};
+    tulisBaris(sh, sh.getLastRow() + 1, o);
+    kirimNotifBayar((h.perluCek ? 'Ongkir perlu dicek: ' : 'Pesanan baru ') + no + ' dari ' + nama, o,
+      h.perluCek ? 'Ongkir pesanan ini tidak bisa dihitung otomatis (' + h.alasan + '). Hubungi pembeli lewat WhatsApp untuk ongkir & total.'
+        : 'Pesanan baru masuk dari katalog dengan total ' + rupiah(total) + (kadaluarsa ? ', batas bayar ' + c.menitBayar + ' menit' : '') + '.');
+    return {no: no, id: o.id, status: status, total: total, kodeUnik: kode, kadaluarsa: kadaluarsa ? kadaluarsa.toISOString() : '', menit: c.menitBayar, rincian: h, alasan: h.alasan};
+  } finally { lock.releaseLock(); }
+}
+// Pembeli mengecek status pesanannya sendiri (no + nomor WA harus cocok)
+function statusPesanan(req) {
+  batasPublik('sts', 60);
+  const no = potongTeks(req.no, 30).toUpperCase(), wa = potongTeks(req.wa, 20);
+  const sh = sheetBayar();
+  kedaluwarsakan(sh);
+  const r = no ? barisBayar(sh, 'no', no) : -1;
+  if (r < 0) throw new Error('Pesanan tidak ditemukan.');
+  const o = bacaBaris(sh, r);
+  if (digitWa(o.wa).slice(-6) !== digitWa(wa).slice(-6)) throw new Error('Pesanan tidak ditemukan.');
+  return {no: o.no, status: o.status, total: Number(o.jumlah) || 0, kadaluarsa: o.kadaluarsa instanceof Date ? o.kadaluarsa.toISOString() : ''};
+}
+// Pesanan "Belum bayar" yang lewat batas waktu menjadi "Kedaluwarsa"
+function kedaluwarsakan(sh) {
+  const n = sh.getLastRow();
+  if (n < 2) return 0;
+  const iS = KOLOM_BAYAR.indexOf('status'), iK = KOLOM_BAYAR.indexOf('kadaluarsa'), now = Date.now();
+  const v = sh.getRange(2, 1, n - 1, KOLOM_BAYAR.length).getValues();
+  let jml = 0;
+  v.forEach((r, i) => {
+    if (r[iS] === 'Belum bayar' && r[iK] instanceof Date && r[iK].getTime() < now) {
+      sh.getRange(i + 2, iS + 1).setValue('Kedaluwarsa'); jml++;
+    }
+  });
+  return jml;
+}
+function cekKedaluwarsa() { // dijalankan pemicu waktu
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(10000)) return;
+  try { if (kedaluwarsakan(sheetBayar())) naikkanVersi(); } finally { lock.releaseLock(); }
+}
+function pasangPemicuKedaluwarsa() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'cekKedaluwarsa').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('cekKedaluwarsa').timeBased().everyMinutes(10).create();
 }
 
 // Pemasukan yang Lunas dicatat ke Keuangan (koleksi trx) dengan id "online-<id>"

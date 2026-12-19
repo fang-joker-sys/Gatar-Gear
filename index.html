@@ -347,7 +347,7 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
   nav{flex-direction:column;margin-left:0;gap:2px}
   nav a{padding:10px 12px;font-size:15px;border-radius:0 8px 8px 0}
   nav a.active{box-shadow:none;border-left-color:var(--accent)}
-  #viewDashboard,#viewBarang,#viewFoto,#viewLokasi,#viewRequest,#viewAset,#viewOnline,footer{margin-left:var(--side)}
+  #viewDashboard,#viewBarang,#viewFoto,#viewLokasi,#viewRequest,#viewAset,#viewOnline,#viewOngkir,footer{margin-left:var(--side)}
   .foto-grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
   .hero .in{padding:18px 28px;max-width:none;margin:0}
   .hero h1{font-size:22px}
@@ -411,6 +411,20 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
 @media (prefers-reduced-motion:reduce){.gg-duo .petir .inti,.gg-duo .bn-ge::after{animation:none}}
 @media (max-width:640px){.gg-duo .bn-gg{padding-right:8px}.gg-duo .bn-ge{margin-left:-18px;padding:8px 6px 8px 26px;clip-path:polygon(30px 0,100% 0,100% 100%,4px 100%,24px 52%,12px 45%)}
   .gg-duo .petir{left:calc(70% - 18px);width:36px}.gg-duo .ge-isi p,.gg-duo .ge-isi ul{display:none}.gg-duo .bn-ge img{width:96%}}
+/* Aturan ongkir */
+.ong-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin:8px 0 14px}
+.ong-grid label,.ong-zona label{display:grid;gap:4px;font-size:12px;color:var(--muted)}
+.ong-grid input,.ong-zona input{width:100%}
+.ong-cek{display:flex!important;grid-auto-flow:column;align-items:center;gap:8px!important;font-size:13px!important;color:inherit!important}
+.ong-cek input{width:auto!important}
+.ong-zona{display:grid;gap:6px}
+.ong-zrow{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr) minmax(0,.8fr) auto auto;gap:8px;align-items:end;padding:8px;border:1px solid var(--line,#e5e7eb);border-radius:10px}
+.ong-zrow.mati{opacity:.55}
+.ong-sec{margin-top:16px}
+.ong-sec h3{margin:0 0 4px;font-size:15px}
+.ong-aksi{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.ong-contoh{font-size:13px;background:#fffaf5;border:1px solid #fed7aa;border-radius:10px;padding:10px 12px;margin-top:10px;line-height:1.6}
+@media (max-width:640px){.ong-zrow{grid-template-columns:1fr 1fr}.ong-zrow .nm{grid-column:1 / -1}}
 </style>
 </head>
 <body>
@@ -427,6 +441,7 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
     <a href="#request" id="navRequest">Request barang <span class="nav-badge" id="reqBadge" hidden></span></a>
     <a href="#lokasi">Lokasi toko</a>
     <a href="#aset">QRIS &amp; foto toko</a>
+    <a href="#ongkir">Aturan ongkir</a>
     <a href="#" id="navShare">Bagikan katalog</a>
     <a href="#" id="navInstall" class="nav-install">⬇ Install aplikasi</a>
   </nav>
@@ -597,7 +612,7 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
     <div class="onl-kpi" id="onlKpi"></div>
     <div class="filters">
       <input type="month" id="onlBulan" aria-label="Bulan">
-      <select id="onlStatus" aria-label="Status"><option value="">Semua status</option><option value="perlu" selected>Perlu dicek</option><option>Belum bayar</option><option>Menunggu verifikasi</option><option>Lunas</option><option>Ditolak</option><option>Batal</option></select>
+      <select id="onlStatus" aria-label="Status"><option value="">Semua status</option><option value="perlu" selected>Perlu dicek</option><option>Belum bayar</option><option>Menunggu verifikasi</option><option>Perlu dicek penjual</option><option>Lunas</option><option>Kedaluwarsa</option><option>Ditolak</option><option>Batal</option></select>
       <select id="onlMetode" aria-label="Metode"><option value="">Semua metode</option><option>QRIS</option><option>BRI</option><option>Mandiri</option><option>Tunai</option><option>Lainnya</option></select>
       <span class="sub" id="onlInfo"></span>
       <span class="spacer"></span>
@@ -622,6 +637,52 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
 </main>
 </div>
 <dialog id="buktiDlg"><div class="dlg-body"><h2 id="buktiJudul">Bukti pembayaran</h2><div id="buktiIsi" class="bukti-isi"></div><div class="dlg-actions"><span class="spacer"></span><button type="button" id="buktiTutup">Tutup</button></div></div></dialog>
+<div id="viewOngkir" hidden>
+<div class="hero"><div class="in">
+  <h1>Aturan ongkir</h1>
+  <p>Tarif ongkir yang dipakai <a href="katalog.html" target="_blank" rel="noopener">Katalog</a> saat checkout. Ongkir dan total <b>dihitung di server</b> (harga barang dari spreadsheet), jadi pembeli tidak bisa mengubahnya. Pesanan yang ongkirnya tidak bisa dihitung otomatis ditandai <b>Perlu dicek penjual</b> di Pemasukan online.</p>
+</div></div>
+<main>
+  <section class="block card" id="ongkirSection">
+    <div id="ongHint" class="edit-hint" hidden></div>
+    <form id="ongForm" novalidate hidden>
+      <div class="ong-sec"><h3>Pembayaran</h3>
+        <div class="ong-grid">
+          <label>Batas waktu bayar (menit)<input name="menitBayar" type="number" min="5" max="1440"></label>
+          <label class="ong-cek"><input type="checkbox" name="kodeUnik"> Tambah kode unik Rp1–99 (QRIS &amp; transfer)</label>
+        </div>
+      </div>
+      <div class="ong-sec"><h3>Kurir lokal / ojek online</h3>
+        <p class="sub" style="margin:0">Ongkir = minimal + (jarak − km minimal) × per km, dibulatkan. Jarak lurus dari GPS dikali faktor jalan. Di atas jarak maksimal → <i>Perlu dicek penjual</i>.</p>
+        <div class="ong-grid">
+          <label class="ong-cek"><input type="checkbox" name="lokal.aktif"> Aktif</label>
+          <label>Nama layanan<input name="lokal.nama" maxlength="60"></label>
+          <label>Ongkir minimal (Rp)<input name="lokal.minimal" type="number" min="0" step="500"></label>
+          <label>Km termasuk minimal<input name="lokal.kmMinimal" type="number" min="0" step="0.5"></label>
+          <label>Tambahan per km (Rp)<input name="lokal.perKm" type="number" min="0" step="100"></label>
+          <label>Jarak maksimal (km)<input name="lokal.maksKm" type="number" min="1" step="1"></label>
+          <label>Faktor jalan (×jarak lurus)<input name="lokal.faktorJalan" type="number" min="1" max="3" step="0.05"></label>
+          <label>Pembulatan (Rp)<input name="lokal.pembulatan" type="number" min="1" step="100"></label>
+        </div>
+      </div>
+      <div class="ong-sec"><h3>Ekspedisi reguler</h3>
+        <p class="sub" style="margin:0">Ongkir = berat (kg, dibulatkan ke atas, minimal sesuai berat minimum) × tarif per kg zona tujuan. Berat diperkirakan dari nama barang. Keranjang berisi aki / cat semprot → <i>Perlu dicek penjual</i>.</p>
+        <div class="ong-grid">
+          <label class="ong-cek"><input type="checkbox" name="ekspedisi.aktif"> Aktif</label>
+          <label>Nama layanan<input name="ekspedisi.nama" maxlength="60"></label>
+          <label>Berat minimum (kg)<input name="ekspedisi.beratMin" type="number" min="0.1" step="0.1"></label>
+          <label>Pembulatan (Rp)<input name="ekspedisi.pembulatan" type="number" min="1" step="100"></label>
+        </div>
+        <div class="ong-zona" id="ongZona"></div>
+        <div class="ong-aksi"><button type="button" class="ghost small" id="ongTambahZona">+ Tambah zona</button></div>
+      </div>
+      <div class="ong-contoh" id="ongContoh"></div>
+      <div class="ong-aksi"><button type="submit" id="ongSimpan">Simpan aturan ongkir</button><button type="button" class="ghost" id="ongMuat">Muat ulang</button><span class="sub">Perubahan langsung berlaku untuk checkout berikutnya.</span></div>
+    </form>
+    <div id="ongMsg" class="msg" role="status"></div>
+  </section>
+</main>
+</div>
 <div id="viewAset" hidden>
 <div class="hero"><div class="in">
   <h1>QRIS &amp; foto toko</h1>
@@ -757,10 +818,10 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
 </dialog>
 <footer>Gatar Gear · List item barang toko</footer>
 
-<script src="ikon.js?v=20261219g"></script>
-<script src="lokasi.js?v=20261219g"></script>
-<script src="mirip.js?v=20261219g"></script>
-<script src="keatas.js?v=20261219g"></script>
+<script src="ikon.js?v=20261219h"></script>
+<script src="lokasi.js?v=20261219h"></script>
+<script src="mirip.js?v=20261219h"></script>
+<script src="keatas.js?v=20261219h"></script>
 <script>
 const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1488,14 +1549,20 @@ $('sheetCari').addEventListener('input', renderSheet);
 
 // Pindah tampilan: #barang = List Barang, selain itu = dashboard
 function route() {
-  const barang = location.hash === '#barang', foto = location.hash === '#foto', lokasi = location.hash === '#lokasi', request = location.hash === '#request', aset = location.hash === '#aset', online = location.hash === '#online';
+  const barang = location.hash === '#barang', foto = location.hash === '#foto', lokasi = location.hash === '#lokasi', request = location.hash === '#request', aset = location.hash === '#aset', online = location.hash === '#online', ongkir = location.hash === '#ongkir';
   $('viewBarang').hidden = !barang;
   $('viewFoto').hidden = !foto;
   $('viewLokasi').hidden = !lokasi;
   $('viewRequest').hidden = !request;
   $('viewAset').hidden = !aset;
   $('viewOnline').hidden = !online;
-  $('viewDashboard').hidden = barang || foto || lokasi || request || aset || online;
+  $('viewOngkir').hidden = !ongkir;
+  $('viewDashboard').hidden = barang || foto || lokasi || request || aset || online || ongkir;
+  if (ongkir) {
+    navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#ongkir'));
+    window.scrollTo(0, 0);
+    muatOngkir();
+  }
   if (online) {
     navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#online'));
     window.scrollTo(0, 0);
@@ -1601,7 +1668,7 @@ async function init() {
     } catch {}
     syncTimer = setInterval(() => { if (!document.hidden) srv.cek().catch(() => {}); }, 15000);
     muatRequest(); muatOnline();
-    if (location.hash === '#aset') renderAset();
+    if (location.hash === '#aset') renderAset(); if (location.hash === '#ongkir') { ongCfg = null; muatOngkir(); }
     loadSheets();
     return;
   }
@@ -1629,7 +1696,7 @@ $('btnServer').addEventListener('click', () => {
 $('srvCancel').addEventListener('click', () => dlg.close());
 $('srvOff').addEventListener('click', () => {
   if (!confirm('Putuskan perangkat ini dari server? Data di server tetap aman; perangkat ini kembali memakai penyimpanan browser.')) return;
-  serverCfg.set(null); dlg.close(); updateNavKatalog(); reqData = null; $('reqBadge').hidden = true; onlData = null; $('onlBadge').hidden = true; init().then(() => { if (location.hash === '#aset') renderAset(); });
+  serverCfg.set(null); dlg.close(); updateNavKatalog(); reqData = null; $('reqBadge').hidden = true; onlData = null; $('onlBadge').hidden = true; init().then(() => { if (location.hash === '#aset') renderAset(); ongCfg = null; if (location.hash === '#ongkir') muatOngkir(); });
 });
 $('srvLink').addEventListener('click', async () => {
   const c = serverCfg.get(); if (!c) return;
@@ -1924,7 +1991,7 @@ $('fotoDlg').addEventListener('close', () => { if (fed && fed.img.src.startsWith
 
 
 // ===== Pemasukan online =====
-const ONL_PERLU = r => r.status === 'Belum bayar' || r.status === 'Menunggu verifikasi';
+const ONL_PERLU = r => r.status === 'Belum bayar' || r.status === 'Menunggu verifikasi' || r.status === 'Perlu dicek penjual';
 const onlSay = (t, err) => { $('onlMsg').textContent = t; $('onlMsg').className = 'msg' + (err ? ' err' : ''); };
 async function muatOnline(manual) {
   if (mode !== 'server' || !db || !db.call || onlLoading) { renderOnline(); return; }
@@ -1942,7 +2009,7 @@ async function muatOnline(manual) {
 }
 // Notifikasi: pesanan baru (Belum bayar) dan bukti bayar baru (Menunggu verifikasi)
 function cekNotifOnline() {
-  const cek = onlData.filter(r => r.status === 'Menunggu verifikasi').length, baru = onlData.filter(r => r.status === 'Belum bayar').length;
+  const cek = onlData.filter(r => r.status === 'Menunggu verifikasi' || r.status === 'Perlu dicek penjual').length, baru = onlData.filter(r => r.status === 'Belum bayar').length;
   $('onlBadge').hidden = !(cek + baru); $('onlBadge').textContent = cek + baru;
   const kunci = r => r.id + ':' + r.status;
   const semua = onlData.filter(ONL_PERLU).map(kunci);
@@ -1950,9 +2017,9 @@ function cekNotifOnline() {
   if (!sudah) { localStorage.setItem(ONL_NOTIF_KEY, JSON.stringify(semua)); return; }
   const set = new Set(sudah);
   onlData.filter(r => ONL_PERLU(r) && !set.has(kunci(r))).slice(0, 5).forEach(r => {
-    const bukti = r.status === 'Menunggu verifikasi';
-    notifToko(bukti ? '💸 Bukti bayar ' + r.metode + ' ' + rp(r.jumlah) : '🛒 Pesanan baru ' + (r.no || ''),
-      (r.nama || 'Pembeli') + (bukti ? ' mengirim bukti pembayaran. Cek mutasi lalu tandai Lunas.' : ' memesan lewat katalog (estimasi ' + rp(r.jumlah) + ').'), '#online', 'onl-' + r.id);
+    const bukti = r.status === 'Menunggu verifikasi', cekOng = r.status === 'Perlu dicek penjual';
+    notifToko(bukti ? '💸 Bukti bayar ' + r.metode + ' ' + rp(r.jumlah) : cekOng ? '📦 Ongkir perlu dicek ' + (r.no || '') : '🛒 Pesanan baru ' + (r.no || ''),
+      (r.nama || 'Pembeli') + (bukti ? ' mengirim bukti pembayaran. Cek mutasi lalu tandai Lunas.' : cekOng ? ' memesan, tapi ongkirnya tidak bisa dihitung otomatis. Kabari ongkir & total lewat WhatsApp.' : ' memesan lewat katalog (total ' + rp(r.jumlah) + ').'), '#online', 'onl-' + r.id);
   });
   localStorage.setItem(ONL_NOTIF_KEY, JSON.stringify([...new Set([...sudah, ...semua])].slice(-500)));
 }
@@ -1987,14 +2054,14 @@ function renderOnline() {
   const diBulan = onlData.filter(r => bln(r.waktu) === bulan || (st === 'perlu' && ONL_PERLU(r)));
   const lunas = onlData.filter(r => r.status === 'Lunas' && bln(r.waktu) === bulan);
   const per = m => sum(lunas.filter(r => r.metode === m).map(r => r.jumlah));
-  const nCek = onlData.filter(r => r.status === 'Menunggu verifikasi').length, nBaru = onlData.filter(r => r.status === 'Belum bayar').length;
+  const nCek = onlData.filter(r => r.status === 'Menunggu verifikasi').length, nBaru = onlData.filter(r => r.status === 'Belum bayar').length, nOng = onlData.filter(r => r.status === 'Perlu dicek penjual').length;
   $('onlKpi').innerHTML = `<div><small>Lunas bulan ini</small><b>${rp(sum(lunas.map(r => r.jumlah)))}</b></div>
     <div><small>QRIS</small><b>${rp(per('QRIS'))}</b></div><div><small>Transfer BRI</small><b>${rp(per('BRI'))}</b></div><div><small>Transfer Mandiri</small><b>${rp(per('Mandiri'))}</b></div>
-    <div class="${nCek ? 'perlu' : ''}"><small>Bukti perlu dicek</small><b>${nCek}</b></div><div class="${nBaru ? 'perlu' : ''}"><small>Pesanan belum bayar</small><b>${nBaru}</b></div>`;
+    <div class="${nCek ? 'perlu' : ''}"><small>Bukti perlu dicek</small><b>${nCek}</b></div><div class="${nBaru ? 'perlu' : ''}"><small>Pesanan belum bayar</small><b>${nBaru}</b></div>${nOng ? `<div class="perlu"><small>Ongkir perlu dicek</small><b>${nOng}</b></div>` : ''}`;
   const rows = diBulan.filter(r => (!st || (st === 'perlu' ? ONL_PERLU(r) : r.status === st)) && (!mt || r.metode === mt))
     .sort((a, b) => (b.status === 'Menunggu verifikasi') - (a.status === 'Menunggu verifikasi') || String(b.waktu).localeCompare(String(a.waktu)));
   $('onlInfo').textContent = rows.length + ' data · total ' + rp(sum(rows.map(r => r.jumlah)));
-  const tagSt = {'Lunas': 'ok', 'Menunggu verifikasi': 'warn', 'Belum bayar': '', 'Ditolak': 'bad', 'Batal': 'bad'};
+  const tagSt = {'Lunas': 'ok', 'Menunggu verifikasi': 'warn', 'Perlu dicek penjual': 'warn', 'Belum bayar': '', 'Kedaluwarsa': 'bad', 'Ditolak': 'bad', 'Batal': 'bad'};
   $('onlList').innerHTML = !onlData.length ? '<div class="empty">Belum ada pemasukan online. Pesanan dari Katalog (link dari menu Bagikan katalog) dan bukti pembayaran pembeli akan muncul di sini. Transfer di luar katalog bisa dicatat dengan tombol <b>+ Catat pemasukan</b>.</div>'
     : !rows.length ? '<div class="empty">Tidak ada data di filter ini.</div>'
     : rows.map(r => {
@@ -2002,13 +2069,13 @@ function renderOnline() {
       const pesanWa = r.status === 'Lunas' ? sapa + 'Pembayaran ' + rp(r.jumlah) + (r.no ? ' untuk pesanan ' + r.no : '') + ' sudah kami terima. Terima kasih!' : sapa + (r.no ? 'Terkait pesanan ' + r.no + ', ' : '') ;
       return `<div class="onl-it${ONL_PERLU(r) ? ' perlu' : ''}">
         <div><div class="judul">${esc(r.nama || 'Tanpa nama')} <span class="tag mtd">${esc(r.metode)}</span> <span class="tag ${tagSt[r.status] || ''}">${esc(r.status)}</span></div>
-          <div class="meta">${esc(waktuReq(r.waktu))}${r.no ? ' · ' + esc(r.no) : ''}${r.wa ? ' · ' + esc(r.wa) : ''} · ${esc(r.sumber || '')}</div></div>
+          <div class="meta">${esc(waktuReq(r.waktu))}${r.no ? ' · ' + esc(r.no) : ''}${r.wa ? ' · ' + esc(r.wa) : ''} · ${esc(r.sumber || '')}${r.status === 'Belum bayar' && r.kadaluarsa ? ' · batas bayar ' + esc(waktuReq(r.kadaluarsa)) : ''}${r.kode_unik ? ' · kode unik ' + esc(r.kode_unik) : ''}</div></div>
         <div class="jml">${rp(r.jumlah)}</div>
         ${r.rincian || r.catatan ? `<details><summary>Rincian${r.catatan ? ' & catatan' : ''}</summary><pre>${esc([r.rincian, r.catatan && 'Catatan: ' + r.catatan].filter(Boolean).join('\n'))}</pre></details>` : ''}
         <div class="onl-aksi">
           ${r.status !== 'Lunas' ? `<button type="button" class="small" data-onl-lunas="${esc(r.id)}">✓ Tandai Lunas</button>` : ''}
           ${r.adaBukti ? `<button type="button" class="ghost small" data-onl-bukti="${esc(r.id)}">🧾 Lihat bukti</button>` : ''}
-          <select data-onl-status="${esc(r.id)}" aria-label="Ubah status"><option value="">Ubah status…</option>${['Belum bayar', 'Menunggu verifikasi', 'Lunas', 'Ditolak', 'Batal'].filter(x => x !== r.status).map(x => `<option>${x}</option>`).join('')}</select>
+          <select data-onl-status="${esc(r.id)}" aria-label="Ubah status"><option value="">Ubah status…</option>${['Belum bayar', 'Menunggu verifikasi', 'Perlu dicek penjual', 'Lunas', 'Kedaluwarsa', 'Ditolak', 'Batal'].filter(x => x !== r.status).map(x => `<option>${x}</option>`).join('')}</select>
           <button type="button" class="ghost small" data-onl-jumlah="${esc(r.id)}">Ubah jumlah</button>
           <button type="button" class="ghost small" data-onl-hapus="${esc(r.id)}">Hapus</button>
           ${wa ? `<a href="https://wa.me/${wa}?text=${encodeURIComponent(pesanWa)}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}
@@ -2086,6 +2153,84 @@ $('onlList').addEventListener('change', e => {
 });
 $('buktiTutup').addEventListener('click', () => $('buktiDlg').close());
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'server' && onlData) muatOnline(); });
+
+// ===== Aturan ongkir (disimpan di server, dipakai checkout katalog) =====
+var ongCfg = null, ongMemuat = false; // var: route() bisa memanggil sebelum baris ini dijalankan
+function ongSay(t, err) { $('ongMsg').textContent = t; $('ongMsg').className = 'msg' + (err ? ' err' : ''); }
+async function muatOngkir(manual) {
+  const bisa = mode === 'server' && db && db.call;
+  $('ongHint').hidden = bisa;
+  $('ongHint').innerHTML = 'Aturan ongkir tersimpan di <b>Server sinkron</b>. Hubungkan server dulu.<span class="spacer"></span><button type="button" class="small" data-open-server>Hubungkan server</button>';
+  if (!bisa) { $('ongForm').hidden = true; return; }
+  if (ongMemuat || (ongCfg && !manual)) { isiOngkir(); return; }
+  ongMemuat = true; ongSay('Memuat aturan ongkir…');
+  try { const j = await db.call({action: 'ongkir-baca'}); ongCfg = j.data; ongSay(manual ? 'Aturan ongkir terbaru sudah dimuat.' : ''); isiOngkir(); }
+  catch (e) { ongSay('Gagal memuat: ' + (e.message || e) + (/tidak dikenal/i.test(String(e.message)) ? ' Perbarui Code.gs di server ke versi terbaru.' : ''), true); }
+  ongMemuat = false;
+}
+function isiOngkir() {
+  if (!ongCfg) return;
+  const f = $('ongForm'); f.hidden = false;
+  f.querySelectorAll('input[name]').forEach(i => {
+    if (i.closest('.ong-zrow')) return;
+    const v = i.name.split('.').reduce((o, k) => o == null ? o : o[k], ongCfg);
+    if (i.type === 'checkbox') i.checked = !!v; else i.value = v == null ? '' : v;
+  });
+  $('ongZona').innerHTML = '<div class="sub">Zona tujuan (pembeli memilih zona saat checkout; zona nonaktif disembunyikan):</div>' + ongCfg.ekspedisi.zona.map(barisZona).join('');
+  contohOngkir();
+}
+const barisZona = z => `<div class="ong-zrow${z.aktif === false ? ' mati' : ''}" data-zid="${esc(z.id || '')}">
+  <label class="nm">Nama zona / daerah<input data-z="nama" maxlength="60" value="${esc(z.nama || '')}" required></label>
+  <label>Tarif per kg (Rp)<input data-z="perKg" type="number" min="0" step="500" value="${esc(z.perKg == null ? '' : z.perKg)}"></label>
+  <label>Estimasi hari<input data-z="hari" maxlength="12" value="${esc(z.hari || '')}" placeholder="2–3"></label>
+  <label class="ong-cek"><input type="checkbox" data-z="aktif"${z.aktif === false ? '' : ' checked'}> Aktif</label>
+  <button type="button" class="ghost small" data-z-hapus title="Hapus zona">✕</button></div>`;
+function ambilOngkir() {
+  const f = $('ongForm'), c = JSON.parse(JSON.stringify(ongCfg));
+  f.querySelectorAll('input[name]').forEach(i => {
+    const ks = i.name.split('.'), last = ks.pop(), o = ks.reduce((o, k) => o[k], c);
+    o[last] = i.type === 'checkbox' ? i.checked : i.type === 'number' ? (i.value === '' ? '' : Number(i.value)) : i.value.trim();
+  });
+  c.ekspedisi.zona = [...document.querySelectorAll('#ongZona .ong-zrow')].map(row => {
+    const v = k => row.querySelector('[data-z="' + k + '"]');
+    return {id: row.dataset.zid, nama: v('nama').value.trim(), perKg: Number(v('perKg').value) || 0, hari: v('hari').value.trim(), aktif: v('aktif').checked};
+  }).filter(z => z.nama);
+  return c;
+}
+// Contoh hitungan supaya mudah dicek sebelum disimpan
+function contohOngkir() {
+  let c; try { c = ambilOngkir(); } catch { return; }
+  const L = c.lokal, bul = (n, k) => Math.round(n / (k || 1)) * (k || 1);
+  const lok = km => bul(L.minimal + Math.max(0, Math.ceil(km) - L.kmMinimal) * L.perKm, L.pembulatan);
+  const z = c.ekspedisi.zona.find(x => x.aktif) || c.ekspedisi.zona[0];
+  const eks = kg => z ? bul(Math.max(c.ekspedisi.beratMin, kg) * z.perKg, c.ekspedisi.pembulatan) : 0;
+  $('ongContoh').innerHTML = '<b>Contoh hasil:</b><br>' +
+    (L.aktif ? `Kurir lokal: 3 km → ${rp(lok(3))} · 8 km → ${rp(lok(8))} · 15 km → ${rp(lok(15))}${L.maksKm < 15 ? ' (di atas ' + L.maksKm + ' km = perlu dicek)' : ''}<br>` : 'Kurir lokal: nonaktif (pesanan ditandai perlu dicek)<br>') +
+    (c.ekspedisi.aktif && z ? `Ekspedisi ke ${esc(z.nama)}: 1 kg → ${rp(eks(1))} · 3 kg → ${rp(eks(3))}` : 'Ekspedisi: nonaktif (pesanan ditandai perlu dicek)') +
+    `<br>Batas bayar ${esc(c.menitBayar)} menit${c.kodeUnik ? ', + kode unik Rp1–99' : ''}.`;
+}
+$('ongForm').addEventListener('input', contohOngkir);
+$('ongForm').addEventListener('change', e => { const row = e.target.closest('.ong-zrow'); if (row && e.target.dataset.z === 'aktif') row.classList.toggle('mati', !e.target.checked); contohOngkir(); });
+$('ongZona').addEventListener('click', e => {
+  const b = e.target.closest('[data-z-hapus]'); if (!b) return;
+  const row = b.closest('.ong-zrow'), nama = row.querySelector('[data-z=nama]').value;
+  if (confirm('Hapus zona "' + nama + '"? (Bisa juga cukup dinonaktifkan.)')) { row.remove(); contohOngkir(); }
+});
+$('ongTambahZona').addEventListener('click', () => {
+  $('ongZona').insertAdjacentHTML('beforeend', barisZona({id: '', nama: '', perKg: 20000, hari: '', aktif: true}));
+  $('ongZona').lastElementChild.querySelector('[data-z=nama]').focus();
+});
+$('ongMuat').addEventListener('click', () => { ongCfg = null; muatOngkir(true); });
+$('ongForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const c = ambilOngkir();
+  if (!c.ekspedisi.zona.length) { ongSay('Minimal harus ada satu zona ekspedisi.', true); return; }
+  if (c.ekspedisi.zona.some(z => z.aktif && !(z.perKg > 0))) { ongSay('Isi tarif per kg untuk semua zona yang aktif.', true); return; }
+  const btn = $('ongSimpan'); btn.disabled = true; ongSay('Menyimpan…');
+  try { const j = await db.call({action: 'ongkir-simpan', data: c}); ongCfg = j.data; isiOngkir(); ongSay('Aturan ongkir disimpan. Checkout katalog berikutnya memakai tarif ini.'); }
+  catch (err) { ongSay('Gagal menyimpan: ' + (err.message || err), true); }
+  finally { btn.disabled = false; }
+});
 
 // ===== QRIS & foto toko =====
 const asetSay = (t, err) => { $('asetMsg').textContent = t; $('asetMsg').className = 'msg' + (err ? ' err' : ''); };

@@ -65,13 +65,31 @@ function batasEkspedisi(r) {
 (function () {
   const css = `
 #pesan [hidden]{display:none!important}
-#pesan[data-tahap=keranjang] [data-langkah=checkout],#pesan[data-tahap=checkout] [data-langkah=keranjang]{display:none!important}
+#pesan:not([data-tahap=keranjang]) [data-langkah~=keranjang]:not([data-langkah~=bayar]),#pesan:not([data-tahap=checkout]) [data-langkah~=checkout],#pesan:not([data-tahap=bayar]) [data-langkah=bayar],#pesan[data-tahap=checkout] #konfirmasi{display:none!important}
 .psn-alur{list-style:none;display:flex;gap:6px;margin:0 0 12px;padding:0;flex-wrap:wrap;counter-reset:alur}
 .psn-alur li{counter-increment:alur;display:flex;align-items:center;gap:7px;font-size:13px;color:var(--muted);padding:5px 12px 5px 6px;border-radius:999px;border:1px solid var(--line);background:var(--panel)}
 .psn-alur li::before{content:counter(alur);display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--panel-2);font-size:11px;font-weight:800}
-#pesan[data-tahap=keranjang] [data-alur=keranjang],#pesan[data-tahap=checkout] [data-alur=checkout]{color:#fff;border-color:var(--accent)}
-#pesan[data-tahap=keranjang] [data-alur=keranjang]::before,#pesan[data-tahap=checkout] [data-alur=checkout]::before{background:var(--accent);color:#111}
-#pesan[data-tahap=checkout] [data-alur=keranjang]::before{content:'✓';background:#16a34a;color:#fff}
+#pesan[data-tahap=keranjang] [data-alur=keranjang],#pesan[data-tahap=checkout] [data-alur=checkout],#pesan[data-tahap=bayar] [data-alur=bayar]{color:#fff;border-color:var(--accent)}
+#pesan[data-tahap=keranjang] [data-alur=keranjang]::before,#pesan[data-tahap=checkout] [data-alur=checkout]::before,#pesan[data-tahap=bayar] [data-alur=bayar]::before{background:var(--accent);color:#111}
+#pesan[data-tahap=checkout] [data-alur=keranjang]::before,#pesan[data-tahap=bayar] [data-alur=keranjang]::before,#pesan[data-tahap=bayar] [data-alur=checkout]::before{content:'✓';background:#16a34a;color:#fff}
+.psn-alur li[hidden]{display:none}
+.psn-bayar{max-width:900px;display:grid;gap:12px}
+.pb-kepala{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;justify-content:space-between}
+.pb-kepala b{font-size:17px;color:#fff}
+.pb-no{font-family:ui-monospace,Consolas,monospace;font-size:13px;color:var(--muted)}
+.pb-waktu{font-size:13px;font-weight:700;padding:6px 10px;border-radius:9px;background:#2b2410;border:1px solid #57461a;color:#fcd34d;font-variant-numeric:tabular-nums}
+.pb-waktu.habis{background:#2a1212;border-color:#7f1d1d;color:#fca5a5}
+.pb-isi{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:16px;align-items:start}
+.pb-qr{background:#fff;border-radius:12px;padding:14px}
+.pb-qr img{width:100%;max-width:260px;display:block;margin:0 auto}
+.pb-tf{display:grid;gap:8px}
+.pb-nom{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:10px;background:var(--panel-2);border:1px solid var(--line)}
+.pb-nom b{font-size:20px;color:#fdba74;font-variant-numeric:tabular-nums}
+.pb-nom button,.pb-aksi button,.pb-aksi a{padding:8px 12px;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;text-decoration:none;border:1px solid var(--line);background:var(--panel-2);color:var(--text)}
+.pb-aksi{display:flex;gap:8px;flex-wrap:wrap}
+.pb-aksi .utama{background:#16a34a;border-color:#16a34a;color:#fff}
+.pb-cek{font-size:14px;color:#fcd34d;background:#2b2410;border:1px solid #57461a;border-radius:10px;padding:12px;line-height:1.5}
+@media (max-width:700px){.pb-isi{grid-template-columns:1fr}}
 .kirim-wa.btn-checkout{background:var(--accent);color:#111}
 .kirim-wa.btn-checkout:hover{background:var(--accent-strong);color:#fff}
 .co-kembali{width:100%;padding:9px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--muted);font-size:13px;cursor:pointer}
@@ -175,7 +193,10 @@ function batasEkspedisi(r) {
 const KR_KEY = 'gatar-gear-keranjang-v1', PB_KEY = 'gatar-gear-pembeli-v1';
 const kunciBarang = r => (r.id || '') + '|' + r.nama;
 let keranjang = (() => { try { return JSON.parse(localStorage.getItem(KR_KEY)) || {}; } catch { return {}; } })();
-const pesan = {kirim: 'ambil', km: '', zona: '', bayar: ''};
+const pesan = {kirim: 'ambil', km: '', zona: '', bayar: '', lat: null, lng: null};
+// status mode server (lihat bagian "Mode server" di bawah)
+const srv = {opsi: null, hasil: null, err: '', memuat: false, kunci: '', urut: 0, tunda: 0, pesanan: null, timer: 0};
+const modeServer = () => !!(SERVER && srv.opsi);
 const simpanKr = () => { try { localStorage.setItem(KR_KEY, JSON.stringify(keranjang)); } catch {} };
 const cariBarang = k => items.find(r => kunciBarang(r) === k);
 const hargaOk = r => !(r.jual === '' || r.jual == null || isNaN(Number(r.jual)));
@@ -272,6 +293,7 @@ function renderPesan() {
   $('btnCheckout').disabled = !daftar.some(x => x.r);
   $('coBarang').innerHTML = daftar.filter(x => x.r).map(x => `<div><span>${esc(x.r.nama)} × ${x.q}</span><span>${rp(Number(x.r.jual) * x.q)}</span></div>`).join('') + '<a href="#pesan" data-ke-keranjang>Ubah keranjang</a>';
   if (tahapPesan === 'checkout' && !daftar.some(x => x.r)) aturTahap('keranjang');
+  if (modeServer()) renderServer(daftar, jml);
   // tombol header & mengambang
   $('btnPesan').innerHTML = '🛒 Pesan' + (jml ? '<span class="jml">' + jml + '</span>' : '');
   $('krFloat').innerHTML = '🛒 ' + jml + ' barang · ' + rp(subtotal) + ' <span style="font-weight:600">— ' + (tahapPesan === 'checkout' ? 'Lanjut checkout' : 'Checkout') + '</span>';
@@ -357,6 +379,7 @@ function muatQris() {
   img.onerror = coba;
   img.onload = () => {
     qrisStatisUrl = img.src;
+    if (srv.pesanan) renderBayar();
     if (qrisInfo) return tampilQris();
     box.innerHTML = '<div class="qris"></div>'; box.firstChild.appendChild(img);
     box.firstChild.insertAdjacentHTML('beforeend', '<div class="catatan" style="color:#52525b;margin-top:6px">Scan dengan aplikasi bank / e-wallet, lalu ketik nominal <b id="qrisNomStatis"></b>.</div><button type="button" class="qd-unduh" data-unduh-qris-statis>⬇ Unduh QRIS</button>');
@@ -365,7 +388,7 @@ function muatQris() {
   // Urutan: QRIS dari menu "QRIS & foto toko" (Drive), lalu file di folder pembayaran/ GitHub
   muatAset().then(a => {
     daftar = (a.qris ? [asetUrl(a.qris, 1000)] : []).concat(PEMBAYARAN.qris); coba();
-    ambilInfoQris(a).then(info => { if (info) { qrisInfo = info; tampilQris(); renderPesan(); } }).catch(() => {});
+    ambilInfoQris(a).then(info => { if (info) { qrisInfo = info; tampilQris(); renderPesan(); renderBayar(); } }).catch(() => {});
   });
 }
 
@@ -449,6 +472,7 @@ document.addEventListener('click', e => {
 let tahapPesan = 'keranjang';
 function aturTahap(t, gulir) {
   tahapPesan = t; $('pesan').dataset.tahap = t;
+  if (t !== 'bayar') { clearInterval(srv.timer); srv.timer = 0; }
   if (t === 'checkout' && !noCheckout) noCheckout = nomorPesanan();
   $('psnMsg').textContent = ''; $('psnMsg').className = 'psn-msg';
   if (gulir) $('pesan').scrollIntoView({behavior: 'smooth', block: 'start'});
@@ -456,6 +480,7 @@ function aturTahap(t, gulir) {
 function selesaiPesan(info) {
   // kosongkan keranjang & pilihan pembayaran, kembali ke katalog
   keranjang = {}; simpanKr();
+  srv.pesanan = null; srv.kunci = '';
   pesan.bayar = ''; document.querySelectorAll('#bayarOpsi input').forEach(i => { i.checked = false; });
   const f = $('psnForm'); if (f) f.catatan.value = '';
   aturTahap('keranjang');
@@ -503,7 +528,7 @@ let pesanTerlihat = false;
   });
   $('kirimOpsi').addEventListener('change', e => { pesan.kirim = e.target.value; $('alamatWrap').hidden = pesan.kirim === 'ambil'; renderPesan(); });
   $('bayarOpsi').addEventListener('change', e => { pesan.bayar = e.target.value; renderPesan(); });
-  $('ongKm').addEventListener('input', e => { pesan.km = e.target.value; renderPesan(); });
+  $('ongKm').addEventListener('input', e => { pesan.km = e.target.value; pesan.lat = pesan.lng = null; renderPesan(); });
   $('ongZona').addEventListener('change', e => { pesan.zona = e.target.value; renderPesan(); });
   $('ongGps').addEventListener('click', () => {
     const b = $('ongGps'), m = $('ongGpsMsg');
@@ -511,6 +536,7 @@ let pesanTerlihat = false;
     b.disabled = true; m.textContent = 'Mencari lokasi…';
     navigator.geolocation.getCurrentPosition(p => {
       const km = jarakKm(p.coords.latitude, p.coords.longitude);
+      pesan.lat = p.coords.latitude; pesan.lng = p.coords.longitude;
       pesan.km = (Math.round(km * 10) / 10).toString(); $('ongKm').value = pesan.km;
       m.textContent = 'Perkiraan jarak jalan dari toko ±' + pesan.km.replace('.', ',') + ' km.';
       b.disabled = false; renderPesan();
@@ -531,6 +557,7 @@ let pesanTerlihat = false;
     e.preventDefault();
     const m = $('psnMsg'), salah = cekForm();
     if (salah) { m.className = 'psn-msg err'; m.textContent = salah; return; }
+    if (modeServer()) { buatPesananServer(); return; }
     const k = KONTAK[$('psnKontak').value] || KONTAK[0], no = noCheckout || nomorPesanan();
     qrisTerakhir = pesan.bayar === 'qris' && qrisInfo ? {info: qrisInfo, nominal: nominalQris().nominal, no} : null;
     const waUrl = 'https://wa.me/' + noWa(k.no) + '?text=' + encodeURIComponent(teksPesanan(no));
@@ -548,6 +575,7 @@ let pesanTerlihat = false;
     keKatalog();
   });
   pasangKonfirmasi();
+  muatOpsiServer();
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(en => { pesanTerlihat = en[0].isIntersecting; renderPesan(); }).observe($('pesan'));
   }
@@ -577,12 +605,13 @@ function isiKonfirmasi() {
   const f = $('bayarForm'); if (!f) return;
   let l = null; try { l = JSON.parse(localStorage.getItem(LAST_KEY)); } catch {}
   if (!l) return;
-  if (!f.no.value) f.no.value = l.no;
+  f.no.value = l.no;
   if (!f.wa.value) f.wa.value = l.wa;
   if (!f.nama.value) f.nama.value = l.nama || '';
   if (l.metode && l.metode !== 'Tunai' && l.metode !== 'Lainnya') f.metode.value = l.metode;
-  if (l.metode === 'QRIS' && !f.jumlah.value && l.jumlah) f.jumlah.value = l.jumlah;
-  $('konfLast').textContent = 'Pesanan terakhir kamu: ' + l.no + ' (estimasi ' + rp(l.jumlah) + '). Bayar sesuai total yang dikonfirmasi penjual.';
+  if ((l.metode === 'QRIS' || l.pasti) && l.metode !== 'Tunai' && l.jumlah) f.jumlah.value = l.jumlah;
+  $('konfLast').textContent = l.pasti ? 'Pesanan terakhir kamu: ' + l.no + ' · total bayar ' + rp(l.jumlah) + '.'
+    : 'Pesanan terakhir kamu: ' + l.no + ' (estimasi ' + rp(l.jumlah) + '). Bayar sesuai total yang dikonfirmasi penjual.';
 }
 function kecilkanBukti(file) {
   return new Promise((resolve, reject) => {
@@ -638,3 +667,188 @@ function pasangKonfirmasi() {
     } finally { btn.disabled = false; }
   });
 }
+
+// ===== Mode server: ongkir & total dihitung server toko, pesanan punya batas waktu bayar =====
+// Aktif kalau katalog dibuka dengan server toko yang sudah mendukung aksi "hitung" / "buat-pesanan".
+// Tanpa server (atau server versi lama), alur lama (estimasi + konfirmasi penjual) tetap dipakai.
+async function panggilServer(data, opsi) {
+  const r = await fetch(SERVER, Object.assign({method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(data)}, opsi || {}));
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || 'Server toko menolak permintaan.');
+  return j.data;
+}
+async function muatOpsiServer() {
+  if (!SERVER) return;
+  try {
+    const o = await panggilServer({action: 'ongkir-opsi'});
+    if (!o || !o.ekspedisi) return;
+    srv.opsi = o;
+  } catch { return; } // server versi lama: tetap pakai alur lama
+  // daftar daerah dari server (id zona), label kurir sesuai aturan toko
+  $('ongZona').innerHTML = '<option value="">Pilih provinsi/daerah tujuan…</option>' + srv.opsi.ekspedisi.zona.map(z => `<option value="${esc(z.id)}">${esc(z.nama)}${z.hari ? ' (' + esc(z.hari) + ' hari)' : ''}</option>`).join('');
+  pesan.zona = '';
+  const lbl = v => document.querySelector('#kirimOpsi [value=' + v + ']');
+  lbl('lokal').closest('label').querySelector('small').textContent = srv.opsi.lokal.aktif ? 'Untuk alamat di sekitar toko (maks. ' + srv.opsi.lokal.maksKm + ' km). Dihitung dari jarak.' : 'Sedang tidak tersedia.';
+  lbl('ekspedisi').closest('label').querySelector('small').textContent = srv.opsi.ekspedisi.aktif ? 'Untuk luar kota. Dihitung dari daerah tujuan & perkiraan berat.' : 'Sedang tidak tersedia.';
+  const menit = srv.opsi.menitBayar;
+  $('psnIntro').innerHTML = 'Lengkapi data dan pilih pengiriman. <b>Ongkir dan total dihitung otomatis</b>. Setelah kamu menekan <b>Setuju &amp; buat pesanan</b>, QRIS / nomor rekening dengan nominal pasti muncul dan berlaku ' + menit + ' menit.';
+  $('psnCatatan').textContent = 'Harga & ongkir dihitung ulang oleh server toko saat pesanan dibuat. Kalau ongkir tidak bisa dihitung otomatis, pesanan ditandai "perlu dicek penjual" dan kamu belum perlu membayar.';
+  $('tfCatatan').textContent = 'Nominal transfer yang pasti (termasuk kode unik) muncul setelah pesanan dibuat.';
+  $('qrisNanti').innerHTML = 'QRIS dengan <b>nominal pasti</b> (barang + ongkir) muncul setelah kamu menekan <b>Setuju &amp; buat pesanan</b>. Berlaku ' + menit + ' menit.';
+  $('alurBayar').hidden = false;
+  renderPesan();
+}
+function dataHitung() {
+  const daftar = isiKeranjang().filter(x => x.r);
+  const d = {items: daftar.map(x => ({id: x.r.id || '', nama: x.r.nama, q: x.q})), kirim: pesan.kirim};
+  if (pesan.kirim === 'lokal') { if (pesan.lat != null) { d.lat = pesan.lat; d.lng = pesan.lng; } else d.km = pesan.km; }
+  if (pesan.kirim === 'ekspedisi') d.zona = pesan.zona;
+  return d;
+}
+function mintaHitung() {
+  if (!modeServer() || tahapPesan !== 'checkout') return;
+  const d = dataHitung();
+  if (!d.items.length) return;
+  const kunci = JSON.stringify(d);
+  if (kunci === srv.kunci) return;
+  srv.kunci = kunci; srv.memuat = true;
+  // belum lengkap: tidak perlu tanya server
+  if ((d.kirim === 'lokal' && d.lat == null && !(parseFloat(String(d.km).replace(',', '.')) > 0)) || (d.kirim === 'ekspedisi' && !d.zona)) {
+    srv.memuat = false; srv.hasil = null;
+    srv.err = d.kirim === 'lokal' ? 'Isi jarak atau ketuk "Pakai lokasi saya" untuk menghitung ongkir.' : 'Pilih provinsi/daerah tujuan untuk menghitung ongkir.';
+    return;
+  }
+  clearTimeout(srv.tunda);
+  const no = ++srv.urut;
+  srv.tunda = setTimeout(async () => {
+    try { const h = await panggilServer(Object.assign({action: 'hitung'}, d)); if (no !== srv.urut) return; srv.hasil = h; srv.err = ''; }
+    catch (e) { if (no !== srv.urut) return; srv.hasil = null; srv.err = e.message || String(e); srv.kunci = ''; }
+    srv.memuat = false; renderPesan();
+  }, 450);
+}
+function renderServer(daftar, jml) {
+  mintaHitung();
+  const h = srv.hasil, siap = h && !srv.memuat;
+  let ket = '';
+  if (srv.memuat) ket = '<div class="catatan">Menghitung ongkir…</div>';
+  else if (srv.err) ket = '<div class="catatan">' + esc(srv.err) + '</div>';
+  else if (h && h.perluCek) ket = '<div class="peringatan">⚠ <b>Ongkir perlu dicek penjual.</b> ' + esc(h.alasan) + ' Kamu tetap bisa membuat pesanan; penjual akan mengabari ongkir &amp; total lewat WhatsApp. <b>Jangan bayar dulu</b> sebelum ada konfirmasi.</div>';
+  else if (h && h.kirim === 'ambil') ket = '<div class="estimasi">Gratis</div><div class="catatan">Ambil langsung di toko (lihat <a href="#lokasi">Lokasi toko</a>).</div>';
+  else if (h) ket = '<div class="estimasi">Ongkir: ' + rp(h.ongkir) + '</div><div class="catatan">' + esc(h.ongkirKet) + ' · perkiraan berat ±' + String(h.berat).replace('.', ',') + ' kg.</div>';
+  $('ongHasil').innerHTML = ket;
+  const sub = siap ? h.subtotal : daftar.reduce((s, x) => s + (x.r ? Number(x.r.jual) * x.q : 0), 0);
+  const ongTeks = !siap ? '–' : h.perluCek ? 'perlu dicek penjual' : h.kirim === 'ambil' ? 'Gratis' : rp(h.ongkir);
+  $('ringkas').innerHTML = `<div><span>Subtotal (${jml} barang)</span><span>${rp(sub)}</span></div>
+    <div><span>Ongkir</span><span>${ongTeks}</span></div>
+    <div class="total"><span>Total</span><span>${siap && !h.perluCek ? rp(h.total) : rp(sub) + ' + ongkir'}</span></div>
+    ${siap && !h.perluCek && srv.opsi.kodeUnik && pesan.bayar && pesan.bayar !== 'tunai' ? '<div class="catatan" style="display:block">+ kode unik Rp1–99 ditambahkan saat pesanan dibuat, supaya pembayaranmu mudah dicocokkan.</div>' : ''}`;
+  $('qrisBox').hidden = true; $('qrisNanti').hidden = false;
+  $('psnKirim').textContent = siap && h.perluCek ? '📝 Buat pesanan (ongkir dicek penjual)' : '✅ Setuju & buat pesanan';
+  $('psnKirim').disabled = !siap || !daftar.length;
+}
+async function buatPesananServer() {
+  const f = $('psnForm'), m = $('psnMsg'), btn = $('psnKirim');
+  const d = Object.assign({action: 'buat-pesanan'}, dataHitung(), {
+    nama: f.nama.value.trim(), wa: f.wa.value.trim(), alamat: pesan.kirim === 'ambil' ? '' : f.alamat.value.trim(), catatan: f.catatan.value.trim(), metode: pesan.bayar});
+  btn.disabled = true; m.className = 'psn-msg'; m.textContent = 'Membuat pesanan…';
+  try {
+    const p = await panggilServer(d);
+    const k = KONTAK[$('psnKontak').value] || KONTAK[0];
+    srv.pesanan = Object.assign(p, {metodeKode: pesan.bayar, nama: d.nama, wa: d.wa, alamat: d.alamat, catatan: d.catatan, kontak: k, batas: p.kadaluarsa ? new Date(p.kadaluarsa).getTime() : 0});
+    try { localStorage.setItem(LAST_KEY, JSON.stringify({no: p.no, wa: d.wa, nama: d.nama, metode: METODE_SERVER[pesan.bayar], jumlah: p.total, pasti: !p.rincian.perluCek})); } catch {}
+    isiKonfirmasi();
+    m.textContent = '';
+    aturTahap('bayar', true);
+    renderBayar();
+    clearInterval(srv.timer);
+    if (srv.pesanan.batas) srv.timer = setInterval(detakWaktu, 1000);
+  } catch (e) {
+    m.className = 'psn-msg err'; m.textContent = 'Pesanan belum dibuat: ' + (e.message || e);
+    srv.kunci = ''; renderPesan();
+  } finally { btn.disabled = false; }
+}
+const sisaWaktu = () => srv.pesanan && srv.pesanan.batas ? srv.pesanan.batas - Date.now() : Infinity;
+function detakWaktu() {
+  const el = $('pbWaktu'); if (!el || !srv.pesanan || el.classList.contains('habis')) return;
+  const s = Math.floor(sisaWaktu() / 1000);
+  if (s <= 0) { clearInterval(srv.timer); srv.timer = 0; renderBayar(); return; }
+  const jam = new Date(srv.pesanan.batas).toLocaleTimeString('id-ID', {hour: '2-digit', minute: '2-digit'});
+  el.textContent = '⏱ Bayar sebelum ' + jam + ' · sisa ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function teksPesananServer() {
+  const p = srv.pesanan, h = p.rincian;
+  const bayar = {qris: 'QRIS', tunai: 'Tunai saat ambil di toko'};
+  PEMBAYARAN.rekening.forEach(r => { bayar[r.kode] = 'Transfer ' + r.bank + ' ' + r.no + ' a.n. ' + r.an; });
+  return [
+    '*PESANAN BARU - Gatar Gear (Fadhil Motor)*',
+    'No. pesanan: ' + p.no, '',
+    '*Pemesan*', 'Nama: ' + p.nama, 'No. WA: ' + p.wa, '',
+    '*Barang*',
+    ...h.barang.map((b, i) => (i + 1) + '. ' + b.nama + (b.id ? ' (' + b.id + ')' : '') + ' x ' + b.q + ' = ' + rp(b.jumlah)),
+    'Subtotal: ' + rp(h.subtotal), '',
+    '*Pengiriman*',
+    h.kirim === 'ambil' ? 'Ambil di toko' : (h.perluCek ? 'Ongkir PERLU DICEK PENJUAL (' + h.alasan + ')' : h.ongkirKet + ' - ongkir ' + rp(h.ongkir)),
+    ...(p.alamat ? ['Alamat: ' + p.alamat] : []), '',
+    '*Pembayaran*: ' + (bayar[p.metodeKode] || '-'),
+    ...(p.catatan ? ['Catatan: ' + p.catatan] : []), '',
+    ...(h.perluCek ? ['*Total*: ' + rp(h.subtotal) + ' + ongkir (menunggu dicek penjual)', 'Mohon kabari ongkir dan total pembayarannya. Terima kasih.']
+      : ['*Total bayar*: ' + rp(p.total) + (p.kodeUnik ? ' (termasuk kode unik ' + rp(p.kodeUnik) + ')' : ''),
+         ...(p.batas ? ['Batas bayar: ' + new Date(p.batas).toLocaleString('id-ID', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})] : []),
+         ...(p.metodeKode !== 'tunai' ? ['Bukti pembayaran saya kirim lewat: ' + linkKonfirmasi()] : [])]),
+  ].join('\n');
+}
+function renderBayar() {
+  const box = $('psnBayar'), p = srv.pesanan;
+  if (!box || !p) return;
+  const h = p.rincian, habis = sisaWaktu() <= 0, waUrl = 'https://wa.me/' + noWa(p.kontak.no) + '?text=' + encodeURIComponent(teksPesananServer());
+  const baris = h.barang.map(b => `<div><span>${esc(b.nama)} × ${b.q}</span><span>${rp(b.jumlah)}</span></div>`).join('') +
+    `<div><span>Subtotal</span><span>${rp(h.subtotal)}</span></div>` +
+    `<div><span>Ongkir${h.kirim !== 'ambil' && !h.perluCek ? ' · ' + esc(h.ongkirKet) : ''}</span><span>${h.perluCek ? 'perlu dicek' : h.kirim === 'ambil' ? 'Gratis' : rp(h.ongkir)}</span></div>` +
+    (p.kodeUnik ? `<div><span>Kode unik</span><span>${rp(p.kodeUnik)}</span></div>` : '') +
+    `<div class="total"><span>Total bayar</span><span>${h.perluCek ? rp(h.subtotal) + ' + ongkir' : rp(p.total)}</span></div>`;
+  let bayar = '';
+  if (h.perluCek) {
+    bayar = `<div class="pb-cek">⚠ <b>Ongkir perlu dicek penjual.</b> ${esc(p.alasan || h.alasan)}<br>Pesananmu sudah tercatat. Kirim pesanan ke WhatsApp, penjual akan mengabari ongkir &amp; total. <b>Belum perlu bayar.</b></div>`;
+  } else if (habis) {
+    bayar = `<div class="pb-cek" style="color:#fca5a5;border-color:#7f1d1d;background:#2a1212">Waktu bayar sudah habis, pesanan ini otomatis dibatalkan. Kalau masih ingin membeli, buat pesanan ulang (ongkir &amp; total dihitung lagi).</div>`;
+  } else if (p.metodeKode === 'tunai') {
+    bayar = `<div class="pb-nom"><span>Bayar tunai saat ambil di toko</span><b>${rp(p.total)}</b></div>`;
+  } else if (p.metodeKode === 'qris') {
+    let qr = '';
+    if (qrisInfo) { try { qr = `<img alt="QRIS ${rp(p.total)}" src="${QRIS.gambarQr(QRIS.denganNominal(qrisInfo, p.total), 520).toDataURL('image/png')}">`; } catch {} }
+    else if (qrisStatisUrl) qr = `<img alt="QRIS Gatar Gear" src="${esc(qrisStatisUrl)}" referrerpolicy="no-referrer"><div class="catatan" style="color:#52525b;text-align:center">Ketik nominal <b>${rp(p.total)}</b> persis saat membayar.</div>`;
+    bayar = qr ? `<div class="pb-qr"><div class="qd"><div class="qd-nama">${esc(qrisInfo && qrisInfo.nama || 'Gatar Gear')}</div>${qr}<div class="qd-lbl">Total bayar${qrisInfo ? ' (terisi otomatis saat di-scan)' : ''}</div><div class="qd-nom">${rp(p.total)}</div>${qrisInfo ? '<button type="button" class="qd-unduh" data-unduh-qris-pesanan>⬇ Unduh QRIS</button>' : ''}</div></div>`
+      : '<div class="catatan">Memuat QRIS… Kalau tidak muncul, minta QRIS ke penjual lewat WhatsApp.</div>';
+  } else {
+    const r = PEMBAYARAN.rekening.find(x => x.kode === p.metodeKode);
+    bayar = `<div class="pb-tf">${r ? `<div class="rek"><div><small>${esc(r.bank)}</small><b>${esc(r.no)}</b><small>a.n. ${esc(r.an)}</small></div><button type="button" data-salin="${esc(r.no)}">Salin</button></div>` : ''}
+      <div class="pb-nom"><span>Transfer tepat</span><b>${rp(p.total)}</b><button type="button" data-salin="${p.total}">Salin</button></div>
+      <div class="catatan">Transfer <b>persis</b> sampai 3 digit terakhir supaya pembayaranmu cepat dicocokkan.</div></div>`;
+  }
+  const lunasTeks = h.perluCek || habis ? '' : p.metodeKode === 'tunai' ? 'Pesanan disiapkan setelah dikonfirmasi penjual.' : 'Sudah bayar? Kirim buktinya di <a href="#konfirmasi">Konfirmasi pembayaran</a> di bawah. Penjual menandai <b>Lunas</b> setelah dana masuk.';
+  box.innerHTML = `<div class="pb-kepala"><div><b>${h.perluCek ? 'Pesanan tercatat' : habis ? 'Waktu bayar habis' : 'Pesanan dibuat — selesaikan pembayaran'}</b><div class="pb-no">No. pesanan ${esc(p.no)}</div></div>
+      ${p.batas && !h.perluCek ? `<div class="pb-waktu${habis ? ' habis' : ''}" id="pbWaktu">${habis ? 'Kedaluwarsa' : ''}</div>` : ''}</div>
+    <div class="pb-isi"><div class="ringkas">${baris}</div><div>${bayar}</div></div>
+    ${lunasTeks ? '<div class="catatan">' + lunasTeks + '</div>' : ''}
+    <div class="pb-aksi">${habis ? '<button type="button" class="utama" data-pesan-ulang>↻ Buat pesanan ulang</button>' : `<a class="utama" href="${esc(waUrl)}" target="_blank" rel="noopener" data-wa-pesanan>💬 Kirim pesanan ke WhatsApp ${esc(p.kontak.nama)}</a>`}
+      <button type="button" data-pesan-ulang>← Ubah pesanan</button></div>
+    ${p.batas && !habis ? `<div class="catatan">Ubah pesanan = buat pesanan baru; pesanan ${esc(p.no)} yang belum dibayar batal otomatis saat waktunya habis.</div>` : ''}`;
+  detakWaktu();
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-unduh-qris-pesanan]') && qrisInfo && srv.pesanan) unduhQris(qrisInfo, srv.pesanan.total, srv.pesanan.no);
+  if (e.target.closest('[data-pesan-ulang]')) { srv.pesanan = null; srv.kunci = ''; aturTahap('checkout', true); renderPesan(); }
+  if (e.target.closest('[data-wa-pesanan]') && srv.pesanan) {
+    const p = srv.pesanan, h = p.rincian, adaQr = p.metodeKode === 'qris' && qrisInfo && !h.perluCek && sisaWaktu() > 0;
+    qrisTerakhir = adaQr ? {info: qrisInfo, nominal: p.total, no: p.no} : null;
+    const waUrl = e.target.closest('[data-wa-pesanan]').href;
+    srv.pesanan = null; srv.kunci = '';
+    // biarkan tautan membuka WhatsApp, lalu tutup pesanan di halaman
+    setTimeout(() => {
+      selesaiPesan(h.perluCek ? `<b>Pesanan ${esc(p.no)} terkirim!</b><p>Ongkir pesanan ini perlu dicek penjual. Tunggu balasan <b>${esc(p.kontak.nama)}</b> di WhatsApp untuk ongkir &amp; total sebelum membayar.</p>`
+        : `<b>Pesanan ${esc(p.no)} terkirim — total ${rp(p.total)}</b><p>${p.metodeKode === 'tunai' ? 'Bayar tunai saat mengambil barang di toko.' : 'Selesaikan pembayaran sebelum batas waktu, lalu kirim buktinya di <a href="#konfirmasi">Konfirmasi pembayaran</a>. Penjual menandai lunas setelah dana masuk.'}</p>`);
+      $('psAksi').innerHTML = `<a class="utama" href="${esc(waUrl)}" target="_blank" rel="noopener">💬 Buka WhatsApp lagi</a>${qrisTerakhir ? `<button type="button" data-unduh-qris-terakhir>⬇ Unduh QRIS ${rp(qrisTerakhir.nominal)}</button>` : ''}<button type="button" data-tutup-selesai>Lanjut belanja</button>`;
+      keKatalog();
+    }, 50);
+  }
+});
