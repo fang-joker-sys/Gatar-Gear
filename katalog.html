@@ -77,6 +77,10 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
 .upd{margin-left:auto;color:var(--muted);font-size:12px;display:flex;align-items:center;gap:6px}
 .dot{width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block}
 .dot.off{background:#ef4444}
+.gg-banner{max-width:1400px;margin:16px auto 0;padding:0 20px}
+.gg-banner .bn{background:linear-gradient(90deg,#e1673a 0%,#dd6439 50%,#da613f 100%);border-radius:16px;overflow:hidden;display:flex;justify-content:center;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.gg-banner img{display:block;width:100%;max-width:640px;height:auto;-webkit-mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent);mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent)}
+@media (max-width:640px){.gg-banner{padding:0 12px;margin-top:12px}.gg-banner .bn{border-radius:12px}.gg-banner img{-webkit-mask-image:none;mask-image:none}}
 .hero{max-width:1400px;margin:auto;padding:22px 20px 6px}
 .hero h1{margin:0;font-size:24px}
 .hero h1::after{content:"";display:block;width:44px;height:3px;background:var(--accent);border-radius:2px;margin-top:8px}
@@ -118,7 +122,7 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
 @keyframes sk{to{background-position:-200% 0}}
 @media print{
   body{background:#fff;color:#000}
-  header,.tools,footer,dialog,.hero p,.lokasi-sec,.kontak .judul{display:none!important}
+  header,.tools,footer,dialog,.hero p,.lokasi-sec,.kontak .judul,.gg-banner{display:none!important}
   .kontak a.kp{background:none;color:#111;border:1px solid #ccc}
   .kontak a.tel{display:none}
   .hero{padding:0 0 8px}.hero h1{color:#000}
@@ -157,6 +161,7 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
   </div>
 </div></header>
 
+<div class="gg-banner"><div class="bn"><picture><source type="image/webp" srcset="brand/banner-900.webp 980w, brand/banner.webp 1691w" sizes="(max-width:640px) 100vw, 640px"><img src="brand/banner.jpg" srcset="brand/banner-900.jpg 980w, brand/banner.jpg 1691w" sizes="(max-width:640px) 100vw, 640px" width="1691" height="672" alt="Gatar Gear &amp; Sparepart" fetchpriority="high"></picture></div></div>
 <div class="hero">
   <h1>Katalog barang</h1>
   <p>Sparepart motor dan elektronik. Harga jual dan stok diperbarui otomatis dari data toko.</p>
@@ -302,8 +307,8 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
 </dialog>
 <footer>Gatar Gear · Harga dapat berubah sewaktu-waktu. Hubungi toko untuk memastikan ketersediaan.</footer>
 
-<script src="ikon.js?v=20261219b"></script>
-<script src="lokasi.js?v=20261219b"></script>
+<script src="ikon.js?v=20261219c"></script>
+<script src="lokasi.js?v=20261219c"></script>
 <script>
 // ===== Kontak person (pesan lewat WhatsApp)
 const KONTAK = [
@@ -647,9 +652,9 @@ $('reqForm').addEventListener('submit', async e => {
 });
 tampilkanLokasi($('lokasiToko'));
 </script>
-<script src="qris.js?v=20261219b"></script>
-<script src="pesan.js?v=20261219b"></script>
-<script src="keatas.js?v=20261219b"></script>
+<script src="qris.js?v=20261219c"></script>
+<script src="pesan.js?v=20261219c"></script>
+<script src="keatas.js?v=20261219c"></script>
 <script>
 muat();
 setInterval(() => { if (!document.hidden) muat(); }, 30000);
