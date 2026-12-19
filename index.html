@@ -676,6 +676,27 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
         <div class="ong-zona" id="ongZona"></div>
         <div class="ong-aksi"><button type="button" class="ghost small" id="ongTambahZona">+ Tambah zona</button></div>
       </div>
+      <div class="ong-sec"><h3>Potongan ongkir (supaya pembeli tidak batal)</h3>
+        <p class="sub" style="margin:0">Urutan: subsidi → potongan belanja minimum. <b>Jumlah semua potongan tidak pernah melebihi batas % dari margin kotor pesanan</b> (harga jual − harga beli di spreadsheet), jadi toko tidak rugi karena ongkir. Barang yang harga belinya kosong dianggap tanpa margin (tidak mendapat potongan). Ambil di toko dan pesanan "perlu dicek" tidak mendapat potongan otomatis.</p>
+        <div class="ong-grid">
+          <label>Batas potongan (% dari margin kotor)<input name="promo.batasMargin" type="number" min="0" max="100" step="1"></label>
+        </div>
+        <div class="ong-grid">
+          <label class="ong-cek"><input type="checkbox" name="promo.gratis.aktif"> Potongan ongkir untuk belanja minimum</label>
+          <label>Minimal belanja (Rp)<input name="promo.gratis.minBelanja" type="number" min="0" step="5000"></label>
+          <label>Potongan maksimal (Rp)<input name="promo.gratis.maksPotongan" type="number" min="0" step="1000"></label>
+          <label class="ong-cek"><input type="checkbox" name="promo.gratis.lokal"> Kurir lokal</label>
+          <label class="ong-cek"><input type="checkbox" name="promo.gratis.ekspedisi"> Ekspedisi</label>
+        </div>
+        <div class="ong-grid">
+          <label class="ong-cek"><input type="checkbox" name="promo.subsidi.aktif"> Subsidi ongkir (semua pesanan)</label>
+          <label>Jenis<select name="promo.subsidi.jenis"><option value="tetap">Potongan tetap (Rp)</option><option value="persen">Persen dari ongkir (%)</option></select></label>
+          <label>Nilai (Rp atau %)<input name="promo.subsidi.nilai" type="number" min="0" step="any"></label>
+          <label>Maksimal untuk jenis persen (Rp, 0 = tanpa batas)<input name="promo.subsidi.maks" type="number" min="0" step="1000"></label>
+          <label class="ong-cek"><input type="checkbox" name="promo.subsidi.lokal"> Kurir lokal</label>
+          <label class="ong-cek"><input type="checkbox" name="promo.subsidi.ekspedisi"> Ekspedisi</label>
+        </div>
+      </div>
       <div class="ong-contoh" id="ongContoh"></div>
       <div class="ong-aksi"><button type="submit" id="ongSimpan">Simpan aturan ongkir</button><button type="button" class="ghost" id="ongMuat">Muat ulang</button><span class="sub">Perubahan langsung berlaku untuk checkout berikutnya.</span></div>
     </form>
@@ -818,10 +839,10 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
 </dialog>
 <footer>Gatar Gear · List item barang toko</footer>
 
-<script src="ikon.js?v=20261219h"></script>
-<script src="lokasi.js?v=20261219h"></script>
-<script src="mirip.js?v=20261219h"></script>
-<script src="keatas.js?v=20261219h"></script>
+<script src="ikon.js?v=20261219i"></script>
+<script src="lokasi.js?v=20261219i"></script>
+<script src="mirip.js?v=20261219i"></script>
+<script src="keatas.js?v=20261219i"></script>
 <script>
 const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2171,7 +2192,7 @@ async function muatOngkir(manual) {
 function isiOngkir() {
   if (!ongCfg) return;
   const f = $('ongForm'); f.hidden = false;
-  f.querySelectorAll('input[name]').forEach(i => {
+  f.querySelectorAll('input[name],select[name]').forEach(i => {
     if (i.closest('.ong-zrow')) return;
     const v = i.name.split('.').reduce((o, k) => o == null ? o : o[k], ongCfg);
     if (i.type === 'checkbox') i.checked = !!v; else i.value = v == null ? '' : v;
@@ -2187,7 +2208,7 @@ const barisZona = z => `<div class="ong-zrow${z.aktif === false ? ' mati' : ''}"
   <button type="button" class="ghost small" data-z-hapus title="Hapus zona">✕</button></div>`;
 function ambilOngkir() {
   const f = $('ongForm'), c = JSON.parse(JSON.stringify(ongCfg));
-  f.querySelectorAll('input[name]').forEach(i => {
+  f.querySelectorAll('input[name],select[name]').forEach(i => {
     const ks = i.name.split('.'), last = ks.pop(), o = ks.reduce((o, k) => o[k], c);
     o[last] = i.type === 'checkbox' ? i.checked : i.type === 'number' ? (i.value === '' ? '' : Number(i.value)) : i.value.trim();
   });
@@ -2196,6 +2217,22 @@ function ambilOngkir() {
     return {id: row.dataset.zid, nama: v('nama').value.trim(), perKg: Number(v('perKg').value) || 0, hari: v('hari').value.trim(), aktif: v('aktif').checked};
   }).filter(z => z.nama);
   return c;
+}
+// Sama dengan hitungPotongan() di server (hanya untuk contoh)
+function potonganOngkir(P, subtotal, margin, ongkir, kirim) {
+  let sisa = Math.max(0, Math.floor(margin * P.batasMargin / 100)), ong = ongkir, total = 0; const daftar = [];
+  const tambah = (nama, n) => { n = Math.floor(Math.min(n, sisa, ong) / 100) * 100; if (n > 0) { daftar.push(nama + ' ' + rp(n)); total += n; sisa -= n; ong -= n; } };
+  const S = P.subsidi, G = P.gratis;
+  if (S.aktif && S[kirim]) tambah('subsidi', S.jenis === 'persen' ? Math.min(ongkir * S.nilai / 100, S.maks > 0 ? S.maks : Infinity) : S.nilai);
+  if (G.aktif && G[kirim] && subtotal >= G.minBelanja) tambah('potongan belanja', G.maksPotongan);
+  return {total, daftar};
+}
+function contohPotongan(P) {
+  const kasus = [[100000, 20000, 20000], [200000, 40000, 25000], [400000, 100000, 51000]];
+  return '<br><b>Contoh potongan (kurir lokal / ekspedisi):</b><br>' + kasus.map(([sub, mg, ong]) => {
+    const p = potonganOngkir(P, sub, mg, ong, 'ekspedisi');
+    return `Belanja ${rp(sub)} (margin ${rp(mg)}), ongkir ${rp(ong)} → ${p.total ? 'potongan ' + rp(p.total) + ' (' + p.daftar.join(' + ') + '), pembeli bayar ongkir ' + rp(ong - p.total) : 'tanpa potongan'}`;
+  }).join('<br>');
 }
 // Contoh hitungan supaya mudah dicek sebelum disimpan
 function contohOngkir() {
@@ -2207,7 +2244,7 @@ function contohOngkir() {
   $('ongContoh').innerHTML = '<b>Contoh hasil:</b><br>' +
     (L.aktif ? `Kurir lokal: 3 km → ${rp(lok(3))} · 8 km → ${rp(lok(8))} · 15 km → ${rp(lok(15))}${L.maksKm < 15 ? ' (di atas ' + L.maksKm + ' km = perlu dicek)' : ''}<br>` : 'Kurir lokal: nonaktif (pesanan ditandai perlu dicek)<br>') +
     (c.ekspedisi.aktif && z ? `Ekspedisi ke ${esc(z.nama)}: 1 kg → ${rp(eks(1))} · 3 kg → ${rp(eks(3))}` : 'Ekspedisi: nonaktif (pesanan ditandai perlu dicek)') +
-    `<br>Batas bayar ${esc(c.menitBayar)} menit${c.kodeUnik ? ', + kode unik Rp1–99' : ''}.`;
+    `<br>Batas bayar ${esc(c.menitBayar)} menit${c.kodeUnik ? ', + kode unik Rp1–99' : ''}.` + contohPotongan(c.promo);
 }
 $('ongForm').addEventListener('input', contohOngkir);
 $('ongForm').addEventListener('change', e => { const row = e.target.closest('.ong-zrow'); if (row && e.target.dataset.z === 'aktif') row.classList.toggle('mati', !e.target.checked); contohOngkir(); });

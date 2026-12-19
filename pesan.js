@@ -88,6 +88,7 @@ function batasEkspedisi(r) {
 .pb-nom button,.pb-aksi button,.pb-aksi a{padding:8px 12px;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;text-decoration:none;border:1px solid var(--line);background:var(--panel-2);color:var(--text)}
 .pb-aksi{display:flex;gap:8px;flex-wrap:wrap}
 .pb-aksi .utama{background:#16a34a;border-color:#16a34a;color:#fff}
+.ringkas .potong span{color:#86efac}
 .pb-cek{font-size:14px;color:#fcd34d;background:#2b2410;border:1px solid #57461a;border-radius:10px;padding:12px;line-height:1.5}
 @media (max-width:700px){.pb-isi{grid-template-columns:1fr}}
 .kirim-wa.btn-checkout{background:var(--accent);color:#111}
@@ -289,7 +290,9 @@ function renderPesan() {
     <div><span>Ongkir (estimasi)</span><span>${adaOngkir ? rentang(o) : '–'}</span></div>
     <div class="total"><span>Estimasi total</span><span>${adaOngkir ? rentang({min: subtotal + o.min, max: subtotal + o.max}) : rp(subtotal) + ' + ongkir'}</span></div>`;
   $('psnKirim').disabled = !daftar.length;
-  $('krRingkas').innerHTML = `<div><span>Jumlah barang</span><span>${jml}</span></div><div class="total"><span>Subtotal</span><span>${rp(subtotal)}</span></div><div class="catatan" style="display:block">Ongkir dihitung saat checkout.</div>`;
+  const g = modeServer() && srv.opsi.gratis;
+  $('krRingkas').innerHTML = `<div><span>Jumlah barang</span><span>${jml}</span></div><div class="total"><span>Subtotal</span><span>${rp(subtotal)}</span></div><div class="catatan" style="display:block">Ongkir dihitung saat checkout.</div>` +
+    (g && jml ? `<div class="catatan" style="display:block;color:${subtotal >= g.minBelanja ? '#86efac' : '#fdba74'}">${subtotal >= g.minBelanja ? '🎉 Belanja ≥ ' + rp(g.minBelanja) + ': dapat potongan ongkir hingga ' + rp(g.maksPotongan) + ' saat dikirim.' : '💡 ' + esc(teksGratis(g, g.minBelanja - subtotal))}</div>` : '');
   $('btnCheckout').disabled = !daftar.some(x => x.r);
   $('coBarang').innerHTML = daftar.filter(x => x.r).map(x => `<div><span>${esc(x.r.nama)} × ${x.q}</span><span>${rp(Number(x.r.jual) * x.q)}</span></div>`).join('') + '<a href="#pesan" data-ke-keranjang>Ubah keranjang</a>';
   if (tahapPesan === 'checkout' && !daftar.some(x => x.r)) aturTahap('keranjang');
@@ -696,6 +699,7 @@ async function muatOpsiServer() {
   $('tfCatatan').textContent = 'Nominal transfer yang pasti (termasuk kode unik) muncul setelah pesanan dibuat.';
   $('qrisNanti').innerHTML = 'QRIS dengan <b>nominal pasti</b> (barang + ongkir) muncul setelah kamu menekan <b>Setuju &amp; buat pesanan</b>. Berlaku ' + menit + ' menit.';
   $('alurBayar').hidden = false;
+  const h3 = $('kirimOpsi').closest('.psn-box').querySelector('h3'); if (h3 && h3.lastChild) h3.lastChild.textContent = 'Pengiriman & ongkir';
   renderPesan();
 }
 function dataHitung() {
@@ -734,12 +738,13 @@ function renderServer(daftar, jml) {
   else if (srv.err) ket = '<div class="catatan">' + esc(srv.err) + '</div>';
   else if (h && h.perluCek) ket = '<div class="peringatan">⚠ <b>Ongkir perlu dicek penjual.</b> ' + esc(h.alasan) + ' Kamu tetap bisa membuat pesanan; penjual akan mengabari ongkir &amp; total lewat WhatsApp. <b>Jangan bayar dulu</b> sebelum ada konfirmasi.</div>';
   else if (h && h.kirim === 'ambil') ket = '<div class="estimasi">Gratis</div><div class="catatan">Ambil langsung di toko (lihat <a href="#lokasi">Lokasi toko</a>).</div>';
-  else if (h) ket = '<div class="estimasi">Ongkir: ' + rp(h.ongkir) + '</div><div class="catatan">' + esc(h.ongkirKet) + ' · perkiraan berat ±' + String(h.berat).replace('.', ',') + ' kg.</div>';
+  else if (h) ket = '<div class="estimasi">Ongkir: ' + (h.potongan ? '<s style="color:var(--muted);font-weight:600">' + rp(h.ongkirAsli) + '</s> ' : '') + rp(h.ongkir) + '</div><div class="catatan">' + esc(h.ongkirKet) + ' · perkiraan berat ±' + String(h.berat).replace('.', ',') + ' kg.</div>' +
+    (h.potongan ? '<div class="catatan" style="color:#86efac">🎉 Hemat ongkir ' + rp(h.potongan) + ' — ' + esc(h.promo.map(x => x.nama).join(' + ')) + '.</div>' : '') +
+    (h.gratisKurang && srv.opsi.gratis ? '<div class="catatan" style="color:#fdba74">💡 ' + esc(teksGratis(srv.opsi.gratis, h.gratisKurang)) + '</div>' : '');
   $('ongHasil').innerHTML = ket;
   const sub = siap ? h.subtotal : daftar.reduce((s, x) => s + (x.r ? Number(x.r.jual) * x.q : 0), 0);
-  const ongTeks = !siap ? '–' : h.perluCek ? 'perlu dicek penjual' : h.kirim === 'ambil' ? 'Gratis' : rp(h.ongkir);
   $('ringkas').innerHTML = `<div><span>Subtotal (${jml} barang)</span><span>${rp(sub)}</span></div>
-    <div><span>Ongkir</span><span>${ongTeks}</span></div>
+    ${siap ? barisOngkir(h) : '<div><span>Ongkir</span><span>–</span></div>'}
     <div class="total"><span>Total</span><span>${siap && !h.perluCek ? rp(h.total) : rp(sub) + ' + ongkir'}</span></div>
     ${siap && !h.perluCek && srv.opsi.kodeUnik && pesan.bayar && pesan.bayar !== 'tunai' ? '<div class="catatan" style="display:block">+ kode unik Rp1–99 ditambahkan saat pesanan dibuat, supaya pembayaranmu mudah dicocokkan.</div>' : ''}`;
   $('qrisBox').hidden = true; $('qrisNanti').hidden = false;
@@ -767,6 +772,14 @@ async function buatPesananServer() {
     srv.kunci = ''; renderPesan();
   } finally { btn.disabled = false; }
 }
+// Baris ongkir asli + potongan (subsidi / potongan ongkir) dari hasil server
+function barisOngkir(h, ket) {
+  if (h.perluCek) return `<div><span>Ongkir</span><span>perlu dicek penjual</span></div>`;
+  if (h.kirim === 'ambil') return `<div><span>Ongkir</span><span>Gratis (ambil di toko)</span></div>`;
+  return `<div><span>Ongkir${ket ? ' · ' + esc(h.ongkirKet) : ''}</span><span>${rp(h.ongkirAsli != null ? h.ongkirAsli : h.ongkir)}</span></div>` +
+    (h.promo || []).map(x => `<div class="potong"><span>${esc(x.nama)}</span><span>−${rp(x.nilai)}</span></div>`).join('');
+}
+const teksGratis = (g, kurang) => 'Belanja ' + rp(kurang) + ' lagi untuk dapat potongan ongkir hingga ' + rp(g.maksPotongan) + (g.lokal && g.ekspedisi ? '' : g.lokal ? ' (kurir lokal)' : ' (ekspedisi)') + '.';
 const sisaWaktu = () => srv.pesanan && srv.pesanan.batas ? srv.pesanan.batas - Date.now() : Infinity;
 function detakWaktu() {
   const el = $('pbWaktu'); if (!el || !srv.pesanan || el.classList.contains('habis')) return;
@@ -787,7 +800,8 @@ function teksPesananServer() {
     ...h.barang.map((b, i) => (i + 1) + '. ' + b.nama + (b.id ? ' (' + b.id + ')' : '') + ' x ' + b.q + ' = ' + rp(b.jumlah)),
     'Subtotal: ' + rp(h.subtotal), '',
     '*Pengiriman*',
-    h.kirim === 'ambil' ? 'Ambil di toko' : (h.perluCek ? 'Ongkir PERLU DICEK PENJUAL (' + h.alasan + ')' : h.ongkirKet + ' - ongkir ' + rp(h.ongkir)),
+    h.kirim === 'ambil' ? 'Ambil di toko' : (h.perluCek ? 'Ongkir PERLU DICEK PENJUAL (' + h.alasan + ')' : h.ongkirKet + ' - ongkir ' + rp(h.ongkirAsli != null ? h.ongkirAsli : h.ongkir)),
+    ...(h.promo || []).map(x => x.nama + ': -' + rp(x.nilai)),
     ...(p.alamat ? ['Alamat: ' + p.alamat] : []), '',
     '*Pembayaran*: ' + (bayar[p.metodeKode] || '-'),
     ...(p.catatan ? ['Catatan: ' + p.catatan] : []), '',
@@ -803,7 +817,7 @@ function renderBayar() {
   const h = p.rincian, habis = sisaWaktu() <= 0, waUrl = 'https://wa.me/' + noWa(p.kontak.no) + '?text=' + encodeURIComponent(teksPesananServer());
   const baris = h.barang.map(b => `<div><span>${esc(b.nama)} × ${b.q}</span><span>${rp(b.jumlah)}</span></div>`).join('') +
     `<div><span>Subtotal</span><span>${rp(h.subtotal)}</span></div>` +
-    `<div><span>Ongkir${h.kirim !== 'ambil' && !h.perluCek ? ' · ' + esc(h.ongkirKet) : ''}</span><span>${h.perluCek ? 'perlu dicek' : h.kirim === 'ambil' ? 'Gratis' : rp(h.ongkir)}</span></div>` +
+    barisOngkir(h, true) +
     (p.kodeUnik ? `<div><span>Kode unik</span><span>${rp(p.kodeUnik)}</span></div>` : '') +
     `<div class="total"><span>Total bayar</span><span>${h.perluCek ? rp(h.subtotal) + ' + ongkir' : rp(p.total)}</span></div>`;
   let bayar = '';
