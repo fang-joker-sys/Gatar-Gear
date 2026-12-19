@@ -347,7 +347,7 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
   nav{flex-direction:column;margin-left:0;gap:2px}
   nav a{padding:10px 12px;font-size:15px;border-radius:0 8px 8px 0}
   nav a.active{box-shadow:none;border-left-color:var(--accent)}
-  #viewDashboard,#viewBarang,#viewFoto,#viewLokasi,#viewRequest,#viewAset,#viewOnline,#viewOngkir,footer{margin-left:var(--side)}
+  #viewDashboard,#viewBarang,#viewFoto,#viewLokasi,#viewRequest,#viewAset,#viewOnline,#viewOngkir,#viewVoucher,footer{margin-left:var(--side)}
   .foto-grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
   .hero .in{padding:18px 28px;max-width:none;margin:0}
   .hero h1{font-size:22px}
@@ -425,6 +425,15 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
 .ong-aksi{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
 .ong-contoh{font-size:13px;background:#fffaf5;border:1px solid #fed7aa;border-radius:10px;padding:10px 12px;margin-top:10px;line-height:1.6}
 @media (max-width:640px){.ong-zrow{grid-template-columns:1fr 1fr}.ong-zrow .nm{grid-column:1 / -1}}
+.vc-list{display:grid;gap:10px}
+.vc-it{border:1px solid var(--line,#e5e7eb);border-radius:12px;padding:12px;display:grid;gap:8px}
+.vc-it.mati{opacity:.6}
+.vc-it .vc-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.vc-it label{display:grid;gap:4px;font-size:12px;color:var(--muted)}
+.vc-it input,.vc-it select{width:100%}
+.vc-kepala{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.vc-kepala .kode{font-family:ui-monospace,Consolas,monospace;font-weight:800;font-size:16px;text-transform:uppercase;max-width:200px}
+.vc-pakai{font-size:12px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -442,6 +451,7 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
     <a href="#lokasi">Lokasi toko</a>
     <a href="#aset">QRIS &amp; foto toko</a>
     <a href="#ongkir">Aturan ongkir</a>
+    <a href="#voucher">Voucher</a>
     <a href="#" id="navShare">Bagikan katalog</a>
     <a href="#" id="navInstall" class="nav-install">⬇ Install aplikasi</a>
   </nav>
@@ -704,6 +714,23 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
   </section>
 </main>
 </div>
+<div id="viewVoucher" hidden>
+<div class="hero"><div class="in">
+  <h1>Voucher</h1>
+  <p>Kode voucher yang bisa dimasukkan pembeli saat checkout di <a href="katalog.html" target="_blank" rel="noopener">Katalog</a>. Satu voucher per pesanan, dipakai setelah subsidi &amp; potongan ongkir. Potongan voucher <b>ikut dibatasi % margin kotor</b> di <a href="#ongkir">Aturan ongkir</a>, jadi toko tidak rugi. Kuota <b>ditahan</b> saat pesanan dibuat, <b>terpakai</b> saat ditandai Lunas, dan <b>kembali</b> otomatis kalau pesanan Kedaluwarsa / Batal / Ditolak.</p>
+</div></div>
+<main>
+  <section class="block card" id="voucherSection">
+    <div id="vcHint" class="edit-hint" hidden></div>
+    <form id="vcForm" novalidate hidden>
+      <div class="vc-list" id="vcList"></div>
+      <div class="ong-aksi"><button type="button" class="ghost small" id="vcTambah">+ Tambah voucher</button></div>
+      <div class="ong-aksi"><button type="submit" id="vcSimpan">Simpan voucher</button><button type="button" class="ghost" id="vcMuat">Muat ulang</button><span class="sub">Kosongkan kuota / batas per WA = tanpa batas. Tanggal kosong = berlaku terus.</span></div>
+    </form>
+    <div id="vcMsgAdmin" class="msg" role="status"></div>
+  </section>
+</main>
+</div>
 <div id="viewAset" hidden>
 <div class="hero"><div class="in">
   <h1>QRIS &amp; foto toko</h1>
@@ -839,10 +866,10 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
 </dialog>
 <footer>Gatar Gear · List item barang toko</footer>
 
-<script src="ikon.js?v=20261219i"></script>
-<script src="lokasi.js?v=20261219i"></script>
-<script src="mirip.js?v=20261219i"></script>
-<script src="keatas.js?v=20261219i"></script>
+<script src="ikon.js?v=20261219j"></script>
+<script src="lokasi.js?v=20261219j"></script>
+<script src="mirip.js?v=20261219j"></script>
+<script src="keatas.js?v=20261219j"></script>
 <script>
 const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1570,7 +1597,7 @@ $('sheetCari').addEventListener('input', renderSheet);
 
 // Pindah tampilan: #barang = List Barang, selain itu = dashboard
 function route() {
-  const barang = location.hash === '#barang', foto = location.hash === '#foto', lokasi = location.hash === '#lokasi', request = location.hash === '#request', aset = location.hash === '#aset', online = location.hash === '#online', ongkir = location.hash === '#ongkir';
+  const barang = location.hash === '#barang', foto = location.hash === '#foto', lokasi = location.hash === '#lokasi', request = location.hash === '#request', aset = location.hash === '#aset', online = location.hash === '#online', ongkir = location.hash === '#ongkir', voucher = location.hash === '#voucher';
   $('viewBarang').hidden = !barang;
   $('viewFoto').hidden = !foto;
   $('viewLokasi').hidden = !lokasi;
@@ -1578,7 +1605,13 @@ function route() {
   $('viewAset').hidden = !aset;
   $('viewOnline').hidden = !online;
   $('viewOngkir').hidden = !ongkir;
-  $('viewDashboard').hidden = barang || foto || lokasi || request || aset || online || ongkir;
+  $('viewVoucher').hidden = !voucher;
+  $('viewDashboard').hidden = barang || foto || lokasi || request || aset || online || ongkir || voucher;
+  if (voucher) {
+    navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#voucher'));
+    window.scrollTo(0, 0);
+    muatVoucher();
+  }
   if (ongkir) {
     navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#ongkir'));
     window.scrollTo(0, 0);
@@ -1689,7 +1722,7 @@ async function init() {
     } catch {}
     syncTimer = setInterval(() => { if (!document.hidden) srv.cek().catch(() => {}); }, 15000);
     muatRequest(); muatOnline();
-    if (location.hash === '#aset') renderAset(); if (location.hash === '#ongkir') { ongCfg = null; muatOngkir(); }
+    if (location.hash === '#aset') renderAset(); if (location.hash === '#ongkir') { ongCfg = null; muatOngkir(); } if (location.hash === '#voucher') muatVoucher();
     loadSheets();
     return;
   }
@@ -1717,7 +1750,7 @@ $('btnServer').addEventListener('click', () => {
 $('srvCancel').addEventListener('click', () => dlg.close());
 $('srvOff').addEventListener('click', () => {
   if (!confirm('Putuskan perangkat ini dari server? Data di server tetap aman; perangkat ini kembali memakai penyimpanan browser.')) return;
-  serverCfg.set(null); dlg.close(); updateNavKatalog(); reqData = null; $('reqBadge').hidden = true; onlData = null; $('onlBadge').hidden = true; init().then(() => { if (location.hash === '#aset') renderAset(); ongCfg = null; if (location.hash === '#ongkir') muatOngkir(); });
+  serverCfg.set(null); dlg.close(); updateNavKatalog(); reqData = null; $('reqBadge').hidden = true; onlData = null; $('onlBadge').hidden = true; init().then(() => { if (location.hash === '#aset') renderAset(); ongCfg = null; vcData = null; if (location.hash === '#ongkir') muatOngkir(); if (location.hash === '#voucher') muatVoucher(); });
 });
 $('srvLink').addEventListener('click', async () => {
   const c = serverCfg.get(); if (!c) return;
@@ -2090,7 +2123,7 @@ function renderOnline() {
       const pesanWa = r.status === 'Lunas' ? sapa + 'Pembayaran ' + rp(r.jumlah) + (r.no ? ' untuk pesanan ' + r.no : '') + ' sudah kami terima. Terima kasih!' : sapa + (r.no ? 'Terkait pesanan ' + r.no + ', ' : '') ;
       return `<div class="onl-it${ONL_PERLU(r) ? ' perlu' : ''}">
         <div><div class="judul">${esc(r.nama || 'Tanpa nama')} <span class="tag mtd">${esc(r.metode)}</span> <span class="tag ${tagSt[r.status] || ''}">${esc(r.status)}</span></div>
-          <div class="meta">${esc(waktuReq(r.waktu))}${r.no ? ' · ' + esc(r.no) : ''}${r.wa ? ' · ' + esc(r.wa) : ''} · ${esc(r.sumber || '')}${r.status === 'Belum bayar' && r.kadaluarsa ? ' · batas bayar ' + esc(waktuReq(r.kadaluarsa)) : ''}${r.kode_unik ? ' · kode unik ' + esc(r.kode_unik) : ''}</div></div>
+          <div class="meta">${esc(waktuReq(r.waktu))}${r.no ? ' · ' + esc(r.no) : ''}${r.wa ? ' · ' + esc(r.wa) : ''} · ${esc(r.sumber || '')}${r.status === 'Belum bayar' && r.kadaluarsa ? ' · batas bayar ' + esc(waktuReq(r.kadaluarsa)) : ''}${r.kode_unik ? ' · kode unik ' + esc(r.kode_unik) : ''}${r.voucher ? ' · voucher ' + esc(r.voucher) + (r.potongan_voucher ? ' −' + rp(r.potongan_voucher) : '') : ''}</div></div>
         <div class="jml">${rp(r.jumlah)}</div>
         ${r.rincian || r.catatan ? `<details><summary>Rincian${r.catatan ? ' & catatan' : ''}</summary><pre>${esc([r.rincian, r.catatan && 'Catatan: ' + r.catatan].filter(Boolean).join('\n'))}</pre></details>` : ''}
         <div class="onl-aksi">
@@ -2266,6 +2299,69 @@ $('ongForm').addEventListener('submit', async e => {
   const btn = $('ongSimpan'); btn.disabled = true; ongSay('Menyimpan…');
   try { const j = await db.call({action: 'ongkir-simpan', data: c}); ongCfg = j.data; isiOngkir(); ongSay('Aturan ongkir disimpan. Checkout katalog berikutnya memakai tarif ini.'); }
   catch (err) { ongSay('Gagal menyimpan: ' + (err.message || err), true); }
+  finally { btn.disabled = false; }
+});
+
+// ===== Voucher =====
+var vcData = null, vcMemuat = false; // var: route() bisa memanggil sebelum baris ini dijalankan
+function vcSay(t, err) { $('vcMsgAdmin').textContent = t; $('vcMsgAdmin').className = 'msg' + (err ? ' err' : ''); }
+async function muatVoucher(manual) {
+  const bisa = mode === 'server' && db && db.call;
+  $('vcHint').hidden = bisa;
+  $('vcHint').innerHTML = 'Voucher tersimpan di <b>Server sinkron</b>. Hubungkan server dulu.<span class="spacer"></span><button type="button" class="small" data-open-server>Hubungkan server</button>';
+  if (!bisa) { $('vcForm').hidden = true; return; }
+  if (vcMemuat) return;
+  vcMemuat = true; vcSay('Memuat voucher…');
+  try { const j = await db.call({action: 'voucher-baca'}); vcData = j.data || []; vcSay(manual ? 'Data voucher terbaru sudah dimuat.' : ''); isiVoucher(); }
+  catch (e) { vcSay('Gagal memuat: ' + (e.message || e) + (/tidak dikenal/i.test(String(e.message)) ? ' Perbarui Code.gs di server ke versi terbaru.' : ''), true); }
+  vcMemuat = false;
+}
+const kartuVoucher = v => `<div class="vc-it${v.aktif === false ? ' mati' : ''}">
+  <div class="vc-kepala"><input class="kode" data-v="kode" maxlength="20" placeholder="KODE" value="${esc(v.kode || '')}" aria-label="Kode voucher">
+    <label class="ong-cek"><input type="checkbox" data-v="aktif"${v.aktif === false ? '' : ' checked'}> Aktif</label>
+    <span class="vc-pakai">${v.kode ? 'Ditahan ' + (v.ditahan || 0) + ' · terpakai ' + (v.terpakai || 0) + (v.kuota ? ' dari ' + v.kuota : '') + (v.totalPotongan ? ' · total potongan lunas ' + rp(v.totalPotongan) : '') : 'Voucher baru'}</span>
+    <span class="spacer" style="flex:1"></span><button type="button" class="ghost small" data-v-hapus>Hapus</button></div>
+  <div class="vc-g">
+    <label>Jenis<select data-v="jenis"><option value="persen"${v.jenis !== 'ongkir' ? ' selected' : ''}>Persen dari belanja (%)</option><option value="ongkir"${v.jenis === 'ongkir' ? ' selected' : ''}>Potongan ongkir (Rp)</option></select></label>
+    <label>Nilai (% atau Rp)<input data-v="nilai" type="number" min="0" step="any" value="${esc(v.nilai ?? '')}"></label>
+    <label>Potongan maks. (Rp, jenis %)<input data-v="maks" type="number" min="0" step="1000" value="${esc(v.maks || '')}"></label>
+    <label>Minimal belanja (Rp)<input data-v="min_belanja" type="number" min="0" step="5000" value="${esc(v.min_belanja || '')}"></label>
+    <label>Kuota total<input data-v="kuota" type="number" min="0" step="1" value="${esc(v.kuota || '')}"></label>
+    <label>Maks. per nomor WA<input data-v="per_wa" type="number" min="0" step="1" value="${esc(v.per_wa ?? 1)}"></label>
+    <label>Mulai<input data-v="mulai" type="date" value="${esc(v.mulai || '')}"></label>
+    <label>Berakhir<input data-v="sampai" type="date" value="${esc(v.sampai || '')}"></label>
+    <label style="grid-column:span 2">Keterangan (untuk kamu)<input data-v="keterangan" maxlength="100" value="${esc(v.keterangan || '')}"></label>
+  </div></div>`;
+function isiVoucher() {
+  $('vcForm').hidden = false;
+  $('vcList').innerHTML = vcData.length ? vcData.map(kartuVoucher).join('') : '<div class="empty">Belum ada voucher. Tekan <b>+ Tambah voucher</b>.</div>';
+}
+function ambilVoucher() {
+  return [...document.querySelectorAll('#vcList .vc-it')].map(el => {
+    const o = {}; el.querySelectorAll('[data-v]').forEach(i => { o[i.dataset.v] = i.type === 'checkbox' ? i.checked : i.value.trim(); });
+    o.kode = o.kode.toUpperCase().replace(/[^A-Z0-9-]/g, ''); return o;
+  }).filter(v => v.kode || v.nilai);
+}
+$('vcTambah').addEventListener('click', () => {
+  if (!document.querySelector('#vcList .vc-it')) $('vcList').innerHTML = '';
+  $('vcList').insertAdjacentHTML('beforeend', kartuVoucher({jenis: 'persen', nilai: 10, maks: 20000, min_belanja: 100000, kuota: 50, per_wa: 1, aktif: true}));
+  $('vcList').lastElementChild.querySelector('[data-v=kode]').focus();
+});
+$('vcList').addEventListener('click', e => {
+  const b = e.target.closest('[data-v-hapus]'); if (!b) return;
+  const it = b.closest('.vc-it'), kode = it.querySelector('[data-v=kode]').value;
+  if (confirm('Hapus voucher ' + (kode || 'baru') + '? (Bisa juga cukup dinonaktifkan.) Pesanan yang sudah memakai voucher ini tidak berubah.')) it.remove();
+});
+$('vcList').addEventListener('change', e => { if (e.target.dataset.v === 'aktif') e.target.closest('.vc-it').classList.toggle('mati', !e.target.checked); });
+$('vcMuat').addEventListener('click', () => muatVoucher(true));
+$('vcForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const list = ambilVoucher();
+  const salah = list.find(v => v.kode.length < 3) ? 'Kode voucher minimal 3 huruf/angka.' : list.find(v => !(Number(v.nilai) > 0)) ? 'Isi nilai untuk semua voucher.' : list.find(v => v.jenis === 'persen' && Number(v.nilai) > 100) ? 'Voucher persen maksimal 100%.' : new Set(list.map(v => v.kode)).size < list.length ? 'Ada kode voucher yang sama.' : list.find(v => v.mulai && v.sampai && v.sampai < v.mulai) ? 'Tanggal berakhir sebelum tanggal mulai.' : '';
+  if (salah) { vcSay(salah, true); return; }
+  const btn = $('vcSimpan'); btn.disabled = true; vcSay('Menyimpan…');
+  try { const j = await db.call({action: 'voucher-simpan', data: list}); vcData = j.data || []; isiVoucher(); vcSay('Voucher disimpan. ' + (vcData.some(v => v.aktif) ? 'Kolom kode voucher tampil di checkout katalog.' : 'Tidak ada voucher aktif, kolom voucher disembunyikan di katalog.')); }
+  catch (err) { vcSay('Gagal menyimpan: ' + (err.message || err), true); }
   finally { btn.disabled = false; }
 });
 

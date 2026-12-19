@@ -89,6 +89,11 @@ function batasEkspedisi(r) {
 .pb-aksi{display:flex;gap:8px;flex-wrap:wrap}
 .pb-aksi .utama{background:#16a34a;border-color:#16a34a;color:#fff}
 .ringkas .potong span{color:#86efac}
+.vc{display:grid;gap:6px}
+.vc-baris{display:flex;gap:8px}
+.vc-baris input{flex:1;min-width:0;padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);text-transform:uppercase;font:inherit;font-size:14px}
+.vc-baris button{padding:9px 14px;border-radius:9px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);font-weight:700;cursor:pointer}
+.vc .ok{color:#86efac}.vc .gagal{color:#fca5a5}
 .pb-cek{font-size:14px;color:#fcd34d;background:#2b2410;border:1px solid #57461a;border-radius:10px;padding:12px;line-height:1.5}
 @media (max-width:700px){.pb-isi{grid-template-columns:1fr}}
 .kirim-wa.btn-checkout{background:var(--accent);color:#111}
@@ -194,7 +199,7 @@ function batasEkspedisi(r) {
 const KR_KEY = 'gatar-gear-keranjang-v1', PB_KEY = 'gatar-gear-pembeli-v1';
 const kunciBarang = r => (r.id || '') + '|' + r.nama;
 let keranjang = (() => { try { return JSON.parse(localStorage.getItem(KR_KEY)) || {}; } catch { return {}; } })();
-const pesan = {kirim: 'ambil', km: '', zona: '', bayar: '', lat: null, lng: null};
+const pesan = {kirim: 'ambil', km: '', zona: '', bayar: '', lat: null, lng: null, voucher: ''};
 // status mode server (lihat bagian "Mode server" di bawah)
 const srv = {opsi: null, hasil: null, err: '', memuat: false, kunci: '', urut: 0, tunda: 0, pesanan: null, timer: 0};
 const modeServer = () => !!(SERVER && srv.opsi);
@@ -484,7 +489,7 @@ function selesaiPesan(info) {
   // kosongkan keranjang & pilihan pembayaran, kembali ke katalog
   keranjang = {}; simpanKr();
   srv.pesanan = null; srv.kunci = '';
-  pesan.bayar = ''; document.querySelectorAll('#bayarOpsi input').forEach(i => { i.checked = false; });
+  pesan.bayar = ''; pesan.voucher = ''; if ($('vcKode')) $('vcKode').value = ''; document.querySelectorAll('#bayarOpsi input').forEach(i => { i.checked = false; });
   const f = $('psnForm'); if (f) f.catatan.value = '';
   aturTahap('keranjang');
   render(); renderPesan();
@@ -552,6 +557,14 @@ let pesanTerlihat = false;
   });
   $('btnCheckout').addEventListener('click', () => { if (isiKeranjang().some(x => x.r)) { tutupSelesai(); aturTahap('checkout', true); } });
   $('btnKembali').addEventListener('click', () => aturTahap('keranjang', true));
+  const pakaiVoucher = () => {
+    if (pesan.voucher) { pesan.voucher = ''; $('vcKode').value = ''; }
+    else { const k = $('vcKode').value.toUpperCase().replace(/[^A-Z0-9-]/g, ''); if (!k) { $('vcKode').focus(); return; } pesan.voucher = k; $('vcKode').value = k; }
+    renderPesan();
+  };
+  $('vcPakai').addEventListener('click', pakaiVoucher);
+  $('vcKode').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (!pesan.voucher) pakaiVoucher(); } });
+  $('psnForm').wa.addEventListener('input', () => { if (pesan.voucher) renderPesan(); });
   document.addEventListener('click', e => {
     if (e.target.closest('[data-ke-keranjang]')) { e.preventDefault(); aturTahap('keranjang', true); }
     if (e.target.closest('[data-tutup-selesai]')) tutupSelesai();
@@ -699,6 +712,7 @@ async function muatOpsiServer() {
   $('tfCatatan').textContent = 'Nominal transfer yang pasti (termasuk kode unik) muncul setelah pesanan dibuat.';
   $('qrisNanti').innerHTML = 'QRIS dengan <b>nominal pasti</b> (barang + ongkir) muncul setelah kamu menekan <b>Setuju &amp; buat pesanan</b>. Berlaku ' + menit + ' menit.';
   $('alurBayar').hidden = false;
+  $('vcBox').hidden = !srv.opsi.voucher;
   const h3 = $('kirimOpsi').closest('.psn-box').querySelector('h3'); if (h3 && h3.lastChild) h3.lastChild.textContent = 'Pengiriman & ongkir';
   renderPesan();
 }
@@ -707,6 +721,7 @@ function dataHitung() {
   const d = {items: daftar.map(x => ({id: x.r.id || '', nama: x.r.nama, q: x.q})), kirim: pesan.kirim};
   if (pesan.kirim === 'lokal') { if (pesan.lat != null) { d.lat = pesan.lat; d.lng = pesan.lng; } else d.km = pesan.km; }
   if (pesan.kirim === 'ekspedisi') d.zona = pesan.zona;
+  if (pesan.voucher) { d.voucher = pesan.voucher; d.wa = $('psnForm').wa.value.replace(/\D/g, ''); }
   return d;
 }
 function mintaHitung() {
@@ -738,18 +753,24 @@ function renderServer(daftar, jml) {
   else if (srv.err) ket = '<div class="catatan">' + esc(srv.err) + '</div>';
   else if (h && h.perluCek) ket = '<div class="peringatan">⚠ <b>Ongkir perlu dicek penjual.</b> ' + esc(h.alasan) + ' Kamu tetap bisa membuat pesanan; penjual akan mengabari ongkir &amp; total lewat WhatsApp. <b>Jangan bayar dulu</b> sebelum ada konfirmasi.</div>';
   else if (h && h.kirim === 'ambil') ket = '<div class="estimasi">Gratis</div><div class="catatan">Ambil langsung di toko (lihat <a href="#lokasi">Lokasi toko</a>).</div>';
-  else if (h) ket = '<div class="estimasi">Ongkir: ' + (h.potongan ? '<s style="color:var(--muted);font-weight:600">' + rp(h.ongkirAsli) + '</s> ' : '') + rp(h.ongkir) + '</div><div class="catatan">' + esc(h.ongkirKet) + ' · perkiraan berat ±' + String(h.berat).replace('.', ',') + ' kg.</div>' +
-    (h.potongan ? '<div class="catatan" style="color:#86efac">🎉 Hemat ongkir ' + rp(h.potongan) + ' — ' + esc(h.promo.map(x => x.nama).join(' + ')) + '.</div>' : '') +
+  else if (h) ket = '<div class="estimasi">Ongkir: ' + (h.ongkir < h.ongkirAsli ? '<s style="color:var(--muted);font-weight:600">' + rp(h.ongkirAsli) + '</s> ' : '') + rp(h.ongkir) + '</div><div class="catatan">' + esc(h.ongkirKet) + ' · perkiraan berat ±' + String(h.berat).replace('.', ',') + ' kg.</div>' +
+    (h.ongkir < h.ongkirAsli ? '<div class="catatan" style="color:#86efac">🎉 Hemat ongkir ' + rp(h.ongkirAsli - h.ongkir) + ' — ' + esc((h.promo || []).filter(x => !x.voucher || h.voucher.jenis === 'ongkir').map(x => x.nama).join(' + ')) + '.</div>' : '') +
     (h.gratisKurang && srv.opsi.gratis ? '<div class="catatan" style="color:#fdba74">💡 ' + esc(teksGratis(srv.opsi.gratis, h.gratisKurang)) + '</div>' : '');
   $('ongHasil').innerHTML = ket;
   const sub = siap ? h.subtotal : daftar.reduce((s, x) => s + (x.r ? Number(x.r.jual) * x.q : 0), 0);
   $('ringkas').innerHTML = `<div><span>Subtotal (${jml} barang)</span><span>${rp(sub)}</span></div>
     ${siap ? barisOngkir(h) : '<div><span>Ongkir</span><span>–</span></div>'}
-    <div class="total"><span>Total</span><span>${siap && !h.perluCek ? rp(h.total) : rp(sub) + ' + ongkir'}</span></div>
+    <div class="total"><span>Total</span><span>${siap ? totalTeks(h) : rp(sub) + ' + ongkir'}</span></div>
     ${siap && !h.perluCek && srv.opsi.kodeUnik && pesan.bayar && pesan.bayar !== 'tunai' ? '<div class="catatan" style="display:block">+ kode unik Rp1–99 ditambahkan saat pesanan dibuat, supaya pembayaranmu mudah dicocokkan.</div>' : ''}`;
   $('qrisBox').hidden = true; $('qrisNanti').hidden = false;
   $('psnKirim').textContent = siap && h.perluCek ? '📝 Buat pesanan (ongkir dicek penjual)' : '✅ Setuju & buat pesanan';
-  $('psnKirim').disabled = !siap || !daftar.length;
+  $('psnKirim').disabled = !siap || !daftar.length || !!(h && h.voucherError);
+  // voucher
+  $('vcPakai').textContent = pesan.voucher ? 'Hapus' : 'Pakai';
+  $('vcKode').readOnly = !!pesan.voucher;
+  $('vcMsg').innerHTML = !pesan.voucher ? '' : srv.memuat || !h ? 'Mengecek voucher…'
+    : h.voucherError ? '<span class="gagal">✕ ' + esc(h.voucherError) + ' Hapus voucher untuk melanjutkan.</span>'
+    : h.voucher ? '<span class="ok">✓ ' + esc(h.voucher.nama) + ': −' + rp(h.voucher.nilai) + (h.voucher.dibatasi ? ' (disesuaikan dengan barang di keranjang, maks. ' + rp(h.voucher.penuh) + ')' : '') + '</span>' : '';
 }
 async function buatPesananServer() {
   const f = $('psnForm'), m = $('psnMsg'), btn = $('psnKirim');
@@ -774,11 +795,12 @@ async function buatPesananServer() {
 }
 // Baris ongkir asli + potongan (subsidi / potongan ongkir) dari hasil server
 function barisOngkir(h, ket) {
-  if (h.perluCek) return `<div><span>Ongkir</span><span>perlu dicek penjual</span></div>`;
-  if (h.kirim === 'ambil') return `<div><span>Ongkir</span><span>Gratis (ambil di toko)</span></div>`;
-  return `<div><span>Ongkir${ket ? ' · ' + esc(h.ongkirKet) : ''}</span><span>${rp(h.ongkirAsli != null ? h.ongkirAsli : h.ongkir)}</span></div>` +
-    (h.promo || []).map(x => `<div class="potong"><span>${esc(x.nama)}</span><span>−${rp(x.nilai)}</span></div>`).join('');
+  const dasar = h.perluCek ? `<div><span>Ongkir</span><span>perlu dicek penjual</span></div>`
+    : h.kirim === 'ambil' ? `<div><span>Ongkir</span><span>Gratis (ambil di toko)</span></div>`
+    : `<div><span>Ongkir${ket ? ' · ' + esc(h.ongkirKet) : ''}</span><span>${rp(h.ongkirAsli != null ? h.ongkirAsli : h.ongkir)}</span></div>`;
+  return dasar + (h.promo || []).map(x => `<div class="potong"><span>${esc(x.nama)}</span><span>−${rp(x.nilai)}</span></div>`).join('');
 }
+const totalTeks = h => h.perluCek ? rp(h.total) + ' + ongkir' : rp(h.total);
 const teksGratis = (g, kurang) => 'Belanja ' + rp(kurang) + ' lagi untuk dapat potongan ongkir hingga ' + rp(g.maksPotongan) + (g.lokal && g.ekspedisi ? '' : g.lokal ? ' (kurir lokal)' : ' (ekspedisi)') + '.';
 const sisaWaktu = () => srv.pesanan && srv.pesanan.batas ? srv.pesanan.batas - Date.now() : Infinity;
 function detakWaktu() {
@@ -805,7 +827,7 @@ function teksPesananServer() {
     ...(p.alamat ? ['Alamat: ' + p.alamat] : []), '',
     '*Pembayaran*: ' + (bayar[p.metodeKode] || '-'),
     ...(p.catatan ? ['Catatan: ' + p.catatan] : []), '',
-    ...(h.perluCek ? ['*Total*: ' + rp(h.subtotal) + ' + ongkir (menunggu dicek penjual)', 'Mohon kabari ongkir dan total pembayarannya. Terima kasih.']
+    ...(h.perluCek ? ['*Total*: ' + rp(h.total) + ' + ongkir (menunggu dicek penjual)', 'Mohon kabari ongkir dan total pembayarannya. Terima kasih.']
       : ['*Total bayar*: ' + rp(p.total) + (p.kodeUnik ? ' (termasuk kode unik ' + rp(p.kodeUnik) + ')' : ''),
          ...(p.batas ? ['Batas bayar: ' + new Date(p.batas).toLocaleString('id-ID', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})] : []),
          ...(p.metodeKode !== 'tunai' ? ['Bukti pembayaran saya kirim lewat: ' + linkKonfirmasi()] : [])]),
@@ -819,7 +841,7 @@ function renderBayar() {
     `<div><span>Subtotal</span><span>${rp(h.subtotal)}</span></div>` +
     barisOngkir(h, true) +
     (p.kodeUnik ? `<div><span>Kode unik</span><span>${rp(p.kodeUnik)}</span></div>` : '') +
-    `<div class="total"><span>Total bayar</span><span>${h.perluCek ? rp(h.subtotal) + ' + ongkir' : rp(p.total)}</span></div>`;
+    `<div class="total"><span>Total bayar</span><span>${h.perluCek ? totalTeks(h) : rp(p.total)}</span></div>`;
   let bayar = '';
   if (h.perluCek) {
     bayar = `<div class="pb-cek">⚠ <b>Ongkir perlu dicek penjual.</b> ${esc(p.alasan || h.alasan)}<br>Pesananmu sudah tercatat. Kirim pesanan ke WhatsApp, penjual akan mengabari ongkir &amp; total. <b>Belum perlu bayar.</b></div>`;

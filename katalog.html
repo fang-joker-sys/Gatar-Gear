@@ -268,6 +268,7 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
         <h3><span class="no">4</span>Ringkasan pesanan</h3>
         <div class="co-barang" id="coBarang"></div>
         <div class="ringkas" id="ringkas"></div>
+        <div class="vc" id="vcBox" hidden><div class="vc-baris"><input id="vcKode" placeholder="Punya kode voucher?" maxlength="20" autocomplete="off" autocapitalize="characters" aria-label="Kode voucher"><button type="button" id="vcPakai">Pakai</button></div><div class="catatan" id="vcMsg" role="status"></div></div>
         <label style="display:grid;gap:5px;font-size:13px;color:var(--muted)">Kirim pesanan ke<select id="psnKontak"></select></label>
         <button type="submit" class="kirim-wa" id="psnKirim">💬 Kirim pesanan via WhatsApp</button>
         <button type="button" class="co-kembali" id="btnKembali">← Kembali ke keranjang</button>
@@ -330,8 +331,8 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
 </dialog>
 <footer>Gatar Gear · Harga dapat berubah sewaktu-waktu. Hubungi toko untuk memastikan ketersediaan.</footer>
 
-<script src="ikon.js?v=20261219i"></script>
-<script src="lokasi.js?v=20261219i"></script>
+<script src="ikon.js?v=20261219j"></script>
+<script src="lokasi.js?v=20261219j"></script>
 <script>
 // ===== Kontak person (pesan lewat WhatsApp)
 const KONTAK = [
@@ -685,9 +686,9 @@ $('reqForm').addEventListener('submit', async e => {
 });
 tampilkanLokasi($('lokasiToko'));
 </script>
-<script src="qris.js?v=20261219i"></script>
-<script src="pesan.js?v=20261219i"></script>
-<script src="keatas.js?v=20261219i"></script>
+<script src="qris.js?v=20261219j"></script>
+<script src="pesan.js?v=20261219j"></script>
+<script src="keatas.js?v=20261219j"></script>
 <script>
 muat();
 setInterval(() => { if (!document.hidden) muat(); }, 30000);
