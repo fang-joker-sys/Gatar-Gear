@@ -104,10 +104,11 @@ function batasEkspedisi(r) {
 .st-box.ok{background:#10291a;border-color:#1f7a43}.st-box.ok b{color:#86efac}
 .st-box.tunggu{background:#2b2410;border-color:#57461a}
 .st-box.gagal{background:#2a1212;border-color:#7f1d1d}.st-box.gagal b{color:#fca5a5}
-.st-box .st-aksi{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.st-box .st-aksi button{padding:9px 14px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;border:1px solid var(--line);background:none;color:var(--text)}
+.st-box .st-aksi,#pbWaNote .st-aksi{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.st-box .st-aksi button,#pbWaNote .st-aksi button{padding:9px 14px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;border:1px solid var(--line);background:none;color:var(--text)}
 .st-box .st-aksi .utama{background:#16a34a;border-color:#16a34a;color:#fff}
 .st-box .st-kecil{font-size:12px;color:var(--muted);margin-top:6px}
+.st-box .st-info{margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.06);font-size:13px;line-height:1.45}
 .wa-bukti{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:10px;font-size:14px;font-weight:700;text-decoration:none;background:#25d366;color:#0b2e13!important;border:1px solid #25d366}
 .wa-bukti:hover{filter:brightness(1.08)}
 .pb-aksi a.wa-bukti{padding:8px 12px;font-size:13px;border-radius:9px;background:#25d366;border-color:#25d366;color:#0b2e13}
@@ -739,9 +740,11 @@ const waDiSini = () => stPesan.wadah === 'konfStatus';
 function htmlStatus(d) {
   const no = '<b>' + esc(d.no) + '</b>', kecil = '<div class="st-kecil">Diperiksa ' + new Date().toLocaleTimeString('id-ID', {hour: '2-digit', minute: '2-digit'}) + (STATUS_AKHIR.indexOf(d.status) < 0 ? ' · diperbarui otomatis' : '') + '</div>';
   const ulang = `<button type="button" data-cek-status="${esc(d.no)}" data-cek-wa="${esc(stPesan.wa)}">↻ Cek lagi</button>`;
+  const info = '<div class="st-info">Status pembayaran akan otomatis menjadi terbayar setelah dilakukan pengecekan dan konfirmasi ke penjual. Anda bisa melanjutkan atau kembali ke menu utama.</div>';
+  const keMenu = '<button type="button" data-menu-utama>🏠 Kembali ke menu utama</button>';
   if (d.status === 'Lunas') return `<div class="st-box ok"><b>✅ Pembayaran berhasil!</b><br>Pesanan ${no} sebesar ${rp(d.total)} sudah <b>LUNAS</b>. Terima kasih sudah berbelanja di Gatar Gear — pesananmu segera disiapkan.<div class="st-aksi"><button type="button" class="utama" data-menu-utama>🏠 Lanjut ke menu utama</button></div></div>`;
-  if (d.status === 'Menunggu verifikasi') return `<div class="st-box tunggu">⏳ Bukti pembayaran pesanan ${no} sudah diterima dan <b>sedang dicek penjual</b>. Status berubah menjadi Lunas setelah dana masuk.${kecil}<div class="st-aksi">${ulang}${waDiSini() ? tombolWaBukti(d, '💬 Tanya penjual di WhatsApp', true) : ''}</div></div>`;
-  if (d.status === 'Belum bayar') return `<div class="st-box tunggu">🕒 Pembayaran pesanan ${no} (${rp(d.total)}) <b>belum diterima</b>.${d.kadaluarsa ? ' Batas bayar ' + esc(jamTeks(d.kadaluarsa)) + '.' : ''} Sudah bayar? Kirim buktinya ke WhatsApp penjual atau unggah di <a href="#konfirmasi">Konfirmasi pembayaran</a> supaya cepat dicek.${kecil}<div class="st-aksi">${d.metode !== 'Tunai' && waDiSini() ? tombolWaBukti(d) : ''}${ulang}</div></div>`;
+  if (d.status === 'Menunggu verifikasi') return `<div class="st-box tunggu">⏳ Bukti pembayaran pesanan ${no} sudah diterima dan <b>sedang dicek penjual</b>. ${info}${kecil}<div class="st-aksi">${ulang}${waDiSini() ? tombolWaBukti(d, '💬 Tanya penjual di WhatsApp', true) : ''}${keMenu}</div></div>`;
+  if (d.status === 'Belum bayar') return `<div class="st-box tunggu">🕒 Pembayaran pesanan ${no} (${rp(d.total)}) <b>belum diterima</b>.${d.kadaluarsa ? ' Batas bayar ' + esc(jamTeks(d.kadaluarsa)) + '.' : ''} Sudah bayar? Kirim buktinya ke WhatsApp penjual atau unggah di <a href="#konfirmasi">Konfirmasi pembayaran</a> supaya cepat dicek.${info}${kecil}<div class="st-aksi">${d.metode !== 'Tunai' && waDiSini() ? tombolWaBukti(d) : ''}${ulang}${keMenu}</div></div>`;
   if (d.status === 'Perlu dicek penjual') return `<div class="st-box tunggu">📦 Ongkir pesanan ${no} sedang dicek penjual. Tunggu kabar total lewat WhatsApp sebelum membayar.${kecil}<div class="st-aksi">${ulang}</div></div>`;
   const alasan = {Kedaluwarsa: 'melewati batas waktu bayar dan dibatalkan otomatis', Ditolak: 'ditolak penjual (pembayaran tidak sesuai)', Batal: 'dibatalkan'}[d.status] || ('berstatus ' + esc(d.status));
   return `<div class="st-box gagal"><b>❌ Pesanan ${esc(d.no)} ${alasan}.</b><br>Kalau kamu sudah terlanjur membayar, hubungi penjual lewat WhatsApp dengan menyebut kode pesanan ini.<div class="st-aksi"><button type="button" data-menu-utama>🏠 Kembali ke menu utama</button></div></div>`;
@@ -988,7 +991,7 @@ function renderBayar() {
       ${!habis && !h.perluCek ? `<button type="button" data-cek-status="${esc(p.no)}" data-cek-wa="${esc(p.wa)}">🔍 Cek status pembayaran</button>` : ''}
       ${!habis && !h.perluCek && p.metodeKode !== 'tunai' ? '<button type="button" data-tutup-pesanan>🛍 Lanjut belanja</button>' : ''}
       <button type="button" data-pesan-ulang>← Ubah pesanan</button></div>
-    <div class="catatan" id="pbWaNote" hidden>✓ WhatsApp dibuka. Setelah membayar, <b>lampirkan foto/screenshot bukti</b> di chat itu. Halaman ini otomatis berubah menjadi <b>Pembayaran berhasil</b> begitu penjual menandai lunas.</div>
+    <div class="catatan" id="pbWaNote" hidden>✓ WhatsApp dibuka. Setelah membayar, <b>lampirkan foto/screenshot bukti</b> di chat itu. Halaman ini otomatis berubah menjadi <b>Pembayaran berhasil</b> begitu penjual menandai lunas.<br>Status pembayaran akan otomatis menjadi terbayar setelah dilakukan pengecekan dan konfirmasi ke penjual. Anda bisa melanjutkan atau kembali ke menu utama.<div class="st-aksi"><button type="button" data-menu-utama>🏠 Kembali ke menu utama</button></div></div>
     <div id="pbStatus">${stPesan.no === p.no ? stPesan.html : ''}</div>
     ${p.batas && !habis ? `<div class="catatan">Ubah pesanan = buat pesanan baru; pesanan ${esc(p.no)} yang belum dibayar batal otomatis saat waktunya habis.</div>` : ''}`;
   detakWaktu();
