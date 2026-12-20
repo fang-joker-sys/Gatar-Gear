@@ -271,6 +271,9 @@ function hitungOngkir(daftar) {
   return {min: bulat(kg * z[1], 500), max: bulat(kg * z[2], 500), ket: 'Ekspedisi reguler ke ' + z[0] + ' (±' + kg + ' kg, ' + z[3] + ' hari)', kg, berat, terbatas};
 }
 const rentang = o => o.min === o.max ? rp(o.min) : rp(o.min) + ' – ' + rp(o.max);
+// Link Google Maps titik lokasi pembeli (hanya kurir lokal + tombol "Pakai lokasi saya")
+const lokasiPembeli = () => pesan.kirim === 'lokal' && pesan.lat != null && pesan.lng != null ? pesan.lat.toFixed(6) + ',' + pesan.lng.toFixed(6) : '';
+const linkMaps = q => q ? 'https://maps.google.com/?q=' + q : '';
 function jarakKm(lat, lng) {
   const R = 6371, d = x => x * Math.PI / 180;
   const a = Math.sin(d(lat - LOKASI.lat) / 2) ** 2 + Math.cos(d(LOKASI.lat)) * Math.cos(d(lat)) * Math.sin(d(lng - LOKASI.lng) / 2) ** 2;
@@ -363,6 +366,7 @@ function teksPesanan(no) {
     '*Pengiriman*',
     pesan.kirim === 'ambil' ? 'Ambil di toko' : (o.kosong ? (pesan.kirim === 'lokal' ? 'Kurir lokal' : 'Ekspedisi reguler') + ' (ongkir belum dihitung)' : o.ket + ' - estimasi ongkir ' + rentang(o)),
     ...(pesan.kirim !== 'ambil' ? ['Alamat: ' + f.alamat.value.trim()] : []),
+    ...(lokasiPembeli() ? ['Lokasi (Maps): ' + linkMaps(lokasiPembeli())] : []),
     '',
     '*Pembayaran*: ' + (bayar[pesan.bayar] || '-'),
     ...(f.catatan.value.trim() ? ['Catatan: ' + f.catatan.value.trim()] : []),
@@ -572,7 +576,7 @@ let pesanTerlihat = false;
       const km = jarakKm(p.coords.latitude, p.coords.longitude);
       pesan.lat = p.coords.latitude; pesan.lng = p.coords.longitude;
       pesan.km = (Math.round(km * 10) / 10).toString(); $('ongKm').value = pesan.km;
-      m.textContent = 'Perkiraan jarak jalan dari toko ±' + pesan.km.replace('.', ',') + ' km.';
+      m.textContent = 'Perkiraan jarak jalan dari toko ±' + pesan.km.replace('.', ',') + ' km. Titik lokasi ini ikut dikirim ke penjual supaya kurir mudah menemukan alamatmu.';
       b.disabled = false; renderPesan();
     }, () => { b.disabled = false; m.textContent = 'Lokasi tidak bisa dibaca (izin ditolak?). Isi jarak manual, mis. lihat di Google Maps.'; }, {enableHighAccuracy: true, timeout: 15000});
   });
@@ -926,7 +930,7 @@ async function buatPesananServer() {
   try {
     const p = await panggilServer(d);
     const k = KONTAK[$('psnKontak').value] || KONTAK[0];
-    srv.pesanan = Object.assign(p, {metodeKode: pesan.bayar, nama: d.nama, wa: d.wa, alamat: d.alamat, catatan: d.catatan, kontak: k, batas: p.kadaluarsa ? new Date(p.kadaluarsa).getTime() : 0});
+    srv.pesanan = Object.assign(p, {metodeKode: pesan.bayar, nama: d.nama, wa: d.wa, alamat: d.alamat, lokasi: lokasiPembeli(), catatan: d.catatan, kontak: k, batas: p.kadaluarsa ? new Date(p.kadaluarsa).getTime() : 0});
     try { localStorage.setItem(LAST_KEY, JSON.stringify({waktu: Date.now(), no: p.no, wa: d.wa, nama: d.nama, metode: METODE_SERVER[pesan.bayar], jumlah: p.total, pasti: !p.rincian.perluCek, kontak: k.no})); } catch {} aturKonf();
     isiKonfirmasi();
     m.textContent = '';
@@ -970,7 +974,8 @@ function teksPesananServer() {
     '*Pengiriman*',
     h.kirim === 'ambil' ? 'Ambil di toko' : (h.perluCek ? 'Ongkir PERLU DICEK PENJUAL (' + h.alasan + ')' : h.ongkirKet + ' - ongkir ' + rp(h.ongkirAsli != null ? h.ongkirAsli : h.ongkir)),
     ...(h.promo || []).map(x => x.nama + ': -' + rp(x.nilai)),
-    ...(p.alamat ? ['Alamat: ' + p.alamat] : []), '',
+    ...(p.alamat ? ['Alamat: ' + p.alamat] : []),
+    ...(p.lokasi ? ['Lokasi (Maps): ' + linkMaps(p.lokasi)] : []), '',
     '*Pembayaran*: ' + (bayar[p.metodeKode] || '-'),
     ...(p.catatan ? ['Catatan: ' + p.catatan] : []), '',
     ...(h.perluCek ? ['*Total*: ' + rp(h.total) + ' + ongkir (menunggu dicek penjual)', 'Mohon kabari ongkir dan total pembayarannya. Terima kasih.']

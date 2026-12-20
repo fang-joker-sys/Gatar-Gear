@@ -187,6 +187,11 @@ a.kpi-link:hover{border-color:var(--accent)}
 .onl-it .jml{font-size:18px;font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
 .onl-it details{grid-column:1/-1;font-size:13px;color:#3f3f46}
 .onl-it details pre{white-space:pre-wrap;font:inherit;margin:6px 0 0;background:#f4f4f5;border-radius:8px;padding:8px}
+.onl-alamat{grid-column:1/-1;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:8px 10px;font-size:13.5px;color:#27272a}
+.onl-alamat .lbl{display:block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#c2410c;margin-bottom:2px}
+.onl-alamat .isi{white-space:pre-wrap;overflow-wrap:anywhere}
+.onl-alamat .tb{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.onl-alamat .tb a{display:inline-flex;align-items:center;font-size:13px;font-weight:600;padding:5px 10px;border-radius:8px;border:1px solid #d4d4d8;color:#18181b;text-decoration:none;background:#fff}
 .onl-aksi{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .onl-aksi a{font-size:13px;font-weight:600}
 .tag.mtd{background:#eef2ff;color:#3730a3}
@@ -1004,11 +1009,11 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
 <footer>Gatar Gear · List item barang toko</footer>
 
 <script src="vendor/qrcode.min.js"></script>
-<script src="ikon.js?v=20261220h"></script>
-<script src="lokasi.js?v=20261220h"></script>
-<script src="mirip.js?v=20261220h"></script>
-<script src="keatas.js?v=20261220h"></script>
-<script src="pembukuan.js?v=20261220h" defer></script>
+<script src="ikon.js?v=20261220i"></script>
+<script src="lokasi.js?v=20261220i"></script>
+<script src="mirip.js?v=20261220i"></script>
+<script src="keatas.js?v=20261220i"></script>
+<script src="pembukuan.js?v=20261220i" defer></script>
 <script>
 const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2310,6 +2315,7 @@ function renderOnline() {
         <div><div class="judul">${r.no ? `<span class="onl-kode" title="Kode pembayaran">${esc(r.no)}</span> ` : ''}${esc(r.nama || 'Tanpa nama')} <span class="tag mtd">${esc(r.metode)}</span> <span class="tag ${tagSt[r.status] || ''}">${esc(r.status)}</span></div>
           <div class="meta">${esc(waktuReq(r.waktu))}${r.no ? ' · ' + esc(r.no) : ''}${r.wa ? ' · ' + esc(r.wa) : ''} · ${esc(r.sumber || '')}${r.status === 'Belum bayar' && r.kadaluarsa ? ' · batas bayar ' + esc(waktuReq(r.kadaluarsa)) : ''}${r.kode_unik ? ' · kode unik ' + esc(r.kode_unik) : ''}${r.voucher ? ' · voucher ' + esc(r.voucher) + (r.potongan_voucher ? ' −' + rp(r.potongan_voucher) : '') : ''}${r.ongkir_final !== '' && r.ongkir_final != null ? ' · ongkir final ' + rp(r.ongkir_final) : ''}${r.induk ? ' · selisih dari ' + esc(r.induk) : ''}</div></div>
         <div class="jml">${rp(r.jumlah)}</div>
+        ${onlAlamat(r)}
         ${r.rincian || r.catatan ? `<details><summary>Rincian${r.catatan ? ' & catatan' : ''}</summary><pre>${esc([r.rincian, r.catatan && 'Catatan: ' + r.catatan].filter(Boolean).join('\n'))}</pre></details>` : ''}
         <div class="onl-aksi">
           ${r.status !== 'Lunas' ? `<button type="button" class="small" data-onl-lunas="${esc(r.id)}">✓ Tandai Lunas</button>` : ''}
@@ -2353,6 +2359,15 @@ function hasilOngkirFinal(h) {
   $('onlMsg').innerHTML = esc(info) + (wa && teks ? ` <a href="https://wa.me/${wa}?text=${encodeURIComponent(teks)}" target="_blank" rel="noopener">💬 Kirim ke pembeli via WhatsApp</a>` : '') +
     (h.token ? ` <button type="button" class="ghost small" data-salin-link="${esc(linkBayar(h.no, h.token))}">Salin link bayar</button>` : '');
   $('onlMsg').scrollIntoView({block: 'nearest'});
+}
+// Alamat kirim pesanan online + tombol salin & Google Maps (titik GPS pembeli kalau ada)
+function onlAlamat(r) {
+  const alamat = String(r.alamat || '').trim(), lokasi = /^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(String(r.lokasi || '')) ? r.lokasi : '';
+  if (!alamat && !lokasi) return '';
+  const kirim = r.kirim === 'ekspedisi' ? 'Ekspedisi' : r.kirim === 'lokal' ? 'Kurir lokal' : 'Dikirim';
+  const maps = lokasi ? 'https://maps.google.com/?q=' + lokasi : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(alamat);
+  return `<div class="onl-alamat"><span class="lbl">${kirim} · kirim ke</span><div class="isi">${esc(alamat || '(alamat tidak diisi)')}</div>
+    <div class="tb">${alamat ? `<button type="button" class="ghost small" data-salin-link="${esc([r.nama, r.wa, alamat, lokasi && maps].filter(Boolean).join('\n'))}">Salin alamat</button>` : ''}<a href="${esc(maps)}" target="_blank" rel="noopener">${lokasi ? 'Buka titik lokasi di Maps' : 'Cari alamat di Maps'}</a></div></div>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-salin-link]'); if (!b) return;

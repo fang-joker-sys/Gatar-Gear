@@ -523,7 +523,7 @@ function hapusAset(jenis) {
 // Saat ditandai Lunas, otomatis dicatat sebagai Pendapatan di Keuangan (tab Transaksi).
 // Kolom baru selalu ditambahkan di akhir supaya data lama tetap terbaca.
 const KOLOM_BAYAR = ['id', 'waktu', 'no', 'nama', 'wa', 'metode', 'jumlah', 'rincian', 'status', 'bukti', 'catatan', 'sumber', 'diubah',
-  'kirim', 'alamat', 'subtotal', 'ongkir', 'kode_unik', 'kadaluarsa', 'barang', 'potongan', 'promo', 'voucher', 'potongan_voucher', 'ongkir_final', 'token', 'induk', 'stok_dipotong'];
+  'kirim', 'alamat', 'subtotal', 'ongkir', 'kode_unik', 'kadaluarsa', 'barang', 'potongan', 'promo', 'voucher', 'potongan_voucher', 'ongkir_final', 'token', 'induk', 'stok_dipotong', 'lokasi'];
 const ANGKA_BAYAR = {jumlah: true, subtotal: true, ongkir: true, kode_unik: true, potongan: true, potongan_voucher: true, ongkir_final: true};
 const STATUS_BAYAR = ['Belum bayar', 'Menunggu verifikasi', 'Lunas', 'Perlu dicek penjual', 'Kedaluwarsa', 'Ditolak', 'Batal'];
 const METODE_BAYAR = ['QRIS', 'BRI', 'Mandiri', 'Tunai', 'Lainnya'];
@@ -1098,15 +1098,20 @@ function buatPesanan(req) {
     const total = h.total + kode;
     const kadaluarsa = h.perluCek || tunai ? '' : new Date(Date.now() + c.menitBayar * 60000);
     const status = h.perluCek ? 'Perlu dicek penjual' : 'Belum bayar';
+    // Titik lokasi pembeli (dari tombol "Pakai lokasi saya", kurir lokal) untuk link Google Maps kurir
+    const lat = Number(req.lat), lng = Number(req.lng);
+    const lokasi = h.kirim === 'lokal' && req.lat != null && req.lng != null && req.lat !== '' && req.lng !== '' && isFinite(lat) && isFinite(lng) &&
+      Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? lat.toFixed(6) + ',' + lng.toFixed(6) : '';
     const rincian = h.barang.map(b => b.nama + ' x' + b.q + ' = ' + rupiah(b.jumlah)).join('\n') + '\nSubtotal ' + rupiah(h.subtotal) +
       '\n' + (h.perluCek ? 'Ongkir perlu dicek: ' + h.alasan : (h.kirim === 'ambil' ? 'Ambil di toko' : h.ongkirKet + ' = ' + rupiah(h.ongkirAsli))) +
       (h.promo || []).map(x => '\n' + x.nama + ' -' + rupiah(x.nilai)).join('') +
-      (kode ? '\nKode unik ' + rupiah(kode) : '') + (alamat && h.kirim !== 'ambil' ? '\nAlamat: ' + alamat : '');
+      (kode ? '\nKode unik ' + rupiah(kode) : '') + (alamat && h.kirim !== 'ambil' ? '\nAlamat: ' + alamat : '') +
+      (lokasi ? '\nLokasi: https://maps.google.com/?q=' + lokasi : '');
     const o = {id: Utilities.getUuid().slice(0, 8), waktu: new Date(), no: no, nama: nama, wa: wa, metode: metode, jumlah: total, rincian: rincian,
       status: status, bukti: '', catatan: potongTeks(req.catatan, 300), sumber: 'Pesanan katalog',
       kirim: h.kirim, alamat: h.kirim === 'ambil' ? '' : alamat, subtotal: h.subtotal, ongkir: h.perluCek ? '' : h.ongkirAsli, kode_unik: kode || '',
       kadaluarsa: kadaluarsa, barang: JSON.stringify(h.barang), potongan: h.potongan || '', promo: (h.promo || []).map(x => x.nama + ' ' + x.nilai).join('; '),
-      voucher: h.voucher ? h.voucher.kode : '', potongan_voucher: h.voucher ? h.voucher.nilai : ''};
+      voucher: h.voucher ? h.voucher.kode : '', potongan_voucher: h.voucher ? h.voucher.nilai : '', lokasi: lokasi};
     tulisBaris(sh, sh.getLastRow() + 1, o);
     kirimNotifBayar((h.perluCek ? 'Ongkir perlu dicek: ' : 'Pesanan baru ') + no + ' dari ' + nama, o,
       h.perluCek ? 'Ongkir pesanan ini tidak bisa dihitung otomatis (' + h.alasan + '). Hubungi pembeli lewat WhatsApp untuk ongkir & total.'
