@@ -56,6 +56,16 @@ nav .menu-judul button:hover{color:#fff;background:var(--panel-2)}
 nav a{color:var(--text-muted);text-decoration:none;padding:10px 12px;border-radius:0 8px 8px 0;font-size:15px;border-left:3px solid transparent}
 nav a:hover{color:#fff;background:var(--panel-2)}
 nav a.active{color:#fff;background:var(--panel-2);border-left-color:var(--accent)}
+nav .nav-grup{margin:2px 0}
+nav .nav-grup summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:8px;color:#e4e4e7;font-size:15px;font-weight:600;user-select:none;padding-left:15px}
+nav .nav-grup summary::-webkit-details-marker{display:none}
+nav .nav-grup summary::after{content:"";margin-left:auto;width:7px;height:7px;border-right:2px solid #a1a1aa;border-bottom:2px solid #a1a1aa;transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s}
+nav .nav-grup[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
+nav .nav-grup summary:hover,nav .nav-grup summary:focus-visible{background:var(--panel-2);color:#fff;outline:none}
+nav .nav-grup.ada-aktif>summary{color:var(--accent)}
+nav .nav-grup a{display:block;margin-left:12px;padding:9px 12px;font-size:14.5px}
+nav .grup-titik{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+nav .nav-grup[open] .grup-titik,nav .grup-titik[hidden]{display:none}
 .menu-tirai{position:fixed;inset:0;z-index:35;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .25s}
 body.menu-buka .menu-tirai{opacity:1;pointer-events:auto}
 body.menu-buka{overflow:hidden}
@@ -506,19 +516,31 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
   <nav id="menuNav" aria-label="Menu utama">
     <div class="menu-judul">Menu <button type="button" id="menuTutup" aria-label="Tutup menu">×</button></div>
     <a href="#ringkasan">Ringkasan</a>
-    <a href="#keuangan">Keuangan</a>
-    <a href="#hutang">Hutang</a>
-    <a href="#buku">Pembukuan</a>
-    <a href="#barang">List Barang &amp; Stok</a>
-    <a href="#foto">Foto barang</a>
-    <a href="katalog.html" target="_blank" rel="noopener" id="navKatalog">Katalog</a>
-    <a href="#online" id="navOnline">Pemasukan online <span class="nav-badge" id="onlBadge" hidden></span></a>
-    <a href="#request" id="navRequest">Request barang <span class="nav-badge" id="reqBadge" hidden></span></a>
-    <a href="#lokasi">Lokasi toko</a>
-    <a href="#aset">QRIS &amp; foto toko</a>
-    <a href="#ongkir">Aturan ongkir</a>
-    <a href="#voucher">Voucher</a>
-    <a href="#" id="navShare">Bagikan katalog</a>
+    <details class="nav-grup" data-grup="keuangan">
+      <summary>Keuangan <span class="grup-titik" hidden></span></summary>
+      <a href="#keuangan">Pemasukan &amp; pengeluaran</a>
+      <a href="#online" id="navOnline">Pemasukan online <span class="nav-badge" id="onlBadge" hidden></span></a>
+      <a href="#hutang">Hutang</a>
+      <a href="#buku">Pembukuan</a>
+    </details>
+    <details class="nav-grup" data-grup="barang">
+      <summary>Barang &amp; stok <span class="grup-titik" hidden></span></summary>
+      <a href="#barang">List Barang &amp; Stok</a>
+      <a href="#foto">Foto barang</a>
+      <a href="#request" id="navRequest">Request barang <span class="nav-badge" id="reqBadge" hidden></span></a>
+    </details>
+    <details class="nav-grup" data-grup="jual">
+      <summary>Penjualan online <span class="grup-titik" hidden></span></summary>
+      <a href="katalog.html" target="_blank" rel="noopener" id="navKatalog">Buka katalog ↗</a>
+      <a href="#" id="navShare">Bagikan katalog</a>
+      <a href="#ongkir">Aturan ongkir</a>
+      <a href="#voucher">Voucher</a>
+    </details>
+    <details class="nav-grup" data-grup="toko">
+      <summary>Pengaturan toko <span class="grup-titik" hidden></span></summary>
+      <a href="#aset">QRIS &amp; foto toko</a>
+      <a href="#lokasi">Lokasi toko</a>
+    </details>
     <a href="#" id="navInstall" class="nav-install">⬇ Install aplikasi</a>
   </nav>
 </div></div>
@@ -972,11 +994,11 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
 </dialog>
 <footer>Gatar Gear · List item barang toko</footer>
 
-<script src="ikon.js?v=20261219w"></script>
-<script src="lokasi.js?v=20261219w"></script>
-<script src="mirip.js?v=20261219w"></script>
-<script src="keatas.js?v=20261219w"></script>
-<script src="pembukuan.js?v=20261219w" defer></script>
+<script src="ikon.js?v=20261220a"></script>
+<script src="lokasi.js?v=20261220a"></script>
+<script src="mirip.js?v=20261220a"></script>
+<script src="keatas.js?v=20261220a"></script>
+<script src="pembukuan.js?v=20261220a" defer></script>
 <script>
 const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1226,7 +1248,13 @@ $('importFile').addEventListener('change', async e => {
     document.body.classList.toggle('menu-buka', on);
     btn.setAttribute('aria-expanded', on ? 'true' : 'false');
     btn.setAttribute('aria-label', on ? 'Tutup menu' : 'Buka menu');
-    if (on) { const a = nav.querySelector('a.active') || nav.querySelector('a'); setTimeout(() => a && a.focus({preventScroll: true}), 60); }
+    if (on) {
+      nav.querySelectorAll('.nav-grup').forEach(x => x.classList.toggle('ada-aktif', !!x.querySelector('a.active')));
+      const a = nav.querySelector('a.active'), g = a && a.closest('details');
+      if (g) g.open = true; // buka sub menu tempat halaman yang sedang dilihat
+      const f = a || nav.querySelector('a, summary');
+      setTimeout(() => f && f.focus({preventScroll: true}), 60);
+    }
   };
   btn.addEventListener('click', () => buka(!document.body.classList.contains('menu-buka')));
   document.getElementById('menuTutup').addEventListener('click', () => { buka(false); btn.focus(); });
@@ -1235,7 +1263,11 @@ $('importFile').addEventListener('change', async e => {
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('menu-buka')) { buka(false); btn.focus(); } });
   // Titik oranye di tombol ☰ bila ada pesanan / request baru
   const titik = document.getElementById('menuTitik');
-  const cek = () => { titik.hidden = ['onlBadge', 'reqBadge'].every(id => { const b = document.getElementById(id); return !b || b.hidden; }); };
+  const cek = () => {
+    titik.hidden = ['onlBadge', 'reqBadge'].every(id => { const b = document.getElementById(id); return !b || b.hidden; });
+    // titik juga di judul sub menu yang tertutup
+    nav.querySelectorAll('.nav-grup').forEach(g => { g.querySelector('.grup-titik').hidden = ![...g.querySelectorAll('.nav-badge')].some(b => !b.hidden); });
+  };
   const mo = new MutationObserver(cek);
   ['onlBadge', 'reqBadge'].forEach(id => { const b = document.getElementById(id); if (b) mo.observe(b, {attributes: true, attributeFilter: ['hidden']}); });
   cek();
