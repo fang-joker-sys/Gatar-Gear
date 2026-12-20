@@ -509,6 +509,7 @@ function aturTahap(t, gulir) {
   if (t === 'checkout' && !noCheckout) noCheckout = nomorPesanan();
   $('psnMsg').textContent = ''; $('psnMsg').className = 'psn-msg';
   if (gulir) $('pesan').scrollIntoView({behavior: 'smooth', block: 'start'});
+  aturKonf();
 }
 function selesaiPesan(info) {
   // kosongkan keranjang & pilihan pembayaran, kembali ke katalog (link tagihan: keranjang dibiarkan)
@@ -635,13 +636,34 @@ function catatPesananServer(no) {
       '\nSubtotal ' + rp(subtotal) + '\n' + (pesan.kirim === 'ambil' ? 'Ambil di toko' : (o.kosong ? 'Ongkir belum dihitung' : o.ket + ', ongkir ±' + rentang(o)) + '\nAlamat: ' + f.alamat.value.trim()),
     catatan: f.catatan.value.trim(),
   };
-  try { localStorage.setItem(LAST_KEY, JSON.stringify({no, wa: data.wa, nama: data.nama, metode, jumlah: data.jumlah})); } catch {}
+  try { localStorage.setItem(LAST_KEY, JSON.stringify({waktu: Date.now(), no, wa: data.wa, nama: data.nama, metode, jumlah: data.jumlah})); } catch {} aturKonf();
   isiKonfirmasi();
   if (!SERVER) return;
   fetch(SERVER, {method: 'POST', keepalive: true, headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(data)}).catch(() => {});
 }
 
 // ===== Konfirmasi pembayaran (kirim bukti QRIS / transfer) =====
+// Hanya muncul setelah checkout: di tahap bayar, lewat link #konfirmasi, atau bila perangkat ini
+// punya pesanan QRIS/transfer (24 jam terakhir) yang belum selesai. Katalog utama tetap bersih.
+function konfPerlu() {
+  if (tahapPesan === 'bayar' || location.hash === '#konfirmasi') return true;
+  let l = null; try { l = JSON.parse(localStorage.getItem(LAST_KEY)); } catch {}
+  return !!(l && l.no && !l.selesai && l.metode !== 'Tunai' && l.waktu && Date.now() - l.waktu < 24 * 3600000);
+}
+function aturKonf() {
+  const sec = $('konfirmasi'); if (!sec) return;
+  const lama = sec.hidden;
+  sec.hidden = !SERVER || !konfPerlu();
+  if (lama && !sec.hidden) isiKonfirmasi();
+}
+function tandaiSelesai(no) {
+  try { const l = JSON.parse(localStorage.getItem(LAST_KEY)); if (l && l.no === no && !l.selesai) { l.selesai = true; localStorage.setItem(LAST_KEY, JSON.stringify(l)); } } catch {}
+}
+window.addEventListener('hashchange', () => {
+  if (location.hash !== '#konfirmasi') return;
+  aturKonf();
+  const sec = $('konfirmasi'); if (sec && !sec.hidden) sec.scrollIntoView({behavior: 'smooth', block: 'start'});
+});
 function isiKonfirmasi() {
   const f = $('bayarForm'); if (!f) return;
   let l = null; try { l = JSON.parse(localStorage.getItem(LAST_KEY)); } catch {}
@@ -671,7 +693,7 @@ function kecilkanBukti(file) {
 function pasangKonfirmasi() {
   const sec = $('konfirmasi');
   if (!sec) return;
-  sec.hidden = !SERVER;
+  aturKonf();
   if (!SERVER) return;
   const f = $('bayarForm'), m = $('konfMsg');
   try { const pb = JSON.parse(localStorage.getItem(PB_KEY)) || {}; if (pb.wa) f.wa.value = pb.wa; if (pb.nama) f.nama.value = pb.nama; } catch {}
@@ -766,7 +788,7 @@ async function periksaStatus(tampilkanMuat) {
     const d = await panggilServer({action: 'status-pesanan', no: stPesan.no, wa: stPesan.wa});
     if (d.status === 'Belum bayar' && !tampilkanMuat && !stPesan.html) return; // pantauan diam: belum ada perubahan
     tulisStatus(htmlStatus(d));
-    if (STATUS_AKHIR.indexOf(d.status) >= 0) berhentiPantau();
+    if (STATUS_AKHIR.indexOf(d.status) >= 0) { berhentiPantau(); tandaiSelesai(d.no); }
     if (d.status === 'Lunas' && el.closest('#psnBayar')) el.scrollIntoView({behavior: 'smooth', block: 'center'});
   } catch (e) {
     if (tampilkanMuat) tulisStatus('<div class="st-box gagal">Status belum bisa dicek: ' + esc(/Aksi tidak dikenal/.test(e.message) ? 'fitur ini belum aktif di server toko.' : e.message) + '</div>');
@@ -789,6 +811,7 @@ function kembaliMenuUtama() {
   if (srv.pesanan) selesaiPesan('');
   tutupSelesai();
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  aturKonf();
   window.scrollTo({top: 0, behavior: 'smooth'});
   if (window.ggBannerMain) ggBannerMain();
 }
@@ -904,7 +927,7 @@ async function buatPesananServer() {
     const p = await panggilServer(d);
     const k = KONTAK[$('psnKontak').value] || KONTAK[0];
     srv.pesanan = Object.assign(p, {metodeKode: pesan.bayar, nama: d.nama, wa: d.wa, alamat: d.alamat, catatan: d.catatan, kontak: k, batas: p.kadaluarsa ? new Date(p.kadaluarsa).getTime() : 0});
-    try { localStorage.setItem(LAST_KEY, JSON.stringify({no: p.no, wa: d.wa, nama: d.nama, metode: METODE_SERVER[pesan.bayar], jumlah: p.total, pasti: !p.rincian.perluCek, kontak: k.no})); } catch {}
+    try { localStorage.setItem(LAST_KEY, JSON.stringify({waktu: Date.now(), no: p.no, wa: d.wa, nama: d.nama, metode: METODE_SERVER[pesan.bayar], jumlah: p.total, pasti: !p.rincian.perluCek, kontak: k.no})); } catch {} aturKonf();
     isiKonfirmasi();
     m.textContent = '';
     aturTahap('bayar', true);
