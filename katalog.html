@@ -164,6 +164,10 @@ main{max-width:1400px;margin:auto;padding:4px 20px 30px}
 .img img{width:100%;height:100%;object-fit:cover;background:#fff}
 .img svg{width:46%;height:46%;color:var(--accent)}
 .img .contoh{position:absolute;right:8px;bottom:8px;font-size:10px;font-weight:600;background:rgba(10,10,11,.6);color:#fff;padding:2px 7px;border-radius:999px}
+.img .motor{position:absolute;left:8px;right:8px;bottom:8px;display:flex;flex-direction:column;align-items:flex-start;gap:1px;pointer-events:none}
+.img .motor small{width:max-content;font-size:9.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#fff;background:rgba(10,10,11,.72);padding:2px 7px;border-radius:6px 6px 6px 0}
+.img .motor b{font-size:15px;font-weight:800;line-height:1.15;color:#fff;background:var(--accent);padding:4px 9px;border-radius:0 8px 8px 8px;box-shadow:0 2px 8px rgba(0,0,0,.25);max-width:100%;overflow-wrap:anywhere}
+.img .motor + .contoh,.img .contoh.atas{bottom:auto;top:10px}
 .img .jenis{position:absolute;left:10px;top:10px;font-size:11px;font-weight:600;background:rgba(10,10,11,.75);color:#fff;padding:3px 8px;border-radius:999px}
 .body{padding:12px 14px 14px;display:grid;gap:6px;flex:1;align-content:start}
 .id{font-size:11px;color:var(--ink-muted);font-weight:600;letter-spacing:.3px}
@@ -370,8 +374,8 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
 </dialog>
 <footer>Gatar Gear · Harga dapat berubah sewaktu-waktu. Hubungi toko untuk memastikan ketersediaan.</footer>
 
-<script src="ikon.js?v=20261220e"></script>
-<script src="lokasi.js?v=20261220e"></script>
+<script src="ikon.js?v=20261220f"></script>
+<script src="lokasi.js?v=20261220f"></script>
 <script>
 // ===== Kontak person (pesan lewat WhatsApp)
 const KONTAK = [
@@ -495,7 +499,7 @@ function render() {
       ? (STOK_RINGKAS || r.stok === '' || r.stok == null ? '<span class="badge ok">Tersedia</span>' : `<span class="badge ok">Stok ${Number(r.stok).toLocaleString('id-ID')}</span>`)
       : '<span class="badge bad">Stok habis</span>';
     return `<article class="item${ok ? '' : ' habis'}">
-      <div class="img">${img ? `<img src="${esc(img)}" alt="${esc(r.nama)}" loading="lazy" referrerpolicy="no-referrer" data-j="${esc(r.jenis)}">` : ikonJenis(r.jenis)}${r.jenis ? `<span class="jenis">${esc(r.jenis)}</span>` : ''}${img && fotoContoh(img) ? '<span class="contoh">Foto contoh</span>' : ''}</div>
+      <div class="img">${img ? `<img src="${esc(img)}" alt="${esc(r.nama)}" loading="lazy" referrerpolicy="no-referrer" data-j="${esc(r.jenis)}">` : ikonJenis(r.jenis)}${r.jenis ? `<span class="jenis">${esc(r.jenis)}</span>` : ''}${(lm => lm ? `<span class="motor"><small>Cocok untuk</small><b>${esc(lm.motor)}</b></span>` : '')(typeof labelMotor === 'function' ? labelMotor(r) : null)}${img && fotoContoh(img) ? '<span class="contoh">Foto contoh</span>' : ''}</div>
       <div class="body">
         ${r.id ? `<div class="id">${esc(r.id)}</div>` : ''}
         <div class="nama">${esc(r.nama)}</div>
@@ -617,7 +621,15 @@ async function buatPdf(onProgres) {
     const x = M + col * (CW + GAP), ok = tersedia(r);
     doc.setDrawColor(222, 222, 226); doc.setLineWidth(0.25); doc.roundedRect(x, y, CW, CH, 2.5, 2.5, 'S');
     if (gambar[i]) doc.addImage(gambar[i], 'JPEG', x + 0.4, y + 0.4, IMG - 0.8, IMG - 0.8, undefined, 'FAST');
-    if (fotoContoh(gambarBarang(r))) { doc.setFont('helvetica', 'normal'); doc.setFontSize(5.5); doc.setTextColor(150, 150, 155); doc.text('Foto contoh', x + IMG - 2, y + IMG - 1.6, {align: 'right'}); }
+    const lm = typeof labelMotor === 'function' ? labelMotor(r) : null;
+    if (fotoContoh(gambarBarang(r))) { doc.setFont('helvetica', 'normal'); doc.setFontSize(5.5); doc.setTextColor(150, 150, 155); doc.text('Foto contoh', x + IMG - 2, lm ? y + 3.6 : y + IMG - 1.6, {align: 'right'}); }
+    if (lm) {
+      doc.setFontSize(7.5); doc.setFont('helvetica', 'normal'); const pre = 'Untuk ', wp = doc.getTextWidth(pre);
+      doc.setFont('helvetica', 'bold'); const teks = doc.splitTextToSize(lm.motor, IMG - 8 - wp)[0], w = wp + doc.getTextWidth(teks) + 3.4;
+      doc.setFillColor(249, 115, 22); doc.roundedRect(x + 1.6, y + IMG - 6.4, w, 4.6, 1.2, 1.2, 'F');
+      doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'normal'); doc.text(pre, x + 3.3, y + IMG - 3.1);
+      doc.setFont('helvetica', 'bold'); doc.text(teks, x + 3.3 + wp, y + IMG - 3.1);
+    }
     let ty = y + IMG + 4;
     doc.setFont('helvetica', 'bold'); doc.setFontSize(6.5); doc.setTextColor(...abu);
     doc.text([r.id, r.jenis].filter(Boolean).join(' · '), x + 2, ty);
@@ -743,9 +755,9 @@ $('reqForm').addEventListener('submit', async e => {
 });
 tampilkanLokasi($('lokasiToko'));
 </script>
-<script src="qris.js?v=20261220e"></script>
-<script src="pesan.js?v=20261220e"></script>
-<script src="keatas.js?v=20261220e"></script>
+<script src="qris.js?v=20261220f"></script>
+<script src="pesan.js?v=20261220f"></script>
+<script src="keatas.js?v=20261220f"></script>
 <script>
 muat();
 setInterval(() => { if (!document.hidden) muat(); }, 30000);

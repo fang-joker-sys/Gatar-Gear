@@ -25,6 +25,10 @@ const ikonJenis = j => {
 function urlGambar(u) {
   u = String(u || '').trim();
   if (!/^https:\/\//i.test(u)) return '';
+  // File dari situs ini sendiri (alamat lama github.io / gatargear.web.id) dimuat dari asal yang sama:
+  // alamat github.io dialihkan (redirect) ke gatargear.web.id dan pengalihan itu memblokir pembuatan PDF.
+  const lokal = u.match(/^https:\/\/(?:fang-joker-sys\.github\.io\/Gatar-Gear|(?:www\.)?gatargear\.web\.id)\/([^?#]+)/i);
+  if (lokal) return new URL(lokal[1], location.href).href;
   const m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{20,})/);
   return m ? 'https://lh3.googleusercontent.com/d/' + m[1] + '=w600' : u;
 }
@@ -47,3 +51,17 @@ function fotoContohUntuk(jenis, nama) {
 }
 // Foto yang ditampilkan untuk barang: foto dari kolom Gambar, kalau kosong foto contoh.
 const gambarBarang = r => urlGambar(r.gambar) || fotoContohUntuk(r.jenis, r.nama);
+
+// Label motor untuk foto contoh gear: foto contohnya sama untuk semua gear, jadi
+// tipe motor (diambil dari nama barang) ditempel di atas ilustrasi supaya jelas.
+// "Gear Paket Supra X Std - Hiromoto" -> {motor: 'Supra X Std', tipe: 'Gear paket', merk: 'Hiromoto'}
+function labelMotor(r) {
+  const j = String(r.jenis || '').toLowerCase(), nama = String(r.nama || '').trim();
+  if (!(j === 'gear' || /^gear\b/i.test(nama)) || !fotoContoh(gambarBarang(r))) return null;
+  const m = nama.match(/^gear\s*(set|paket|depan|belakang)?\s*(.*)$/i);
+  if (!m) return null;
+  const [motor, ...sisa] = m[2].split(/\s+-\s+/);
+  if (!motor.trim()) return null;
+  const tipe = m[1] ? 'Gear ' + m[1].toLowerCase() : 'Gear';
+  return {motor: motor.trim(), tipe, merk: sisa.join(' - ').trim()};
+}
