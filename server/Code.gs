@@ -1182,6 +1182,8 @@ function sinkronStok(o, baruLunas) {
     let i = -1;
     if (id && ids) i = ids.findIndex((r, j) => String(r[0]).trim() === id && (!nama || String(nm[j][0]).trim() === nama));
     if (i < 0 && nama) i = nm.findIndex(r => String(r[0]).trim() === nama);
+    // Nama barang sempat diubah di dashboard: cocokkan lewat ID saja, asalkan ID itu unik di sheet
+    if (i < 0 && id && ids) { const cocok = ids.map((r, j) => String(r[0]).trim() === id ? j : -1).filter(j => j >= 0); if (cocok.length === 1) i = cocok[0]; }
     return i < 0 ? 0 : i + 2;
   };
   const ubahStok = (key, row, delta) => {
