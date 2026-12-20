@@ -108,6 +108,7 @@ function batasEkspedisi(r) {
 .st-box .st-aksi button,#pbWaNote .st-aksi button{padding:9px 14px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;border:1px solid var(--line);background:none;color:var(--text)}
 .st-box .st-aksi .utama{background:#16a34a;border-color:#16a34a;color:#fff}
 .st-box .st-kecil{font-size:12px;color:var(--muted);margin-top:6px}
+.kr-maks{font-size:11.5px;color:var(--muted);margin-top:4px;text-align:right}
 .st-box .st-info{margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.06);font-size:13px;line-height:1.45}
 .wa-bukti{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:10px;font-size:14px;font-weight:700;text-decoration:none;background:#25d366;color:#0b2e13!important;border:1px solid #25d366}
 .wa-bukti:hover{filter:brightness(1.08)}
@@ -227,7 +228,10 @@ const modeServer = () => !!(SERVER && srv.opsi);
 const simpanKr = () => { try { localStorage.setItem(KR_KEY, JSON.stringify(keranjang)); } catch {} };
 const cariBarang = k => items.find(r => kunciBarang(r) === k);
 const hargaOk = r => !(r.jual === '' || r.jual == null || isNaN(Number(r.jual)));
-const stokMaks = r => (r.stok === '' || r.stok == null || isNaN(Number(r.stok))) ? 999 : Math.max(0, Number(r.stok));
+// Stok belum dicatat (kolom Stok kosong): maksimal 3 per pesanan sampai stok diisi toko.
+const MAKS_TANPA_STOK = 3;
+const stokTakTercatat = r => r.stok === '' || r.stok == null || isNaN(Number(r.stok));
+const stokMaks = r => stokTakTercatat(r) ? MAKS_TANPA_STOK : Math.max(0, Number(r.stok));
 function isiKeranjang() {
   return Object.entries(keranjang).map(([k, q]) => ({k, q, r: cariBarang(k)})).filter(x => x.r || !items.length);
 }
@@ -285,7 +289,7 @@ function renderPesan() {
       <div><div class="nm">${esc(r.nama)}</div><div class="sub">${r.id ? esc(r.id) + ' · ' : ''}${rp(r.jual)}</div>
         <button type="button" class="kr-hapus" data-kr-del="${esc(k)}">Hapus</button></div>
       <div class="kn"><b>${rp(Number(r.jual) * q)}</b>
-        <div class="kr-q"><button type="button" data-kr-q="${esc(k)}" data-d="-1" aria-label="Kurangi">−</button><input type="number" min="0" max="${stokMaks(r)}" value="${q}" data-kr-in="${esc(k)}" aria-label="Jumlah ${esc(r.nama)}"><button type="button" data-kr-q="${esc(k)}" data-d="1" aria-label="Tambah"${q >= stokMaks(r) ? ' disabled' : ''}>+</button></div></div>
+        <div class="kr-q"><button type="button" data-kr-q="${esc(k)}" data-d="-1" aria-label="Kurangi">−</button><input type="number" min="0" max="${stokMaks(r)}" value="${q}" data-kr-in="${esc(k)}" aria-label="Jumlah ${esc(r.nama)}"><button type="button" data-kr-q="${esc(k)}" data-d="1" aria-label="Tambah"${q >= stokMaks(r) ? ' disabled' : ''}>+</button></div>${stokTakTercatat(r) && q >= MAKS_TANPA_STOK ? `<div class="kr-maks">Maks. ${MAKS_TANPA_STOK} per pesanan</div>` : ''}</div>
     </div>`;
   }).join('') : '<div class="kr-kosong">Keranjang masih kosong. Tekan <b>+ Keranjang</b> pada barang di katalog.</div>';
 

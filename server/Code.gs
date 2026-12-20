@@ -762,6 +762,8 @@ function katalogUntukHitung(segar) {
   try { cache.put('katalog-hitung', JSON.stringify(semua), 60); } catch (e) {}
   return semua;
 }
+// Barang yang kolom Stok-nya masih kosong hanya boleh dipesan maksimal sekian per pesanan.
+const MAKS_TANPA_STOK = 3;
 const rupiah = n => 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID');
 const bulatKe = (n, ke) => Math.round(n / ke) * ke;
 // Hitung rincian pesanan. Error = input pembeli kurang/salah; perluCek = ongkir tidak bisa dihitung otomatis.
@@ -778,6 +780,7 @@ function hitungDasar(req, pakaiCache) {
     const harga = Number(r.jual);
     if (r.jual === '' || r.jual == null || isNaN(harga) || harga <= 0) throw new Error('Harga "' + r.nama + '" belum tersedia. Tanyakan ke toko lewat WhatsApp.');
     if (r.stok !== '' && r.stok != null && !isNaN(Number(r.stok)) && q > Number(r.stok)) throw new Error('Stok "' + r.nama + '" tinggal ' + Number(r.stok) + '.');
+    if ((r.stok === '' || r.stok == null || isNaN(Number(r.stok))) && q > MAKS_TANPA_STOK) throw new Error('"' + r.nama + '" maksimal ' + MAKS_TANPA_STOK + ' per pesanan (stok sedang dicek toko).');
     barang.push({id: r.id, nama: r.nama, jenis: r.jenis, harga: harga, beli: Number(r.beli) || 0, q: q, jumlah: harga * q});
   });
   const subtotal = barang.reduce((s, b) => s + b.jumlah, 0);
