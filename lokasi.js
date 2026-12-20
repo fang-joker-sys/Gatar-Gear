@@ -92,7 +92,7 @@ function tampilkanLokasi(el, opsi) {
       </div>
     </div>
     <div class="lok-aksi">
-      <a class="utama" href="${e(LOKASI.arah)}" target="_blank" rel="noopener">🧭 Petunjuk arah</a>
+      <a class="utama" href="${e(LOKASI.arah)}" target="_blank" rel="noopener"><i data-ik="arah"></i> Petunjuk arah</a>
       <a href="${e(LOKASI.link)}" target="_blank" rel="noopener">Buka di Google Maps</a>
       <button type="button" data-lok="salin">Salin link lokasi</button>
       <a href="https://wa.me/?text=${encodeURIComponent(teks)}" target="_blank" rel="noopener">Kirim via WhatsApp</a>
