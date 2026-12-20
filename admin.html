@@ -268,6 +268,13 @@ dialog#installDlg::backdrop,dialog#shareDlg::backdrop{background:rgba(0,0,0,.65)
 #shareDlg label.cek input{width:16px;height:16px;margin-top:2px;flex:none;accent-color:var(--accent)}
 #shareDlg .share-link{display:flex;gap:8px}
 #shareDlg .share-link input{flex:1;min-width:0;font-size:13px}
+#shareDlg .share-qr{display:flex;gap:14px;align-items:center;margin-top:12px;padding:12px;border:1px solid #e4e4e7;border-radius:12px;background:#fafafa;color:#18181b}
+#shareDlg .qr-box{position:relative;flex:none;width:150px;height:150px;background:#fff;border-radius:10px;padding:6px;border:1px solid #e4e4e7}
+#shareDlg .qr-box svg{width:100%;height:100%;display:block}
+#shareDlg .qr-box img{position:absolute;left:50%;top:50%;width:30px;height:30px;transform:translate(-50%,-50%);border-radius:7px;box-shadow:0 0 0 3px #fff}
+#shareDlg .qr-info{display:grid;gap:6px;min-width:0}
+#shareDlg .qr-info small{color:#52525b;font-size:12.5px;word-break:break-all}
+@media (max-width:420px){#shareDlg .share-qr{flex-direction:column;align-items:flex-start}}
 #shareDlg .dlg-actions{flex-wrap:wrap}
 a.btn{display:inline-flex;align-items:center;text-decoration:none;font:inherit;padding:8px 10px;border:1px solid #d4d4d8;border-radius:8px;background:#fff;color:var(--ink);font-weight:500;cursor:pointer}
 a.btn:hover{border-color:var(--accent);color:var(--accent-strong);background:var(--accent-soft)}
@@ -974,6 +981,8 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
       <label class="cek" id="shServerWrap" hidden><input type="checkbox" id="shServer" checked> Aktifkan form <b>Request barang</b> di katalog (lewat server sinkron; kode akses tidak ikut di link)</label>
     </div>
     <div class="share-link"><input id="shLink" readonly aria-label="Link katalog"><button type="button" id="shCopy">Salin link</button></div>
+    <div class="share-qr"><div class="qr-box"><div id="shQr"></div><img src="icons/logo-192.png" alt=""></div>
+      <div class="qr-info"><b>QR katalog</b><small id="shQrKet">Scan untuk membuka link di atas.</small><button type="button" class="ghost small" id="shQrUnduh">⬇ Unduh QR (PNG)</button></div></div>
     <div id="shPendek" class="edit-hint" hidden></div>
     <div id="shMsg" class="msg" role="status"></div>
     <div class="dlg-actions">
@@ -994,11 +1003,12 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
 </dialog>
 <footer>Gatar Gear · List item barang toko</footer>
 
-<script src="ikon.js?v=20261220d"></script>
-<script src="lokasi.js?v=20261220d"></script>
-<script src="mirip.js?v=20261220d"></script>
-<script src="keatas.js?v=20261220d"></script>
-<script src="pembukuan.js?v=20261220d" defer></script>
+<script src="vendor/qrcode.min.js"></script>
+<script src="ikon.js?v=20261220e"></script>
+<script src="lokasi.js?v=20261220e"></script>
+<script src="mirip.js?v=20261220e"></script>
+<script src="keatas.js?v=20261220e"></script>
+<script src="pembukuan.js?v=20261220e" defer></script>
 <script>
 const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2849,7 +2859,41 @@ function updateShare() {
   $('shLink').value = link;
   $('shOpen').href = link;
   $('shWa').href = 'https://wa.me/?text=' + encodeURIComponent('Katalog Gatar Gear (harga & stok terbaru): ' + link);
+  gambarQrShare(link);
 }
+// QR langsung ke link katalog (tanpa Bitly), logo toko di tengah (koreksi kesalahan tinggi).
+function qrModul(link) {
+  if (typeof qrcode !== 'function') return null;
+  const q = qrcode(0, 'H'); q.addData(link); q.make(); return q;
+}
+function gambarQrShare(link) {
+  const q = qrModul(link), box = $('shQr');
+  if (!q || !box) { if (box) box.closest('.share-qr').hidden = true; return; }
+  const n = q.getModuleCount(); let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += 'M' + (x + 1) + ' ' + (y + 1) + 'h1v1h-1z';
+  box.innerHTML = '<svg viewBox="0 0 ' + (n + 2) + ' ' + (n + 2) + '" shape-rendering="crispEdges" role="img" aria-label="QR katalog"><path fill="#111" d="' + d + '"/></svg>';
+  const u = new URL(link);
+  $('shQrKet').textContent = 'Scan untuk membuka ' + u.host + u.pathname.replace(/\.html$/, '') + (u.search ? ' (dengan pengaturan di atas)' : '') + '.';
+  box.dataset.link = link;
+}
+$('shQrUnduh').addEventListener('click', () => {
+  const link = $('shQr').dataset.link, q = link && qrModul(link);
+  if (!q) return;
+  const n = q.getModuleCount(), m = 4, S = 1200, k = S / (n + 2 * m);
+  const cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, S, S); g.fillStyle = '#111';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect(Math.floor((x + m) * k), Math.floor((y + m) * k), Math.ceil(k), Math.ceil(k));
+  const im = new Image();
+  const simpan = () => cv.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'QR Katalog Gatar Gear.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png');
+  im.onload = () => {
+    const L = S * 0.19, x0 = (S - L) / 2, r = L * 0.22;
+    g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x0 - 14, x0 - 14, L + 28, L + 28, r + 8); g.fill();
+    g.save(); g.beginPath(); g.roundRect(x0, x0, L, L, r); g.clip(); g.drawImage(im, x0, x0, L, L); g.restore();
+    simpan();
+  };
+  im.onerror = simpan;
+  im.src = 'icons/logo-192.png';
+});
 $('navShare').addEventListener('click', e => {
   e.preventDefault();
   $('shServerWrap').hidden = !serverCfg.get();
