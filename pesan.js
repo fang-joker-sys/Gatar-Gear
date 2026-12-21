@@ -83,6 +83,19 @@ function batasEkspedisi(r) {
 .pb-qr{background:#fff;border-radius:12px;padding:14px}
 .pb-qr img{width:100%;max-width:260px;display:block;margin:0 auto}
 .pb-tf{display:grid;gap:8px}
+.pb-bukti{border:1px solid #166534;background:#0f2417;border-radius:12px;padding:12px;display:grid;gap:8px}
+.pb-bukti .jdl{display:flex;align-items:center;gap:6px;font-size:15px}
+.pb-pilih{display:flex;align-items:center;justify-content:center;gap:8px;border:1.5px dashed #4ade80;border-radius:10px;padding:12px;font-weight:700;color:#bbf7d0;cursor:pointer;text-align:center}
+.pb-pilih input{position:absolute;width:1px;height:1px;opacity:0}
+.pb-pilih:focus-within{outline:2px solid #4ade80;outline-offset:2px}
+.pb-prev img{max-width:160px;max-height:200px;border-radius:8px;border:1px solid var(--line);display:block}
+.pb-prev{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--muted)}
+.pb-pulih{font-size:13px;color:#fdba74;background:#2b1a0e;border:1px solid #7c2d12;border-radius:10px;padding:8px 12px}
+.pb-aksi a.wa-lain{background:transparent;border-color:#16a34a;color:#86efac}
+#konfRingkas{display:none;font-size:14px;line-height:1.6;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+#konfRingkas button{margin-left:6px;padding:4px 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--text);font-weight:600;cursor:pointer;font-size:12.5px}
+#bayarForm.ringkas #konfRingkas{display:block}
+#bayarForm.ringkas > label:not(.bukti-lbl){display:none}
 .pb-nom{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:10px;background:var(--panel-2);border:1px solid var(--line)}
 .pb-nom b{font-size:20px;color:#fdba74;font-variant-numeric:tabular-nums}
 .pb-nom button,.pb-aksi button,.pb-aksi a{padding:8px 12px;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;text-decoration:none;border:1px solid var(--line);background:var(--panel-2);color:var(--text)}
@@ -572,6 +585,7 @@ function aturTahap(t, gulir) {
   aturKonf();
 }
 function selesaiPesan(info) {
+  if (srv.pesanan && !srv.pesanan.tagihan) hapusAktif(srv.pesanan.no);
   // kosongkan keranjang & pilihan pembayaran, kembali ke katalog (link tagihan: keranjang dibiarkan)
   if (!(srv.pesanan && srv.pesanan.tagihan)) { keranjang = {}; simpanKr(); }
   srv.pesanan = null; srv.kunci = '';
@@ -583,6 +597,25 @@ function selesaiPesan(info) {
   box.innerHTML = `<div class="ps-in"><div class="ps-ikon"><i data-ik="ok"></i></div><div style="flex:1">${info}<div class="ps-aksi" id="psAksi"></div></div></div>`;
   box.hidden = false;
   return box;
+}
+// Pesanan yang sedang menunggu pembayaran disimpan di perangkat, supaya halaman bayar (QRIS / rekening / waktu)
+// muncul lagi kalau browser memuat ulang halaman saat pembeli pindah ke aplikasi bank / e-wallet.
+const AKTIF_KEY = 'gatar-gear-pesanan-aktif-v1';
+function simpanAktif() { try { const p = srv.pesanan; if (p && !p.tagihan) localStorage.setItem(AKTIF_KEY, JSON.stringify({waktu: Date.now(), p: Object.assign({}, p, {dipulihkan: false})})); } catch {} }
+function hapusAktif(no) { try { const a = JSON.parse(localStorage.getItem(AKTIF_KEY)); if (a && (!no || (a.p && a.p.no === no))) localStorage.removeItem(AKTIF_KEY); } catch {} }
+function pulihkanPesanan() {
+  if (srv.pesanan || /^#tagihan=/.test(location.hash)) return;
+  let a = null; try { a = JSON.parse(localStorage.getItem(AKTIF_KEY)); } catch {}
+  if (!a || !a.p || !a.p.no || !a.p.rincian) return;
+  const p = a.p;
+  // terlalu lama: tidak dipulihkan (batas bayar lewat > 1 jam, atau pesanan > 24 jam)
+  if (Date.now() - a.waktu > 24 * 3600000 || (p.batas && Date.now() > p.batas + 3600000)) { hapusAktif(); return; }
+  srv.pesanan = Object.assign(p, {dipulihkan: true});
+  aturTahap('bayar');
+  renderBayar();
+  clearInterval(srv.timer); if (p.batas && sisaWaktu() > 0) srv.timer = setInterval(detakWaktu, 1000);
+  setTimeout(() => $('pesan').scrollIntoView({block: 'start'}), 80);
+  if (!p.rincian.perluCek && p.metodeKode !== 'tunai') periksaStatus(false); // sudah lunas? langsung tampil
 }
 function tutupSelesai() { $('psnSelesai').hidden = true; $('psnSelesai').innerHTML = ''; }
 function keKatalog() {
@@ -706,7 +739,9 @@ function catatPesananServer(no) {
 // Hanya muncul setelah checkout: di tahap bayar, lewat link #konfirmasi, atau bila perangkat ini
 // punya pesanan QRIS/transfer (24 jam terakhir) yang belum selesai. Katalog utama tetap bersih.
 function konfPerlu() {
-  if (tahapPesan === 'bayar' || location.hash === '#konfirmasi') return true;
+  // halaman bayar pesanan sendiri sudah punya kotak unggah bukti; link tagihan memakai form konfirmasi
+  if (location.hash === '#konfirmasi') return true; // dibuka lewat tautan "Konfirmasi pembayaran"
+  if (tahapPesan === 'bayar') return !!(srv.pesanan && srv.pesanan.tagihan);
   let l = null; try { l = JSON.parse(localStorage.getItem(LAST_KEY)); } catch {}
   return !!(l && l.no && !l.selesai && l.metode !== 'Tunai' && l.waktu && Date.now() - l.waktu < 24 * 3600000);
 }
@@ -717,6 +752,7 @@ function aturKonf() {
   if (lama && !sec.hidden) isiKonfirmasi();
 }
 function tandaiSelesai(no) {
+  hapusAktif(no);
   try { const l = JSON.parse(localStorage.getItem(LAST_KEY)); if (l && l.no === no && !l.selesai) { l.selesai = true; localStorage.setItem(LAST_KEY, JSON.stringify(l)); } } catch {}
 }
 window.addEventListener('hashchange', () => {
@@ -733,7 +769,11 @@ function isiKonfirmasi() {
   if (!f.nama.value) f.nama.value = l.nama || '';
   if (l.metode && l.metode !== 'Tunai' && l.metode !== 'Lainnya') f.metode.value = l.metode;
   if ((l.metode === 'QRIS' || l.pasti) && l.metode !== 'Tunai' && l.jumlah) f.jumlah.value = l.jumlah;
-  $('konfLast').textContent = l.pasti ? 'Pesanan terakhir kamu: ' + l.no + ' · total bayar ' + rp(l.jumlah) + '.'
+  // data pesanan sudah lengkap: cukup pilih foto bukti (isian lain disembunyikan, bisa dibuka "Ubah data")
+  const lengkap = l.pasti && f.no.value && f.wa.value.replace(/\D/g, '').length >= 9 && f.jumlah.value;
+  f.classList.toggle('ringkas', !!lengkap && !f.dataset.lengkap);
+  if (lengkap) $('konfRingkas').innerHTML = 'Pesanan <b>' + esc(f.no.value) + '</b> · <b>' + rp(Number(String(f.jumlah.value).replace(/\D/g, ''))) + '</b> · ' + esc(f.metode.options[f.metode.selectedIndex].text) + '<button type="button" data-konf-ubah>Ubah data</button>';
+  $('konfLast').textContent = lengkap ? '' : l.pasti ? 'Pesanan terakhir kamu: ' + l.no + ' · total bayar ' + rp(l.jumlah) + '.'
     : 'Pesanan terakhir kamu: ' + l.no + ' (estimasi ' + rp(l.jumlah) + '). Bayar sesuai total yang dikonfirmasi penjual.';
 }
 function kecilkanBukti(file) {
@@ -750,6 +790,24 @@ function kecilkanBukti(file) {
     im.src = url;
   });
 }
+async function kirimBukti(data, file) {
+  const url = await kecilkanBukti(file);
+  const r = await fetch(SERVER, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'},
+    body: JSON.stringify(Object.assign({action: 'bayar'}, data, {data: url.split(',')[1], mime: 'image/jpeg'}))});
+  const j = await r.json();
+  if (!j.ok) throw new Error(/Aksi tidak dikenal/.test(j.error || '') ? 'Fitur ini belum aktif di server toko. Kirim bukti lewat WhatsApp dulu ya.' : j.error);
+  return j;
+}
+function selesaiBukti(data, j) {
+  const nomor = data.no ? ' untuk pesanan <b>' + esc(data.no) + '</b>' : '';
+  tutupSelesai();
+  selesaiPesan(j.sudahLunas ? `<b>Pesanan ${esc(data.no)} sudah tercatat lunas — pembelian selesai!</b><p>Terima kasih sudah berbelanja di Gatar Gear.</p>`
+    : `<b>Bukti pembayaran terkirim — pembelian selesai!</b><p>Bukti ${esc(data.metode)} ${rp(data.jumlah)}${nomor} sudah kami terima dan akan dicek penjual. Kamu akan dikabari lewat WhatsApp. Terima kasih!</p>`);
+  $('psAksi').innerHTML = (data.no && !j.sudahLunas ? tombolWaBukti({no: data.no.toUpperCase(), total: data.jumlah, metode: data.metode, nama: data.nama}, '<i data-ik="chat"></i> Kabari penjual di WhatsApp', true) : '') + (data.no ? `<button type="button" data-cek-status="${esc(data.no)}" data-cek-wa="${esc(data.wa)}"><i data-ik="cari"></i> Cek status pembayaran</button>` : '') + '<button type="button" data-tutup-selesai>Lanjut belanja</button>';
+  $('psAksi').insertAdjacentHTML('afterend', '<div id="psStatus"></div>');
+  if (data.no && !j.sudahLunas) pantauStatus(data.no.toUpperCase(), data.wa, 'psStatus', true);
+  keKatalog();
+}
 function pasangKonfirmasi() {
   const sec = $('konfirmasi');
   if (!sec) return;
@@ -763,6 +821,7 @@ function pasangKonfirmasi() {
     pv.innerHTML = ''; if (!file) return;
     const im = new Image(); im.src = URL.createObjectURL(file); im.alt = 'Pratinjau bukti'; pv.appendChild(im);
   });
+  f.addEventListener('click', e => { if (e.target.closest('[data-konf-ubah]')) { f.dataset.lengkap = '1'; f.classList.remove('ringkas'); f.no.focus(); } });
   $('konfCek').addEventListener('click', () => {
     const no = f.no.value.trim().toUpperCase(), wa = f.wa.value.trim();
     if (!no || wa.replace(/\D/g, '').length < 9) { m.className = 'psn-msg err'; m.textContent = 'Isi no. pesanan / kode pembayaran dan nomor WhatsApp saat memesan.'; return; }
@@ -778,20 +837,9 @@ function pasangKonfirmasi() {
     if (!f.bukti.files[0]) { m.className = 'psn-msg err'; m.textContent = 'Lampirkan foto/screenshot bukti pembayaran.'; return; }
     btn.disabled = true; m.className = 'psn-msg'; m.textContent = 'Mengirim bukti pembayaran…';
     try {
-      const url = await kecilkanBukti(f.bukti.files[0]);
-      data.data = url.split(',')[1]; data.mime = 'image/jpeg';
-      const r = await fetch(SERVER, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(data)});
-      const j = await r.json();
-      if (!j.ok) throw new Error(/Aksi tidak dikenal/.test(j.error || '') ? 'Fitur ini belum aktif di server toko. Kirim bukti lewat WhatsApp dulu ya.' : j.error);
+      const j = await kirimBukti(data, f.bukti.files[0]);
       f.bukti.value = ''; $('konfPrev').innerHTML = ''; f.jumlah.value = ''; f.catatan.value = ''; m.textContent = '';
-      const nomor = data.no ? ' untuk pesanan <b>' + esc(data.no) + '</b>' : '';
-      tutupSelesai();
-      selesaiPesan(j.sudahLunas ? `<b>Pesanan ${esc(data.no)} sudah tercatat lunas — pembelian selesai!</b><p>Terima kasih sudah berbelanja di Gatar Gear.</p>`
-        : `<b>Bukti pembayaran terkirim — pembelian selesai!</b><p>Bukti ${esc(data.metode)} ${rp(data.jumlah)}${nomor} sudah kami terima dan akan dicek penjual. Kamu akan dikabari lewat WhatsApp. Terima kasih!</p>`);
-      $('psAksi').innerHTML = (data.no && !j.sudahLunas ? tombolWaBukti({no: data.no.toUpperCase(), total: data.jumlah, metode: data.metode, nama: data.nama}, '<i data-ik="chat"></i> Kabari penjual di WhatsApp', true) : '') + (data.no ? `<button type="button" data-cek-status="${esc(data.no)}" data-cek-wa="${esc(data.wa)}"><i data-ik="cari"></i> Cek status pembayaran</button>` : '') + '<button type="button" data-tutup-selesai>Lanjut belanja</button>';
-      $('psAksi').insertAdjacentHTML('afterend', '<div id="psStatus"></div>');
-      if (data.no && !j.sudahLunas) pantauStatus(data.no.toUpperCase(), data.wa, 'psStatus', true);
-      keKatalog();
+      selesaiBukti(data, j);
     } catch (err) {
       m.className = 'psn-msg err'; m.textContent = 'Gagal mengirim: ' + (err.message || err);
     } finally { btn.disabled = false; }
@@ -831,7 +879,7 @@ function htmlStatus(d) {
   if (d.status === 'Lunas' && d.refund > 0) return `<div class="st-box tunggu"><b><i data-ik="info"></i> Pesanan ${no}: ${d.refund >= d.total ? 'pembayaran dikembalikan' : 'sebagian pembayaran dikembalikan'}.</b><br>Penjual mencatat <b>refund ${rp(d.refund)}</b> dari pembayaran ${rp(d.total)}${d.refund >= d.total ? '' : '; sisa pesananmu tetap diproses'}. Penjual akan menghubungimu lewat WhatsApp untuk pengembalian dana. Mohon maaf atas ketidaknyamanannya.<div class="st-aksi"><button type="button" data-menu-utama><i data-ik="rumah"></i> Kembali ke menu utama</button></div></div>`;
   if (d.status === 'Lunas') return `<div class="st-box ok"><b><i data-ik="ok"></i> Pembayaran berhasil!</b><br>Pesanan ${no} sebesar ${rp(d.total)} sudah <b>LUNAS</b>. Terima kasih sudah berbelanja di Gatar Gear — pesananmu segera disiapkan.<div class="st-aksi"><button type="button" class="utama" data-menu-utama><i data-ik="rumah"></i> Lanjut ke menu utama</button></div></div>`;
   if (d.status === 'Menunggu verifikasi') return `<div class="st-box tunggu"><i data-ik="jam"></i> Bukti pembayaran pesanan ${no} sudah diterima dan <b>sedang dicek penjual</b>. ${info}${kecil}<div class="st-aksi">${ulang}${waDiSini() ? tombolWaBukti(d, '<i data-ik="chat"></i> Tanya penjual di WhatsApp', true) : ''}${keMenu}</div></div>`;
-  if (d.status === 'Belum bayar') return `<div class="st-box tunggu"><i data-ik="jam"></i> Pembayaran pesanan ${no} (${rp(d.total)}) <b>belum diterima</b>.${d.kadaluarsa ? ' Batas bayar ' + esc(jamTeks(d.kadaluarsa)) + '.' : ''} Sudah bayar? Kirim buktinya ke WhatsApp penjual atau unggah di <a href="#konfirmasi">Konfirmasi pembayaran</a> supaya cepat dicek.${info}${kecil}<div class="st-aksi">${d.metode !== 'Tunai' && waDiSini() ? tombolWaBukti(d) : ''}${ulang}${keMenu}</div></div>`;
+  if (d.status === 'Belum bayar') return `<div class="st-box tunggu"><i data-ik="jam"></i> Pembayaran pesanan ${no} (${rp(d.total)}) <b>belum diterima</b>.${d.kadaluarsa ? ' Batas bayar ' + esc(jamTeks(d.kadaluarsa)) + '.' : ''} Sudah bayar? Unggah buktinya di <a href="#konfirmasi">Konfirmasi pembayaran</a> atau kirim ke WhatsApp penjual supaya lebih cepat dicek (tidak wajib — penjual juga mengecek mutasi).${info}${kecil}<div class="st-aksi">${d.metode !== 'Tunai' && waDiSini() ? tombolWaBukti(d) : ''}${ulang}${keMenu}</div></div>`;
   if (d.status === 'Perlu dicek penjual') return `<div class="st-box tunggu"><i data-ik="paket"></i> Ongkir pesanan ${no} sedang dicek penjual. Tunggu kabar total lewat WhatsApp sebelum membayar.${kecil}<div class="st-aksi">${ulang}</div></div>`;
   const alasan = {Kedaluwarsa: 'melewati batas waktu bayar dan dibatalkan otomatis', Ditolak: 'ditolak penjual (pembayaran tidak sesuai)', Batal: 'dibatalkan'}[d.status] || ('berstatus ' + esc(d.status));
   return `<div class="st-box gagal"><b><i data-ik="gagal"></i> Pesanan ${esc(d.no)} ${alasan}.</b><br>Kalau kamu sudah terlanjur membayar, hubungi penjual lewat WhatsApp dengan menyebut kode pesanan ini.<div class="st-aksi"><button type="button" data-menu-utama><i data-ik="rumah"></i> Kembali ke menu utama</button></div></div>`;
@@ -922,6 +970,7 @@ async function muatOpsiServer() {
   $('vcBox').hidden = !srv.opsi.voucher;
   const h3 = $('kirimOpsi').closest('.psn-box').querySelector('h3'); if (h3 && h3.lastChild) h3.lastChild.textContent = 'Pengiriman & ongkir';
   runteksPromo();
+  setTimeout(pulihkanPesanan, 0);
   if (srv.opsi.grosir && typeof render === 'function' && typeof items !== 'undefined' && items.length) render(); else renderPesan();
 }
 function dataHitung() {
@@ -990,6 +1039,7 @@ async function buatPesananServer() {
     const p = await panggilServer(d);
     const k = KONTAK[$('psnKontak').value] || KONTAK[0];
     srv.pesanan = Object.assign(p, {metodeKode: pesan.bayar, nama: d.nama, wa: d.wa, alamat: d.alamat, lokasi: lokasiPembeli(), catatan: d.catatan, kontak: k, batas: p.kadaluarsa ? new Date(p.kadaluarsa).getTime() : 0});
+    srv.bukti = null; simpanAktif();
     try { localStorage.setItem(LAST_KEY, JSON.stringify({waktu: Date.now(), no: p.no, wa: d.wa, nama: d.nama, metode: METODE_SERVER[pesan.bayar], jumlah: p.total, pasti: !p.rincian.perluCek, kontak: k.no})); } catch {} aturKonf();
     isiKonfirmasi();
     m.textContent = '';
@@ -1051,6 +1101,33 @@ function teksPesananServer() {
          ...(p.metodeKode !== 'tunai' ? ['', 'Setelah membayar, foto/screenshot *bukti pembayaran* saya lampirkan di chat ini (kode pembayaran ' + p.no + ').'] : [])]),
   ].join('\n');
 }
+// Kotak unggah bukti di halaman bayar (file yang dipilih disimpan di srv.bukti, jadi tidak hilang saat halaman digambar ulang)
+function kotakBukti() {
+  const f = srv.bukti;
+  return `<div class="pb-bukti"><div class="jdl"><i data-ik="unggah"></i> <b>Sudah bayar? Unggah bukti pembayaran</b></div>
+    <div class="catatan" style="margin:0">Supaya lebih cepat dicek. <b>Tidak wajib</b> — kalau lupa atau screenshot hilang, penjual tetap mengecek mutasi dengan kode pembayaran.</div>
+    <label class="pb-pilih"><input type="file" accept="image/*" data-pb-file><span><i data-ik="unggah"></i> ${f ? 'Ganti foto' : 'Pilih foto / screenshot bukti'}</span></label>
+    <div class="pb-prev" id="pbPrev">${f ? '<img alt="Pratinjau bukti" src="' + esc(srv.buktiUrl) + '"><span>' + esc(f.name || 'bukti') + '</span>' : ''}</div>
+    <div class="pb-aksi"><button type="button" class="utama" data-pb-kirim${f ? '' : ' disabled'}><i data-ik="ok"></i> Kirim bukti pembayaran</button></div>
+    <div class="psn-msg" id="pbBuktiMsg" role="status"></div></div>`;
+}
+document.addEventListener('change', e => {
+  const i = e.target.closest('[data-pb-file]'); if (!i || !i.files[0]) return;
+  if (srv.buktiUrl) URL.revokeObjectURL(srv.buktiUrl);
+  srv.bukti = i.files[0]; srv.buktiUrl = URL.createObjectURL(srv.bukti);
+  renderBayar();
+});
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-pb-kirim]'); if (!b || !srv.pesanan || !srv.bukti) return;
+  const p = srv.pesanan, m = $('pbBuktiMsg');
+  const data = {no: p.no, wa: p.wa, nama: p.nama, metode: METODE_SERVER[p.metodeKode] || 'QRIS', jumlah: p.total, catatan: ''};
+  b.disabled = true; m.className = 'psn-msg'; m.textContent = 'Mengirim bukti pembayaran…';
+  try {
+    const j = await kirimBukti(data, srv.bukti);
+    srv.bukti = null; if (srv.buktiUrl) URL.revokeObjectURL(srv.buktiUrl); srv.buktiUrl = '';
+    selesaiBukti(data, j);
+  } catch (err) { const mm = $('pbBuktiMsg'); if (mm) { mm.className = 'psn-msg err'; mm.textContent = 'Gagal mengirim: ' + (err.message || err) + ' Coba lagi, atau kirim lewat WhatsApp.'; } const bb = document.querySelector('[data-pb-kirim]'); if (bb) bb.disabled = false; }
+});
 function renderBayar() {
   const box = $('psnBayar'), p = srv.pesanan;
   if (!box || !p) return;
@@ -1081,12 +1158,16 @@ function renderBayar() {
       <div class="catatan">${p.kodeUnik ? 'Transfer <b>persis</b> sampai 3 digit terakhir, dan ' : 'Transfer tepat sesuai total, lalu '}tulis <b>kode pembayaran</b> di berita/keterangan transfer.</div></div>`;
   }
   if (!h.perluCek && !habis) bayar += kotakKode(p);
-  const lunasTeks = h.perluCek || habis ? '' : p.metodeKode === 'tunai' ? 'Pesanan disiapkan setelah dikonfirmasi penjual.' : 'Sudah bayar? Kirim buktinya lewat tombol <b>WhatsApp</b> di bawah (lampirkan foto bukti di chat) atau unggah di <a href="#konfirmasi">Konfirmasi pembayaran</a>. Penjual menandai <b>Lunas</b> setelah dana masuk.';
-  box.innerHTML = `<div class="pb-kepala"><div><b>${h.perluCek ? 'Pesanan tercatat' : habis ? 'Waktu bayar habis' : 'Pesanan dibuat — selesaikan pembayaran'}</b><div class="pb-no">No. pesanan ${esc(p.no)}</div></div>
+  const unggah = !h.perluCek && !habis && p.metodeKode !== 'tunai';
+  const lunasTeks = h.perluCek || habis ? '' : p.metodeKode === 'tunai' ? 'Pesanan disiapkan setelah dikonfirmasi penjual.' : 'Bayar sesuai total di atas, lalu <b>unggah buktinya</b> di bawah supaya lebih cepat dicek. Penjual menandai <b>Lunas</b> setelah dana masuk.';
+  box.innerHTML = `${p.dipulihkan ? '<div class="pb-pulih"><i data-ik="info"></i> Pesananmu yang belum selesai dibuka kembali. Kalau sudah membayar, unggah buktinya di bawah.</div>' : ''}<div class="pb-kepala"><div><b>${h.perluCek ? 'Pesanan tercatat' : habis ? 'Waktu bayar habis' : 'Pesanan dibuat — selesaikan pembayaran'}</b><div class="pb-no">No. pesanan ${esc(p.no)}</div></div>
       ${p.batas && !h.perluCek ? `<div class="pb-waktu${habis ? ' habis' : ''}" id="pbWaktu">${habis ? 'Kedaluwarsa' : ''}</div>` : ''}</div>
     <div class="pb-isi"><div class="ringkas">${baris}</div><div>${bayar}</div></div>
     ${lunasTeks ? '<div class="catatan">' + lunasTeks + '</div>' : ''}
-    <div class="pb-aksi">${habis ? '<button type="button" class="utama" data-pesan-ulang>↻ Buat pesanan ulang</button>' : `<a class="utama" href="${esc(waUrl)}" target="_blank" rel="noopener" data-wa-pesanan><i data-ik="chat"></i> ${h.perluCek || p.metodeKode === 'tunai' ? 'Kirim pesanan' : 'Kirim pesanan &amp; bukti bayar'} ke WhatsApp ${esc(p.kontak.nama)}</a>`}
+    ${unggah ? kotakBukti() : ''}
+    <div class="pb-aksi">${habis ? '<button type="button" class="utama" data-pesan-ulang>↻ Buat pesanan ulang</button>' : unggah
+      ? `<a class="wa-lain" href="${esc(waUrl)}" target="_blank" rel="noopener" data-wa-pesanan><i data-ik="chat"></i> Atau kirim bukti lewat WhatsApp ${esc(p.kontak.nama)}</a>`
+      : `<a class="utama" href="${esc(waUrl)}" target="_blank" rel="noopener" data-wa-pesanan><i data-ik="chat"></i> Kirim pesanan ke WhatsApp ${esc(p.kontak.nama)}</a>`}
       ${!habis && !h.perluCek ? `<button type="button" data-cek-status="${esc(p.no)}" data-cek-wa="${esc(p.wa)}"><i data-ik="cari"></i> Cek status pembayaran</button>` : ''}
       ${!habis && !h.perluCek && p.metodeKode !== 'tunai' ? '<button type="button" data-tutup-pesanan><i data-ik="tas"></i> Lanjut belanja</button>' : ''}
       <button type="button" data-pesan-ulang>← Ubah pesanan</button></div>
@@ -1098,7 +1179,7 @@ function renderBayar() {
 }
 document.addEventListener('click', e => {
   if (e.target.closest('[data-unduh-qris-pesanan]') && qrisInfo && srv.pesanan) unduhQris(qrisInfo, srv.pesanan.total, srv.pesanan.no);
-  if (e.target.closest('[data-pesan-ulang]')) { srv.pesanan = null; srv.kunci = ''; aturTahap('checkout', true); renderPesan(); }
+  if (e.target.closest('[data-pesan-ulang]')) { if (srv.pesanan && !srv.pesanan.tagihan) hapusAktif(srv.pesanan.no); srv.pesanan = null; srv.kunci = ''; srv.bukti = null; aturTahap('checkout', true); renderPesan(); }
   const tutup = e.target.closest('[data-tutup-pesanan]');
   if ((e.target.closest('[data-wa-pesanan]') || tutup) && srv.pesanan) {
     const p = srv.pesanan, h = p.rincian, adaQr = p.metodeKode === 'qris' && qrisInfo && !h.perluCek && sisaWaktu() > 0;
@@ -1111,7 +1192,7 @@ document.addEventListener('click', e => {
     // biarkan tautan membuka WhatsApp, lalu tutup pesanan di halaman
     setTimeout(() => {
       selesaiPesan(h.perluCek ? `<b>Pesanan ${esc(p.no)} terkirim!</b><p>Ongkir pesanan ini perlu dicek penjual. Tunggu balasan <b>${esc(p.kontak.nama)}</b> di WhatsApp untuk ongkir &amp; total sebelum membayar.</p>`
-        : `<b>Pesanan ${esc(p.no)} ${tutup ? 'tercatat' : 'terkirim'} — total ${rp(p.total)}</b><p>${p.metodeKode === 'tunai' ? 'Bayar tunai saat mengambil barang di toko.' : 'Selesaikan pembayaran sebelum batas waktu (kode pembayaran <b>' + esc(p.no) + '</b>), lalu kirim buktinya lewat tombol <b>WhatsApp</b> di bawah atau unggah di <a href="#konfirmasi">Konfirmasi pembayaran</a>. Penjual menandai lunas setelah dana masuk.'}</p>`);
+        : `<b>Pesanan ${esc(p.no)} ${tutup ? 'tercatat' : 'terkirim'} — total ${rp(p.total)}</b><p>${p.metodeKode === 'tunai' ? 'Bayar tunai saat mengambil barang di toko.' : 'Selesaikan pembayaran sebelum batas waktu (kode pembayaran <b>' + esc(p.no) + '</b>), lalu unggah buktinya di <a href="#konfirmasi">Konfirmasi pembayaran</a> atau kirim lewat WhatsApp. Kalau lupa, tidak apa-apa — penjual tetap mengecek mutasi dengan kode pembayaran.'}</p>`);
       $('psAksi').innerHTML = `<a class="utama" href="${esc(waUrl)}" target="_blank" rel="noopener"><i data-ik="chat"></i> ${!h.perluCek && p.metodeKode !== 'tunai' ? 'WhatsApp penjual (kirim bukti bayar)' : 'Buka WhatsApp lagi'}</a>${qrisTerakhir ? `<button type="button" data-unduh-qris-terakhir><i data-ik="unduh"></i> Unduh QRIS ${rp(qrisTerakhir.nominal)}</button>` : ''}${!h.perluCek ? `<button type="button" data-cek-status="${esc(p.no)}" data-cek-wa="${esc(p.wa)}"><i data-ik="cari"></i> Cek status pembayaran</button>` : ''}<button type="button" data-tutup-selesai>Lanjut belanja</button>`;
       $('psAksi').insertAdjacentHTML('afterend', '<div id="psStatus"></div>');
       if (!h.perluCek && p.metodeKode !== 'tunai') pantauStatus(p.no, p.wa, 'psStatus', false);
