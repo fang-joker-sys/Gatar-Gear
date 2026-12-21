@@ -223,6 +223,46 @@ a.kpi-link:hover{border-color:var(--accent)}
 .btn-link:hover{background:var(--accent);color:#111}
 .edit-hint{background:var(--accent-soft);border:1px solid #fed7aa;border-radius:10px;padding:8px 12px;font-size:13px;color:#7c2d12;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .edit-hint .spacer{flex:1}
+/* Belanja barang */
+#viewBelanja main>.edit-hint{margin-bottom:12px}
+.blj-atas{display:grid;grid-template-columns:180px minmax(0,1fr);gap:10px;margin-bottom:12px}
+.blj-atas label,.blj-bawah label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.blj-kepala,.blj-it{display:grid;grid-template-columns:minmax(0,1fr) 80px 140px 120px 34px;gap:8px;align-items:center}
+.blj-kepala{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.3px;padding:0 0 6px;border-bottom:2px solid var(--accent)}
+.blj-kepala .num,.blj-it .blj-sub{text-align:right}
+.blj-it{padding:8px 0;border-bottom:1px solid var(--line)}
+.blj-it input{width:100%;min-width:0}
+.blj-it .blj-q,.blj-it .blj-h{text-align:right;font-variant-numeric:tabular-nums}
+.blj-it .blj-sub{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.blj-it .blj-x{padding:4px 0;width:34px}
+.blj-info{grid-column:1/-1;font-size:12.5px;color:var(--muted);margin-top:-2px}
+.blj-info b{color:var(--ink)}
+.blj-info .naik{color:#15803d;font-weight:600}
+.blj-baru{grid-column:1/-1;display:grid;grid-template-columns:140px 1fr 1fr 110px;gap:8px;background:var(--accent-soft);border:1px dashed #fdba74;border-radius:10px;padding:8px}
+.blj-baru .judul{grid-column:1/-1;font-size:12.5px;font-weight:700;color:#9a3412}
+.blj-baru label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#7c2d12}
+.blj-tambah{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.blj-bawah{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 16px;align-items:end;border-top:1px dashed #d9d9de;padding-top:12px}
+.blj-bawah .cek{flex-direction:row;align-items:center;gap:6px;color:var(--ink)}
+.blj-total{font-size:15px;text-align:right}.blj-total b{font-size:22px;margin-left:6px;font-variant-numeric:tabular-nums}
+.blj-aksi{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end}
+.blj-kosong{padding:14px;text-align:center;color:var(--muted);font-size:14px;border-bottom:1px solid var(--line)}
+.blj-perlu td .sub{display:block}
+.blj-rw{border:1px solid #e4e4e7;border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.blj-rw.batal{opacity:.6}
+.blj-rw .atas{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.blj-rw .atas b{font-size:15px}.blj-rw .atas .spacer{flex:1}.blj-rw .atas .jml{font-weight:800;font-variant-numeric:tabular-nums}
+.blj-rw details{margin-top:4px;font-size:13px;color:#3f3f46}
+.blj-rw ul{margin:6px 0 0;padding-left:18px}
+@media (max-width:640px){
+  .blj-atas{grid-template-columns:1fr}
+  .blj-kepala{display:none}
+  .blj-it{grid-template-columns:70px minmax(0,1fr) auto 34px}
+  .blj-it .blj-nama{grid-column:1/-1}
+  .blj-it .blj-sub{font-size:13px}
+  .blj-baru{grid-template-columns:1fr 1fr}
+  .blj-bawah{grid-template-columns:1fr}
+}
 details.tambah{border-top:1px dashed #d9d9de;padding-top:10px}
 .filters .spacer{flex:1}
 tbody.grp-head td{padding:0;border-bottom:1px solid var(--line);background:#fafafa}
@@ -549,6 +589,7 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
     <details class="nav-grup" data-grup="barang">
       <summary>Barang &amp; stok <span class="grup-titik" hidden></span></summary>
       <a href="#barang">List Barang &amp; Stok</a>
+      <a href="#belanja">Belanja barang</a>
       <a href="#foto">Foto barang</a>
       <a href="#request" id="navRequest">Request barang <span class="nav-badge" id="reqBadge" hidden></span></a>
     </details>
@@ -881,6 +922,44 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
   </section>
 </main>
 </div>
+<div id="viewBelanja" hidden>
+<div class="hero"><div class="in">
+  <h1>Belanja barang</h1>
+  <p>Catat belanja / restock dalam satu nota. Saat disimpan: <b>stok bertambah</b>, <b>harga beli diperbarui</b> di "Gatar Gear - Product", dan totalnya otomatis tercatat sebagai <b>Pengeluaran</b>. Riwayat nota tersimpan di tab "Belanja Barang" spreadsheet server.</p>
+</div></div>
+<main>
+  <div id="bljHint" class="edit-hint" hidden></div>
+  <section class="block card" id="bljNotaSec">
+    <div class="head"><h2>Nota belanja</h2><span class="spacer"></span><span class="sub" id="bljDraftInfo"></span></div>
+    <div class="blj-atas">
+      <label>Tanggal<input type="date" id="bljTanggal"></label>
+      <label>Beli di (toko / sales)<input id="bljSupplier" list="bljSupplierList" maxlength="60" placeholder="mis. Toko Sinar Motor" autocomplete="off"></label>
+    </div>
+    <datalist id="bljSupplierList"></datalist><datalist id="bljBarangList"></datalist>
+    <div class="blj-kepala" aria-hidden="true"><span>Barang</span><span>Jumlah</span><span>Harga beli / pcs</span><span class="num">Subtotal</span><span></span></div>
+    <div id="bljNota" class="blj-nota"></div>
+    <div class="blj-tambah"><button type="button" class="ghost small" id="bljTambah">+ Tambah barang</button><span class="sub">Ketik nama atau ID. Barang yang belum ada di list akan ditambahkan sebagai <b>barang baru</b>.</span></div>
+    <div class="blj-bawah">
+      <label class="lebar">Catatan (opsional)<input id="bljCatatan" maxlength="300" placeholder="mis. nota no. 123, lunas tunai"></label>
+      <label class="cek"><input type="checkbox" id="bljUbahBeli" checked> Perbarui harga beli di list barang</label>
+      <div class="blj-total">Total <b id="bljTotal">Rp 0</b></div>
+      <div class="blj-aksi"><button type="button" class="ghost" id="bljKosongkan">Kosongkan</button><button type="button" id="bljSimpan">Simpan nota belanja</button></div>
+    </div>
+    <div id="bljMsg" class="msg" role="status"></div>
+  </section>
+  <section class="block card" id="bljPerluSec">
+    <div class="head"><h2>Perlu dibeli</h2><span class="sub" id="bljPerluInfo"></span><span class="spacer"></span>
+      <button type="button" class="ghost small" id="bljSalin">Salin daftar belanja</button>
+      <button type="button" class="ghost small" id="bljSemua">+ Semua ke nota</button></div>
+    <p class="sub" style="margin:0 0 8px">Barang dengan stok 0 atau status "Perlu pembelian ulang" di List Barang.</p>
+    <div id="bljPerlu"></div>
+  </section>
+  <section class="block card" id="bljRiwayatSec">
+    <div class="head"><h2>Riwayat belanja</h2><span class="sub" id="bljRiwayatInfo"></span><span class="spacer"></span><button type="button" class="ghost small" id="bljMuat">Muat ulang</button></div>
+    <div id="bljRiwayat"></div>
+  </section>
+</main>
+</div>
 <div id="viewAset" hidden>
 <div class="hero"><div class="in">
   <h1>QRIS &amp; foto toko</h1>
@@ -1020,11 +1099,11 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
 <footer>Gatar Gear · List item barang toko</footer>
 
 <script src="vendor/qrcode.min.js"></script>
-<script src="ikon.js?v=20261220k"></script>
-<script src="lokasi.js?v=20261220k"></script>
-<script src="mirip.js?v=20261220k"></script>
-<script src="keatas.js?v=20261220k"></script>
-<script src="pembukuan.js?v=20261220k" defer></script>
+<script src="ikon.js?v=20261220l"></script>
+<script src="lokasi.js?v=20261220l"></script>
+<script src="mirip.js?v=20261220l"></script>
+<script src="keatas.js?v=20261220l"></script>
+<script src="pembukuan.js?v=20261220l" defer></script>
 <script>
 const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1424,6 +1503,7 @@ async function loadSheets(manual) {
   if ($('sheetList').contains(document.activeElement) || $('barangDlg').open) pendingRender = true;
   else renderSheet();
   if (!$('viewFoto').hidden) renderFoto();
+  if (!$('viewBelanja').hidden) bljSheetBaru();
   if (reloadAfter) { reloadAfter = false; loadSheets(); }
 }
 
@@ -1845,7 +1925,10 @@ function route() {
   $('viewOngkir').hidden = !ongkir;
   $('viewVoucher').hidden = !voucher;
   $('viewBuku').hidden = !buku;
-  $('viewDashboard').hidden = barang || foto || lokasi || request || aset || online || ongkir || voucher || buku;
+  const belanja = location.hash === '#belanja';
+  $('viewBelanja').hidden = !belanja;
+  $('viewDashboard').hidden = barang || foto || lokasi || request || aset || online || ongkir || voucher || buku || belanja;
+  if (belanja) { navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#belanja')); window.scrollTo(0, 0); renderBelanja(); muatBelanja(); }
   if (buku) {
     navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#buku'));
     window.scrollTo(0, 0);
@@ -1884,9 +1967,8 @@ function route() {
   document.body.classList.toggle('on-barang', barang);
   clearInterval(sheetTimer); sheetTimer = null;
   if (foto) renderFoto();
-  if (barang || foto) {
-    navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === location.hash));
-    window.scrollTo(0, 0);
+  if (barang || foto || belanja) {
+    if (!belanja) { navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === location.hash)); window.scrollTo(0, 0); }
     loadSheets();
     sheetTimer = setInterval(() => { if (!document.hidden) loadSheets(); }, REFRESH_MS);
   } else if (location.hash) {
@@ -1969,6 +2051,7 @@ async function init() {
     muatRequest(); muatOnline();
     sambungKatalog(cfg);
     if (location.hash === '#aset') renderAset(); if (location.hash === '#ongkir') { ongCfg = null; muatOngkir(); } if (location.hash === '#voucher') muatVoucher();
+    if (location.hash === '#belanja') { bljData = null; renderBelanja(); muatBelanja(); }
     loadSheets();
     return;
   }
@@ -3007,6 +3090,214 @@ $('installNow').addEventListener('click', async () => {
 
 render();
 init();
+
+// ===== Belanja barang (restock) =====
+// var: route() bisa memanggil sebelum baris ini dijalankan
+var bljData = null, bljMemuat = false, bljGagal = '', bljNota = null, bljPetaLabel = null, bljSemuaPerlu = false;
+var BLJ_DRAFT = 'gatar-gear-belanja-draft-v1';
+function bljBarang() { return SHEETS.flatMap(sh => (sheetData[sh.key] || []).filter(r => String(r.nama || '').trim())); }
+function bljLabel(r, dup) { return (r.id ? r.id + ' · ' : '') + r.nama + (dup ? ' (' + ((SHEETS.find(x => x.key === r.sheet) || {}).label || r.sheet) + ')' : ''); }
+function bljPeta() {
+  // label -> key barang, untuk pilihan di kolom Barang
+  const semua = bljBarang(), hit = {};
+  semua.forEach(r => { const l = bljLabel(r); hit[l] = (hit[l] || 0) + 1; });
+  const peta = new Map();
+  semua.forEach(r => { const l = bljLabel(r, hit[bljLabel(r)] > 1); peta.set(l.toLowerCase(), {key: keyOf(r), label: l}); });
+  bljPetaLabel = peta;
+  $('bljBarangList').innerHTML = [...peta.values()].map(x => `<option value="${esc(x.label)}">`).join('');
+  return peta;
+}
+function bljCari(teksLabel) {
+  const t = String(teksLabel || '').trim().toLowerCase(); if (!t) return null;
+  const peta = bljPetaLabel || bljPeta();
+  if (peta.has(t)) return findRow(peta.get(t).key);
+  // ketik ID persis atau nama persis
+  const semua = bljBarang();
+  const c = semua.filter(r => (r.id && r.id.toLowerCase() === t) || r.nama.toLowerCase() === t);
+  return c.length === 1 ? c[0] : null;
+}
+function bljMuatDraft() {
+  if (bljNota) return;
+  try { const d = JSON.parse(localStorage.getItem(BLJ_DRAFT)); if (d && Array.isArray(d.items)) { bljNota = d.items; $('bljSupplier').value = d.supplier || ''; $('bljCatatan').value = d.catatan || ''; if (d.tanggal) $('bljTanggal').value = d.tanggal; } } catch {}
+  if (!bljNota) bljNota = [];
+  if (!$('bljTanggal').value) $('bljTanggal').value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+function bljSimpanDraft() {
+  try {
+    if (!bljNota.length && !$('bljSupplier').value && !$('bljCatatan').value) localStorage.removeItem(BLJ_DRAFT);
+    else localStorage.setItem(BLJ_DRAFT, JSON.stringify({items: bljNota, supplier: $('bljSupplier').value, catatan: $('bljCatatan').value, tanggal: $('bljTanggal').value}));
+  } catch {}
+  $('bljDraftInfo').textContent = bljNota.length ? 'Draf tersimpan di perangkat ini' : '';
+}
+function bljBaris(x) {
+  const r = x.key ? findRow(x.key) : null, q = Number(x.q) || 0, h = x.harga === '' || x.harga == null ? '' : Number(x.harga);
+  const sub = q && h !== '' ? q * h : 0;
+  let info = '';
+  if (r) {
+    const st = r.stok === '' || r.stok == null ? null : Number(r.stok);
+    info = `<div class="blj-info">${esc(r.jenis || '-')} · stok <b>${st == null ? 'kosong' : st}</b>${q ? ` → <span class="naik">${(st || 0) + q}</span>` : ''} · harga beli sekarang <b>${r.beli === '' || r.beli == null ? '-' : rp(r.beli)}</b>${h !== '' && r.beli !== '' && r.beli != null && Number(r.beli) !== h ? ` → <span class="naik">${rp(h)}</span>` : ''}</div>`;
+  } else if (String(x.nama || '').trim()) {
+    const b = x.baru || {};
+    info = `<div class="blj-baru"><div class="judul">Barang baru — belum ada di list barang, akan ditambahkan:</div>
+      <label>Sheet<select data-f="sheet">${SHEETS.map(sh => `<option value="${sh.key}"${(b.sheet || 'sparepart') === sh.key ? ' selected' : ''}>${esc(sh.label)}</option>`).join('')}</select></label>
+      <label>Jenis / kelompok<input data-f="jenis" list="jenisList" value="${esc(b.jenis || '')}" maxlength="40" placeholder="mis. Oli"></label>
+      <label>Harga jual (Rp)<input data-f="jual" inputmode="numeric" value="${esc(ribuan(b.jual))}" placeholder="boleh kosong"></label>
+      <label>ID item<input data-f="id" value="${esc(b.id || '')}" maxlength="20" placeholder="opsional"></label></div>`;
+  }
+  return `<div class="blj-it" data-u="${esc(x.u)}">
+    <input class="blj-nama" list="bljBarangList" value="${esc(x.nama || '')}" placeholder="Cari / ketik nama barang" autocomplete="off" aria-label="Barang">
+    <input class="blj-q" inputmode="numeric" value="${esc(x.q ?? '')}" placeholder="Qty" aria-label="Jumlah">
+    <input class="blj-h" inputmode="numeric" value="${esc(ribuan(h))}" placeholder="Harga / pcs" aria-label="Harga beli per pcs">
+    <span class="blj-sub">${sub ? rp(sub) : '-'}</span>
+    <button type="button" class="ghost small blj-x" data-blj-hapus title="Hapus baris" aria-label="Hapus baris">×</button>
+    ${info}</div>`;
+}
+function bljTotal() {
+  const t = bljNota.reduce((a, x) => a + (Number(x.q) || 0) * (Number(x.harga) || 0), 0);
+  $('bljTotal').textContent = rp(t);
+  return t;
+}
+function bljRenderNota() {
+  bljMuatDraft();
+  $('bljNota').innerHTML = bljNota.length ? bljNota.map(bljBaris).join('') : '<div class="blj-kosong">Nota masih kosong. Tekan <b>+ Tambah barang</b> atau pilih dari daftar <b>Perlu dibeli</b> di bawah.</div>';
+  bljTotal(); bljSimpanDraft();
+}
+function bljTambah(r) {
+  bljMuatDraft();
+  if (r && bljNota.some(x => x.key === keyOf(r))) { $('bljMsg').textContent = '"' + r.nama + '" sudah ada di nota.'; $('bljMsg').className = 'msg'; return false; }
+  bljNota.push(r ? {u: uid(), key: keyOf(r), nama: bljLabel(r), q: 1, harga: r.beli === '' || r.beli == null ? '' : Number(r.beli)} : {u: uid(), key: '', nama: '', q: 1, harga: ''});
+  return true;
+}
+function bljRenderPerlu() {
+  const semua = bljBarang(), perlu = semua.filter(perluBeli);
+  $('bljPerluInfo').textContent = semua.length ? perlu.length + ' barang' : '';
+  if (!semua.length) { $('bljPerlu').innerHTML = '<div class="empty">Memuat list barang…</div>'; return; }
+  if (!perlu.length) { $('bljPerlu').innerHTML = '<div class="empty">Tidak ada barang yang perlu dibeli. Stok aman 👍</div>'; return; }
+  const ada = new Set((bljNota || []).map(x => x.key));
+  const tampil = bljSemuaPerlu ? perlu : perlu.slice(0, 30);
+  $('bljPerlu').innerHTML = `<div class="tablewrap"><table class="blj-perlu"><thead><tr><th>Barang</th><th class="num">Stok</th><th class="num">Harga beli</th><th></th></tr></thead><tbody>${tampil.map(r => `<tr>
+    <td>${esc(r.nama)}<span class="sub">${esc([r.id, r.jenis].filter(Boolean).join(' · '))}</span></td>
+    <td class="num">${r.stok === '' || r.stok == null ? '-' : esc(r.stok)}</td><td class="num">${r.beli === '' || r.beli == null ? '-' : rp(r.beli)}</td>
+    <td class="actions">${ada.has(keyOf(r)) ? '<span class="sub">di nota ✓</span>' : `<button type="button" class="ghost small" data-blj-ambil="${esc(keyOf(r))}">+ Nota</button>`}</td></tr>`).join('')}</tbody></table></div>`
+    + (perlu.length > tampil.length ? `<div style="margin-top:8px"><button type="button" class="ghost small" id="bljLihatSemua">Tampilkan semua (${perlu.length})</button></div>` : '');
+}
+function bljRenderRiwayat() {
+  const bisa = bisaEdit();
+  if (!bljData) { $('bljRiwayat').innerHTML = bisa ? (bljGagal ? `<div class="empty">Gagal memuat riwayat: ${esc(bljGagal)}</div>` : '<div class="empty">Memuat riwayat…</div>') : ''; $('bljRiwayatInfo').textContent = ''; return; }
+  const aktif = bljData.filter(o => o.status !== 'Dibatalkan');
+  $('bljRiwayatInfo').textContent = bljData.length ? aktif.length + ' nota · total ' + rp(sum(aktif.map(o => o.total))) : '';
+  $('bljSupplierList').innerHTML = [...new Set(bljData.map(o => o.supplier).filter(Boolean))].map(v => `<option value="${esc(v)}">`).join('');
+  $('bljRiwayat').innerHTML = !bljData.length ? '<div class="empty">Belum ada nota belanja.</div>' : bljData.slice(0, 60).map(o => `<div class="blj-rw${o.status === 'Dibatalkan' ? ' batal' : ''}">
+    <div class="atas"><b>${esc(o.tanggal)}</b>${o.supplier ? `<span>${esc(o.supplier)}</span>` : ''}<span class="tag${o.status === 'Dibatalkan' ? ' bad' : ' ok'}">${esc(o.status || 'Tercatat')}</span><span class="spacer"></span><span class="jml">${rp(o.total)}</span></div>
+    <details><summary>${o.barang.length} barang${o.catatan ? ' · ' + esc(o.catatan) : ''}</summary><ul>${o.barang.map(b => `<li>${esc(b.nama)} × ${esc(b.q)} @ ${rp(b.harga)} = <b>${rp(b.q * b.harga)}</b>${b.baru ? ' <span class="tag">baru</span>' : ''}</li>`).join('')}</ul>
+    ${o.status !== 'Dibatalkan' ? `<div style="margin-top:8px"><button type="button" class="ghost small" data-blj-batal="${esc(o.id)}">Batalkan nota</button></div>` : ''}</details></div>`).join('');
+}
+function renderBelanja() {
+  const bisa = bisaEdit();
+  $('bljHint').hidden = bisa;
+  $('bljHint').innerHTML = 'Belanja barang tersimpan lewat <b>Server sinkron</b> (stok, harga beli & pengeluaran ikut diperbarui). Hubungkan server dulu.<span class="spacer"></span><button type="button" class="small" data-open-server>Hubungkan server</button>';
+  $('bljSimpan').disabled = !bisa;
+  bljPeta(); bljRenderNota(); bljRenderPerlu(); bljRenderRiwayat();
+}
+// List barang dimuat ulang (tiap 30 detik): perbarui pilihan & daftar perlu dibeli, jangan ganggu yang sedang diketik
+function bljSheetBaru() {
+  bljPeta(); bljRenderPerlu();
+  if (!$('bljNota').contains(document.activeElement)) bljRenderNota();
+}
+async function muatBelanja() {
+  if (!bisaEdit() || bljMemuat) { bljRenderRiwayat(); return; }
+  bljMemuat = true;
+  try { const j = await db.call({action: 'belanja-list'}); bljData = j.data || []; bljGagal = ''; }
+  catch (e) { bljGagal = e.message || String(e); }
+  bljMemuat = false; bljRenderRiwayat();
+}
+$('bljTambah').addEventListener('click', () => { bljTambah(null); bljRenderNota(); const ins = $('bljNota').querySelectorAll('.blj-nama'); ins[ins.length - 1]?.focus(); });
+$('bljNota').addEventListener('input', e => {
+  const el = e.target, it = el.closest('.blj-it'); if (!it) return;
+  const x = bljNota.find(y => y.u === it.dataset.u); if (!x) return;
+  if (el.classList.contains('blj-q')) { el.value = el.value.replace(/[^\d]/g, ''); x.q = el.value === '' ? '' : Number(el.value); }
+  else if (el.classList.contains('blj-h')) { const v = angka(el.value); x.harga = v; }
+  else if (el.classList.contains('blj-nama')) { x.nama = el.value; const r = bljCari(el.value); if (r && keyOf(r) !== x.key) { bljPilih(x, r); return; } }
+  else if (el.dataset.f) { x.baru = x.baru || {}; x.baru[el.dataset.f] = el.dataset.f === 'jual' ? angka(el.value) : el.value; }
+  const q = Number(x.q) || 0, h = Number(x.harga) || 0;
+  it.querySelector('.blj-sub').textContent = q && x.harga !== '' ? rp(q * h) : '-';
+  bljTotal(); bljSimpanDraft();
+});
+function bljPilih(x, r) {
+  if (bljNota.some(y => y !== x && y.key === keyOf(r))) { $('bljMsg').textContent = '"' + r.nama + '" sudah ada di nota — ubah jumlahnya di baris itu.'; $('bljMsg').className = 'msg err'; return; }
+  x.key = keyOf(r); x.nama = bljLabel(r); x.baru = null;
+  if (x.harga === '' || x.harga == null) x.harga = r.beli === '' || r.beli == null ? '' : Number(r.beli);
+  bljRenderNota(); bljRenderPerlu();
+  const it = $('bljNota').querySelector(`[data-u="${CSS.escape(x.u)}"] .blj-q`); if (it) { it.focus(); it.select(); }
+}
+$('bljNota').addEventListener('change', e => {
+  const el = e.target, it = el.closest('.blj-it'); if (!it || !el.classList.contains('blj-nama')) return;
+  const x = bljNota.find(y => y.u === it.dataset.u); if (!x) return;
+  const r = bljCari(el.value);
+  if (r) { if (keyOf(r) !== x.key) bljPilih(x, r); return; }
+  if (x.key) { x.key = ''; }
+  x.nama = el.value.trim(); bljRenderNota(); bljRenderPerlu();
+});
+$('bljNota').addEventListener('focusout', e => { if (e.target.classList.contains('blj-h')) e.target.value = ribuan(angka(e.target.value)); });
+$('bljNota').addEventListener('click', e => {
+  const b = e.target.closest('[data-blj-hapus]'); if (!b) return;
+  const u = b.closest('.blj-it').dataset.u; bljNota = bljNota.filter(x => x.u !== u); bljRenderNota(); bljRenderPerlu();
+});
+['bljSupplier', 'bljCatatan', 'bljTanggal'].forEach(id => $(id).addEventListener('input', bljSimpanDraft));
+$('bljPerlu').addEventListener('click', e => {
+  if (e.target.id === 'bljLihatSemua') { bljSemuaPerlu = true; bljRenderPerlu(); return; }
+  const b = e.target.closest('[data-blj-ambil]'); if (!b) return;
+  const r = findRow(b.dataset.bljAmbil); if (r && bljTambah(r)) { bljRenderNota(); bljRenderPerlu(); $('bljMsg').textContent = '"' + r.nama + '" ditambahkan ke nota.'; $('bljMsg').className = 'msg'; }
+});
+$('bljSemua').addEventListener('click', () => {
+  let n = 0; bljBarang().filter(perluBeli).forEach(r => { if (!(bljNota || []).some(x => x.key === keyOf(r))) { bljTambah(r); n++; } });
+  bljRenderNota(); bljRenderPerlu(); $('bljMsg').textContent = n ? n + ' barang ditambahkan ke nota. Sesuaikan jumlah & harganya.' : 'Semua barang perlu dibeli sudah ada di nota.'; $('bljMsg').className = 'msg';
+  $('bljNotaSec').scrollIntoView({behavior: 'smooth', block: 'start'});
+});
+$('bljSalin').addEventListener('click', () => {
+  const perlu = bljBarang().filter(perluBeli);
+  if (!perlu.length) return;
+  const t = 'Daftar belanja Gatar Gear (' + new Date().toLocaleDateString('id-ID', {day: 'numeric', month: 'long', year: 'numeric'}) + '):\n' + perlu.map((r, i) => (i + 1) + '. ' + r.nama + (r.stok === '' || r.stok == null ? '' : ' (stok ' + r.stok + ')')).join('\n');
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { $('bljSalin').textContent = 'Tersalin ✓'; setTimeout(() => { $('bljSalin').textContent = 'Salin daftar belanja'; }, 1500); }, () => prompt('Salin daftar ini:', t));
+});
+$('bljKosongkan').addEventListener('click', () => {
+  if (bljNota.length && !confirm('Kosongkan nota belanja ini?')) return;
+  bljNota = []; $('bljCatatan').value = ''; bljRenderNota(); bljRenderPerlu(); $('bljMsg').textContent = '';
+});
+$('bljMuat').addEventListener('click', () => muatBelanja());
+$('bljSimpan').addEventListener('click', async () => {
+  const m = $('bljMsg'), salah = t => { m.textContent = t; m.className = 'msg err'; };
+  const isi = bljNota.filter(x => String(x.nama || '').trim() || x.key);
+  if (!isi.length) return salah('Nota masih kosong.');
+  const items = [];
+  for (const x of isi) {
+    const q = Number(x.q), h = x.harga === '' || x.harga == null ? NaN : Number(x.harga);
+    const r = x.key ? findRow(x.key) : null, nama = r ? r.nama : String(x.nama).trim();
+    if (!(q >= 1)) return salah('Isi jumlah untuk "' + nama + '".');
+    if (!(h >= 0)) return salah('Isi harga beli untuk "' + nama + '".');
+    if (r) items.push({sheet: r.sheet, row: r.row, id: r.id || '', nama: r.nama, q, harga: h});
+    else { const b = x.baru || {}; items.push({baru: true, sheet: b.sheet || 'sparepart', nama, id: String(b.id || '').toUpperCase().replace(/\s+/g, ''), jenis: String(b.jenis || '').trim(), jual: b.jual ?? '', q, harga: h}); }
+  }
+  const total = items.reduce((a, x) => a + x.q * x.harga, 0), baru = items.filter(x => x.baru).length;
+  if (!confirm(`Simpan nota belanja ${rp(total)} (${items.length} barang${baru ? ', ' + baru + ' barang baru' : ''})?\n\n• Stok barang bertambah\n${$('bljUbahBeli').checked ? '• Harga beli diperbarui\n' : ''}• Tercatat sebagai Pengeluaran tanggal ${$('bljTanggal').value}`)) return;
+  $('bljSimpan').disabled = true; m.textContent = 'Menyimpan nota belanja…'; m.className = 'msg';
+  try {
+    const j = await db.call({action: 'belanja-simpan', data: {tanggal: $('bljTanggal').value, supplier: $('bljSupplier').value.trim(), catatan: $('bljCatatan').value.trim(), ubahBeli: $('bljUbahBeli').checked, items}});
+    bljData = j.data || bljData;
+    bljNota = []; $('bljCatatan').value = ''; bljSimpanDraft();
+    m.textContent = `Nota tersimpan ✓ Stok ${items.length} barang bertambah dan pengeluaran ${rp(total)} tercatat di Keuangan.`; m.className = 'msg';
+    await loadSheets(); bljRenderNota(); bljRenderPerlu(); bljRenderRiwayat();
+    if (typeof db.tarik === 'function') db.tarik().catch(() => {});
+  } catch (e) { salah('Gagal menyimpan: ' + (e.message || e)); }
+  $('bljSimpan').disabled = !bisaEdit();
+});
+$('bljRiwayat').addEventListener('click', async e => {
+  const b = e.target.closest('[data-blj-batal]'); if (!b) return;
+  if (!confirm('Batalkan nota belanja ini?\n\n• Stok barang di nota dikurangi lagi\n• Pengeluaran nota ini dihapus dari Keuangan\n• Harga beli TIDAK dikembalikan')) return;
+  b.disabled = true;
+  try { const j = await db.call({action: 'belanja-batal', id: b.dataset.bljBatal}); bljData = j.data; $('bljMsg').textContent = 'Nota dibatalkan.'; $('bljMsg').className = 'msg'; await loadSheets(); bljRenderRiwayat(); if (typeof db.tarik === 'function') db.tarik().catch(() => {}); }
+  catch (err) { b.disabled = false; alert('Gagal membatalkan: ' + (err.message || err)); }
+});
 </script>
 <script>
 // Banner hidup 10 detik: saat halaman awal dibuka dan setiap logo ditekan.

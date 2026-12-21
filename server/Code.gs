@@ -100,6 +100,7 @@ function tangani(req) {
     if (aksi === 'bayar-bukti') return keluar({ok: true, data: ambilBukti(req.id)});
     if (aksi === 'ongkir-baca') return keluar({ok: true, data: bacaOngkir()});
     if (aksi === 'voucher-baca') return keluar({ok: true, data: dataVoucherAdmin()});
+    if (aksi === 'belanja-list') return keluar({ok: true, data: bacaBelanja()});
 
     const lock = LockService.getScriptLock();
     lock.waitLock(20000);
@@ -111,6 +112,8 @@ function tangani(req) {
       else if (aksi === 'barang-tambah') { return keluar({ok: true, row: tambahBarang(req.sheet, req.data)}); }
       else if (aksi === 'jenis-ganti') { const n = gantiJenis(req.sheets, req.lama, req.baru); naikkanVersi(); return keluar({ok: true, jumlah: n}); }
       else if (aksi === 'barang-pindah') { pindahBarang(req.sheet, req.row, req.nama, req.ke, req.namaKe, req.arah); return keluar({ok: true}); }
+      else if (aksi === 'belanja-simpan') { const r = simpanBelanja(req.data || {}); naikkanVersi(); return keluar({ok: true, hasil: r, data: bacaBelanja(), versi: versi()}); }
+      else if (aksi === 'belanja-batal') { batalBelanja(req.id); naikkanVersi(); return keluar({ok: true, data: bacaBelanja(), versi: versi()}); }
       else if (aksi === 'barang-hapus') { hapusBarang(req.sheet, req.row, req.nama); return keluar({ok: true}); }
       else if (aksi === 'barang-foto') { const url = simpanFoto(req.sheet, req.row, req.nama, req.data, req.mime); naikkanVersi(); return keluar({ok: true, url: url}); }
       else if (aksi === 'bayar-ubah') { ubahBayar(req.id, req.data || {}); naikkanVersi(); return keluar({ok: true, data: bacaBayar()}); }
@@ -1233,6 +1236,122 @@ function sinkronStok(o, baruLunas) {
     });
     o.stok_dipotong = '';
   }
+  try { CacheService.getScriptCache().remove('katalog-hitung'); } catch (e) {}
+}
+// ===== Belanja barang (restock) =====
+// Satu nota belanja: stok barang bertambah, harga beli diperbarui, dicatat sebagai Pengeluaran
+// (tab Transaksi) dan riwayatnya disimpan di tab "Belanja Barang" spreadsheet server.
+const KOLOM_BELANJA = ['id', 'waktu', 'tanggal', 'supplier', 'catatan', 'barang', 'total', 'trx', 'status'];
+function sheetBelanja() {
+  const ss = ssServer();
+  let sh = ss.getSheetByName('Belanja Barang');
+  if (!sh) {
+    sh = ss.insertSheet('Belanja Barang');
+    sh.getRange(1, 1, 1, KOLOM_BELANJA.length).setValues([KOLOM_BELANJA]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.getRange('A:A').setNumberFormat('@'); sh.getRange('C:C').setNumberFormat('@');
+  }
+  return sh;
+}
+function bacaBelanja() {
+  const sh = sheetBelanja(), n = sh.getLastRow();
+  if (n < 2) return [];
+  return sh.getRange(2, 1, n - 1, KOLOM_BELANJA.length).getValues().filter(r => r[0] !== '').map(r => {
+    const o = {};
+    KOLOM_BELANJA.forEach((k, i) => { o[k] = r[i] instanceof Date ? r[i].toISOString() : (k === 'total' ? Number(r[i]) || 0 : teks(r[i])); });
+    try { o.barang = JSON.parse(o.barang || '[]'); } catch (e) { o.barang = []; }
+    return o;
+  }).reverse().slice(0, 200);
+}
+// Cari baris barang lewat ID + nama; kalau nama sudah diubah, lewat ID yang unik; kalau tidak ada ID, lewat nama.
+function cariBarisBarang(s, id, nama) {
+  const n = s.sh.getLastRow();
+  if (n < 2) return 0;
+  const ids = s.kol.id ? s.sh.getRange(2, s.kol.id, n - 1, 1).getValues().map(r => String(r[0]).trim()) : null;
+  const nm = s.sh.getRange(2, s.kol.nama, n - 1, 1).getValues().map(r => String(r[0]).trim());
+  let i = -1;
+  if (id && ids) i = ids.findIndex((v, j) => v === id && nm[j] === nama);
+  if (i < 0 && nama) i = nm.indexOf(nama);
+  if (i < 0 && id && ids) { const c = ids.map((v, j) => v === id ? j : -1).filter(j => j >= 0); if (c.length === 1) i = c[0]; }
+  return i < 0 ? 0 : i + 2;
+}
+function simpanBelanja(d) {
+  const tanggal = /^\d{4}-\d{2}-\d{2}$/.test(String(d.tanggal || '')) ? String(d.tanggal) : Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd');
+  const supplier = potongTeks(d.supplier, 60), catatan = potongTeks(d.catatan, 300), ubahBeli = d.ubahBeli !== false;
+  const items = Array.isArray(d.items) ? d.items : [];
+  if (!items.length) throw new Error('Nota belanja masih kosong.');
+  if (items.length > 100) throw new Error('Maksimal 100 barang per nota.');
+  const bersih = items.map((x, i) => {
+    const q = Math.floor(Number(x && x.q));
+    const harga = Math.round(Number(x && x.harga));
+    const nama = potongTeks(x && x.nama, 120);
+    if (!nama) throw new Error('Baris ' + (i + 1) + ': nama barang kosong.');
+    if (!(q >= 1) || q > 100000) throw new Error('"' + nama + '": jumlah harus 1 atau lebih.');
+    if (!(harga >= 0)) throw new Error('"' + nama + '": harga beli harus angka 0 atau lebih.');
+    if (!PRODUK_SHEET[x.sheet]) throw new Error('"' + nama + '": sheet barang tidak dikenal.');
+    return {sheet: x.sheet, row: Number(x.row) || 0, id: potongTeks(x.id, 20).toUpperCase(), nama: nama, q: q, harga: harga, baru: !!x.baru,
+      jenis: potongTeks(x.jenis, 40), jual: x.jual === '' || x.jual == null ? '' : Math.max(0, Math.round(Number(x.jual) || 0))};
+  });
+  const sheets = {}, ambil = k => sheets[k] || (sheets[k] = sheetBarang(k));
+  const catat = [];
+  // Periksa semua baris dulu, supaya nota tidak tersimpan setengah kalau ada yang salah.
+  const lama = bersih.filter(x => !x.baru), baru = bersih.filter(x => x.baru);
+  lama.forEach(x => { x.row = cekBaris(ambil(x.sheet), x.row, x.nama); });
+  baru.forEach(x => {
+    if (cariBarisBarang(ambil(x.sheet), x.id, x.nama)) throw new Error('"' + x.nama + '" sudah ada di list barang. Pilih dari daftar, jangan sebagai barang baru.');
+  });
+  // Barang yang sudah ada dulu (barang baru bisa menyisipkan baris dan menggeser nomor baris).
+  lama.forEach(x => {
+    const s = ambil(x.sheet);
+    const row = x.row;
+    const data = {};
+    if (s.kol.stok) {
+      const v = s.sh.getRange(row, s.kol.stok).getValue();
+      const lama = v === '' || v == null || isNaN(Number(v)) ? 0 : Number(v);
+      data.stok = lama + x.q;
+    }
+    if (ubahBeli && x.harga > 0) data.beli = x.harga;
+    tulisBarang(s, row, data);
+    const id = s.kol.id ? teks(s.sh.getRange(row, s.kol.id).getValue()).trim() : '';
+    catat.push({s: x.sheet, id: id, nama: x.nama, q: x.q, harga: x.harga});
+  });
+  baru.forEach(x => {
+    tambahBarang(x.sheet, {id: x.id, nama: x.nama, jenis: x.jenis, beli: x.harga, jual: x.jual, stok: x.q});
+    catat.push({s: x.sheet, id: x.id, nama: x.nama, q: x.q, harga: x.harga, baru: true});
+  });
+  const total = catat.reduce((a, x) => a + x.q * x.harga, 0);
+  const id = Utilities.getUuid().slice(0, 8), trxId = 'blj-' + id;
+  const ringkas = catat.map(x => x.nama + ' x' + x.q).join(', ');
+  tulis('trx', trxId, {tanggal: tanggal, jenis: 'keluar', jumlah: total,
+    keterangan: potongTeks('Belanja barang' + (supplier ? ' (' + supplier + ')' : '') + ': ' + ringkas, 450)}, false);
+  const sh = sheetBelanja();
+  const baris = [id, new Date(), tanggal, supplier, catatan, JSON.stringify(catat), total, trxId, 'Tercatat'];
+  sh.getRange(sh.getLastRow() + 1, 1, 1, baris.length).setValues([baris]);
+  try { CacheService.getScriptCache().remove('katalog-hitung'); } catch (e) {}
+  return {id: id, total: total, jumlah: catat.length};
+}
+// Batalkan nota: stok dikurangi lagi (tidak kurang dari 0), pengeluaran dihapus. Harga beli tidak dikembalikan.
+function batalBelanja(id) {
+  const sh = sheetBelanja(), n = sh.getLastRow();
+  const ids = n < 2 ? [] : sh.getRange(2, 1, n - 1, 1).getValues().map(r => String(r[0]));
+  const i = ids.indexOf(String(id || ''));
+  if (i < 0) throw new Error('Nota belanja tidak ditemukan.');
+  const row = i + 2, r = sh.getRange(row, 1, 1, KOLOM_BELANJA.length).getValues()[0];
+  const o = {}; KOLOM_BELANJA.forEach((k, j) => { o[k] = r[j]; });
+  if (String(o.status) === 'Dibatalkan') throw new Error('Nota ini sudah dibatalkan.');
+  let catat = [];
+  try { catat = JSON.parse(String(o.barang || '[]')); } catch (e) {}
+  const sheets = {}, ambil = k => sheets[k] || (sheets[k] = sheetBarang(k));
+  (Array.isArray(catat) ? catat : []).forEach(c => {
+    if (!c || !PRODUK_SHEET[c.s] || !(c.q > 0)) return;
+    const s = ambil(c.s), b = cariBarisBarang(s, String(c.id || ''), String(c.nama || ''));
+    if (!b || !s.kol.stok) return;
+    const v = s.sh.getRange(b, s.kol.stok).getValue();
+    if (v === '' || v == null || isNaN(Number(v))) return;
+    tulisBarang(s, b, {stok: Math.max(0, Number(v) - Number(c.q))});
+  });
+  try { hapus('trx', String(o.trx)); } catch (e) {}
+  sh.getRange(row, KOLOM_BELANJA.indexOf('status') + 1).setValue('Dibatalkan');
   try { CacheService.getScriptCache().remove('katalog-hitung'); } catch (e) {}
 }
 function ubahBayar(id, data) {
