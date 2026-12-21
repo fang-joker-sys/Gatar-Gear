@@ -109,6 +109,12 @@ function batasEkspedisi(r) {
 .st-box .st-aksi .utama{background:#16a34a;border-color:#16a34a;color:#fff}
 .st-box .st-kecil{font-size:12px;color:var(--muted);margin-top:6px}
 .kr-maks{font-size:11.5px;color:var(--muted);margin-top:4px;text-align:right}
+.kr-grosir{font-size:11.5px;color:#86efac;margin-top:4px;text-align:right}
+.kr-grosir.saran{color:#fdba74}
+.kn s{color:var(--muted);font-weight:500;font-size:12px;margin-right:4px}
+.grosir-lbl{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:#15803d;margin-top:2px}
+.grosir-lbl i[data-ik]{width:13px;height:13px}
+.pb-tingkat{color:#86efac;font-size:12px}
 .st-box .st-info{margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.06);font-size:13px;line-height:1.45}
 .wa-bukti{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:10px;font-size:14px;font-weight:700;text-decoration:none;background:#25d366;color:#0b2e13!important;border:1px solid #25d366}
 .wa-bukti:hover{filter:brightness(1.08)}
@@ -232,6 +238,34 @@ const hargaOk = r => !(r.jual === '' || r.jual == null || isNaN(Number(r.jual)))
 const MAKS_TANPA_STOK = 3;
 const stokTakTercatat = r => r.stok === '' || r.stok == null || isNaN(Number(r.stok));
 const stokMaks = r => stokTakTercatat(r) ? MAKS_TANPA_STOK : Math.max(0, Number(r.stok));
+// Harga lusin / grosir: % per barang dari server (r.grosir = {l, g}, sudah lolos pengaman margin toko).
+// Angka di keranjang hanya perkiraan; harga pasti dihitung ulang server saat checkout.
+const opsiGrosir = () => srv.opsi && srv.opsi.grosir;
+function hargaBaris(r, q) {
+  const asli = Number(r.jual) * q, G = opsiGrosir(), d = r.grosir;
+  const t = G && d ? (q >= G.grosirMin && d.g ? ['Grosir', d.g] : q >= G.lusinMin && d.l ? ['Lusin', d.l] : null) : null;
+  if (!t) return {asli, jumlah: asli, potong: 0};
+  const potong = Math.floor(asli * t[1] / 100 / 100) * 100;
+  return {asli, jumlah: asli - potong, potong, tingkat: t[0], persen: t[1]};
+}
+// Label di kartu barang: "Lusin 12+ −5% · Grosir 36+ −10%" (hanya tingkat yang bisa dibeli dengan stok sekarang)
+function labelGrosir(r) {
+  const G = opsiGrosir(), d = r.grosir;
+  if (!G || !d || !hargaOk(r)) return '';
+  const maks = stokMaks(r), b = [];
+  if (d.l && maks >= G.lusinMin) b.push('Lusin ' + G.lusinMin + '+ −' + String(d.l).replace('.', ',') + '%');
+  if (d.g && d.g !== d.l && maks >= G.grosirMin) b.push('Grosir ' + G.grosirMin + '+ −' + String(d.g).replace('.', ',') + '%');
+  return b.length ? '<div class="grosir-lbl"><i data-ik="tag"></i> ' + b.join(' · ') + '</div>' : '';
+}
+// Saran di keranjang: "Tambah 4 lagi → harga lusin −5%"
+function saranGrosir(r, q) {
+  const G = opsiGrosir(), d = r.grosir;
+  if (!G || !d) return '';
+  const maks = stokMaks(r), cur = hargaBaris(r, q).persen || 0;
+  const t = q < G.lusinMin && d.l ? [G.lusinMin, 'lusin', d.l] : q < G.grosirMin && d.g > cur ? [G.grosirMin, 'grosir', d.g] : null;
+  if (!t || t[0] > maks || t[0] - q > Math.max(6, t[0] / 2)) return '';
+  return '<div class="kr-grosir saran">+' + (t[0] - q) + ' lagi → harga ' + t[1] + ' −' + String(t[2]).replace('.', ',') + '%</div>';
+}
 function isiKeranjang() {
   return Object.entries(keranjang).map(([k, q]) => ({k, q, r: cariBarang(k)})).filter(x => x.r || !items.length);
 }
@@ -283,16 +317,16 @@ function jarakKm(lat, lng) {
 // ===== Render bagian pesan =====
 function renderPesan() {
   const daftar = isiKeranjang(), jml = daftar.reduce((s, x) => s + x.q, 0);
-  const subtotal = daftar.reduce((s, x) => s + (x.r ? Number(x.r.jual) * x.q : 0), 0);
+  const subtotal = daftar.reduce((s, x) => s + (x.r ? hargaBaris(x.r, x.q).jumlah : 0), 0);
   $('krList').innerHTML = daftar.length ? daftar.map(({k, q, r}) => {
     if (!r) return '';
-    const img = gambarBarang(r);
+    const img = gambarBarang(r), hb = hargaBaris(r, q);
     return `<div class="kr-it">
       ${img ? `<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="ik">${ikonJenis(r.jenis)}</span>`}
       <div><div class="nm">${esc(r.nama)}</div><div class="sub">${r.id ? esc(r.id) + ' · ' : ''}${rp(r.jual)}</div>
         <button type="button" class="kr-hapus" data-kr-del="${esc(k)}">Hapus</button></div>
-      <div class="kn"><b>${rp(Number(r.jual) * q)}</b>
-        <div class="kr-q"><button type="button" data-kr-q="${esc(k)}" data-d="-1" aria-label="Kurangi">−</button><input type="number" min="0" max="${stokMaks(r)}" value="${q}" data-kr-in="${esc(k)}" aria-label="Jumlah ${esc(r.nama)}"><button type="button" data-kr-q="${esc(k)}" data-d="1" aria-label="Tambah"${q >= stokMaks(r) ? ' disabled' : ''}>+</button></div>${stokTakTercatat(r) && q >= MAKS_TANPA_STOK ? `<div class="kr-maks">Maks. ${MAKS_TANPA_STOK} per pesanan</div>` : ''}</div>
+      <div class="kn">${hb.potong ? '<s>' + rp(hb.asli) + '</s>' : ''}<b>${rp(hb.jumlah)}</b>
+        <div class="kr-q"><button type="button" data-kr-q="${esc(k)}" data-d="-1" aria-label="Kurangi">−</button><input type="number" min="0" max="${stokMaks(r)}" value="${q}" data-kr-in="${esc(k)}" aria-label="Jumlah ${esc(r.nama)}"><button type="button" data-kr-q="${esc(k)}" data-d="1" aria-label="Tambah"${q >= stokMaks(r) ? ' disabled' : ''}>+</button></div>${stokTakTercatat(r) && q >= MAKS_TANPA_STOK ? `<div class="kr-maks">Maks. ${MAKS_TANPA_STOK} per pesanan</div>` : ''}${hb.potong ? `<div class="kr-grosir">Harga ${hb.tingkat.toLowerCase()} −${String(hb.persen).replace('.', ',')}% · hemat ${rp(hb.potong)}</div>` : saranGrosir(r, q)}</div>
     </div>`;
   }).join('') : '<div class="kr-kosong">Keranjang masih kosong. Tekan <b>+ Keranjang</b> pada barang di katalog.</div>';
 
@@ -327,7 +361,7 @@ function renderPesan() {
   $('krRingkas').innerHTML = `<div><span>Jumlah barang</span><span>${jml}</span></div><div class="total"><span>Subtotal</span><span>${rp(subtotal)}</span></div><div class="catatan" style="display:block">Ongkir dihitung saat checkout.</div>` +
     (g && jml ? `<div class="catatan" style="display:block;color:${subtotal >= g.minBelanja ? '#86efac' : '#fdba74'}">${subtotal >= g.minBelanja ? '<i data-ik="tag"></i> Belanja ≥ ' + rp(g.minBelanja) + ': dapat potongan ongkir hingga ' + rp(g.maksPotongan) + ' saat dikirim.' : '<i data-ik="lampu"></i> ' + esc(teksGratis(g, g.minBelanja - subtotal))}</div>` : '');
   $('btnCheckout').disabled = !daftar.some(x => x.r);
-  $('coBarang').innerHTML = daftar.filter(x => x.r).map(x => `<div><span>${esc(x.r.nama)} × ${x.q}</span><span>${rp(Number(x.r.jual) * x.q)}</span></div>`).join('') + '<a href="#pesan" data-ke-keranjang>Ubah keranjang</a>';
+  $('coBarang').innerHTML = daftar.filter(x => x.r).map(x => { const hb = hargaBaris(x.r, x.q); return `<div><span>${esc(x.r.nama)} × ${x.q}${hb.potong ? ' <span class="pb-tingkat">(' + hb.tingkat.toLowerCase() + ' −' + String(hb.persen).replace('.', ',') + '%)</span>' : ''}</span><span>${rp(hb.jumlah)}</span></div>`; }).join('') + '<a href="#pesan" data-ke-keranjang>Ubah keranjang</a>';
   if (tahapPesan === 'checkout' && !daftar.some(x => x.r)) aturTahap('keranjang');
   if (modeServer()) renderServer(daftar, jml);
   // tombol header & mengambang
@@ -772,6 +806,7 @@ function htmlStatus(d) {
   const ulang = `<button type="button" data-cek-status="${esc(d.no)}" data-cek-wa="${esc(stPesan.wa)}">↻ Cek lagi</button>`;
   const info = '<div class="st-info">Status pembayaran akan otomatis menjadi terbayar setelah dilakukan pengecekan dan konfirmasi ke penjual. Anda bisa melanjutkan atau kembali ke menu utama.</div>';
   const keMenu = '<button type="button" data-menu-utama><i data-ik="rumah"></i> Kembali ke menu utama</button>';
+  if (d.status === 'Lunas' && d.refund > 0) return `<div class="st-box tunggu"><b><i data-ik="info"></i> Pesanan ${no}: ${d.refund >= d.total ? 'pembayaran dikembalikan' : 'sebagian pembayaran dikembalikan'}.</b><br>Penjual mencatat <b>refund ${rp(d.refund)}</b> dari pembayaran ${rp(d.total)}${d.refund >= d.total ? '' : '; sisa pesananmu tetap diproses'}. Penjual akan menghubungimu lewat WhatsApp untuk pengembalian dana. Mohon maaf atas ketidaknyamanannya.<div class="st-aksi"><button type="button" data-menu-utama><i data-ik="rumah"></i> Kembali ke menu utama</button></div></div>`;
   if (d.status === 'Lunas') return `<div class="st-box ok"><b><i data-ik="ok"></i> Pembayaran berhasil!</b><br>Pesanan ${no} sebesar ${rp(d.total)} sudah <b>LUNAS</b>. Terima kasih sudah berbelanja di Gatar Gear — pesananmu segera disiapkan.<div class="st-aksi"><button type="button" class="utama" data-menu-utama><i data-ik="rumah"></i> Lanjut ke menu utama</button></div></div>`;
   if (d.status === 'Menunggu verifikasi') return `<div class="st-box tunggu"><i data-ik="jam"></i> Bukti pembayaran pesanan ${no} sudah diterima dan <b>sedang dicek penjual</b>. ${info}${kecil}<div class="st-aksi">${ulang}${waDiSini() ? tombolWaBukti(d, '<i data-ik="chat"></i> Tanya penjual di WhatsApp', true) : ''}${keMenu}</div></div>`;
   if (d.status === 'Belum bayar') return `<div class="st-box tunggu"><i data-ik="jam"></i> Pembayaran pesanan ${no} (${rp(d.total)}) <b>belum diterima</b>.${d.kadaluarsa ? ' Batas bayar ' + esc(jamTeks(d.kadaluarsa)) + '.' : ''} Sudah bayar? Kirim buktinya ke WhatsApp penjual atau unggah di <a href="#konfirmasi">Konfirmasi pembayaran</a> supaya cepat dicek.${info}${kecil}<div class="st-aksi">${d.metode !== 'Tunai' && waDiSini() ? tombolWaBukti(d) : ''}${ulang}${keMenu}</div></div>`;
@@ -864,7 +899,7 @@ async function muatOpsiServer() {
   $('alurBayar').hidden = false;
   $('vcBox').hidden = !srv.opsi.voucher;
   const h3 = $('kirimOpsi').closest('.psn-box').querySelector('h3'); if (h3 && h3.lastChild) h3.lastChild.textContent = 'Pengiriman & ongkir';
-  renderPesan();
+  if (srv.opsi.grosir && typeof render === 'function' && typeof items !== 'undefined' && items.length) render(); else renderPesan();
 }
 function dataHitung() {
   const daftar = isiKeranjang().filter(x => x.r);
@@ -907,8 +942,9 @@ function renderServer(daftar, jml) {
     (h.ongkir < h.ongkirAsli ? '<div class="catatan" style="color:#86efac"><i data-ik="tag"></i> Hemat ongkir ' + rp(h.ongkirAsli - h.ongkir) + ' — ' + esc((h.promo || []).filter(x => !x.voucher || h.voucher.jenis === 'ongkir').map(x => x.nama).join(' + ')) + '.</div>' : '') +
     (h.gratisKurang && srv.opsi.gratis ? '<div class="catatan" style="color:#fdba74"><i data-ik="lampu"></i> ' + esc(teksGratis(srv.opsi.gratis, h.gratisKurang)) + '</div>' : '');
   $('ongHasil').innerHTML = ket;
-  const sub = siap ? h.subtotal : daftar.reduce((s, x) => s + (x.r ? Number(x.r.jual) * x.q : 0), 0);
+  const sub = siap ? h.subtotal : daftar.reduce((s, x) => s + (x.r ? hargaBaris(x.r, x.q).jumlah : 0), 0);
   $('ringkas').innerHTML = `<div><span>Subtotal (${jml} barang)</span><span>${rp(sub)}</span></div>
+    ${siap && h.potonganGrosir ? '<div class="catatan" style="display:block;color:#86efac">Sudah termasuk hemat harga lusin/grosir ' + rp(h.potonganGrosir) + '.</div>' : ''}
     ${siap ? barisOngkir(h) : '<div><span>Ongkir</span><span>–</span></div>'}
     <div class="total"><span>Total</span><span>${siap ? totalTeks(h) : rp(sub) + ' + ongkir'}</span></div>
     ${siap && !h.perluCek && srv.opsi.kodeUnik && pesan.bayar && pesan.bayar !== 'tunai' ? '<div class="catatan" style="display:block">+ kode unik Rp1–99 ditambahkan saat pesanan dibuat, supaya pembayaranmu mudah dicocokkan.</div>' : ''}`;
@@ -969,7 +1005,7 @@ function teksPesananServer() {
     'Kode pembayaran / no. pesanan: ' + p.no, '',
     '*Pemesan*', 'Nama: ' + p.nama, 'No. WA: ' + p.wa, '',
     '*Barang*',
-    ...h.barang.map((b, i) => (i + 1) + '. ' + b.nama + (b.id ? ' (' + b.id + ')' : '') + ' x ' + b.q + ' = ' + rp(b.jumlah)),
+    ...h.barang.map((b, i) => (i + 1) + '. ' + b.nama + (b.id ? ' (' + b.id + ')' : '') + ' x ' + b.q + ' = ' + rp(b.jumlah) + (b.potong ? ' (harga ' + b.tingkat.toLowerCase() + ' -' + b.persen + '%, hemat ' + rp(b.potong) + ')' : '')),
     'Subtotal: ' + rp(h.subtotal), '',
     '*Pengiriman*',
     h.kirim === 'ambil' ? 'Ambil di toko' : (h.perluCek ? 'Ongkir PERLU DICEK PENJUAL (' + h.alasan + ')' : h.ongkirKet + ' - ongkir ' + rp(h.ongkirAsli != null ? h.ongkirAsli : h.ongkir)),
@@ -989,7 +1025,7 @@ function renderBayar() {
   if (!box || !p) return;
   if (p.tagihan) return renderTagihan(box, p);
   const h = p.rincian, habis = sisaWaktu() <= 0, waUrl = 'https://wa.me/' + noWa(p.kontak.no) + '?text=' + encodeURIComponent(teksPesananServer());
-  const baris = h.barang.map(b => `<div><span>${esc(b.nama)} × ${b.q}</span><span>${rp(b.jumlah)}</span></div>`).join('') +
+  const baris = h.barang.map(b => `<div><span>${esc(b.nama)} × ${b.q}${b.potong ? ' <span class="pb-tingkat">(' + esc(b.tingkat.toLowerCase()) + ' −' + String(b.persen).replace('.', ',') + '%)</span>' : ''}</span><span>${rp(b.jumlah)}</span></div>`).join('') +
     `<div><span>Subtotal</span><span>${rp(h.subtotal)}</span></div>` +
     barisOngkir(h, true) +
     (p.kodeUnik ? `<div><span>Kode unik</span><span>${rp(p.kodeUnik)}</span></div>` : '') +

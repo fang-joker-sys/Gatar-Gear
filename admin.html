@@ -308,6 +308,27 @@ details.tambah[open] summary::before{content:"− "}
 details.tambah form{margin-top:10px;border-top:0;padding-top:0}
 dialog#barangDlg{border:0;border-radius:14px;padding:0;width:min(620px,94vw);background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.6)}
 dialog#barangDlg::backdrop{background:rgba(0,0,0,.65)}
+dialog#rfDlg{border:0;border-radius:14px;padding:0;width:min(600px,94vw);background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+dialog#rfDlg::backdrop{background:rgba(0,0,0,.65)}
+#rfForm{padding:20px;display:grid;gap:12px}
+#rfForm h2{margin:0;font-size:18px;display:flex;align-items:center;gap:8px}
+#rfForm h2::before{content:"";width:4px;height:18px;background:var(--accent);border-radius:2px}
+#rfForm .sub{margin:0;font-size:13px}
+.rf-brg{display:grid;gap:6px}
+.rf-it{display:grid;grid-template-columns:auto minmax(0,1fr) 74px;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.rf-it .nm{font-size:14px;font-weight:600}.rf-it .nm small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.rf-it input[type=number]{width:100%}
+.rf-it.mati{opacity:.5}
+.rf-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.rf-grid .wide{grid-column:1/-1}
+.rf-cek{display:flex!important;gap:8px!important;align-items:flex-start;font-size:13.5px!important;color:inherit!important}
+.rf-cek input[type=checkbox],.rf-it input[type=checkbox]{width:18px!important;height:18px;flex:none;margin:2px 0 0;padding:0;accent-color:var(--accent)}
+#rfForm .msg.err{color:var(--bad)}
+.onl-refund{grid-column:1/-1;background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:8px 10px;font-size:13.5px;color:#27272a;display:grid;gap:6px}
+.onl-refund .rf-e{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.onl-refund .rf-e b{color:#b91c1c}
+.onl-refund .rf-e .ket{flex:1;min-width:180px}
+.onl-kurang{background:#fff7ed;border:1px solid #fdba74;border-radius:10px;padding:10px 12px;color:#7c2d12;display:grid;gap:6px}
 #barangForm{padding:20px;gap:12px}
 #barangForm h2{margin:0;font-size:18px;display:flex;align-items:center;gap:8px}
 #barangForm h2::before{content:"";width:4px;height:18px;background:var(--accent);border-radius:2px}
@@ -841,6 +862,18 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
         <div class="ong-zona" id="ongZona"></div>
         <div class="ong-aksi"><button type="button" class="ghost small" id="ongTambahZona">+ Tambah zona</button></div>
       </div>
+      <div class="ong-sec"><h3>Harga lusin &amp; grosir (beli banyak)</h3>
+        <p class="sub" style="margin:0">Potongan % per barang menurut jumlah yang dibeli (barang yang sama). <b>Pengaman margin:</b> potongan hanya diberikan kalau harga per pcs setelah dipotong masih ≥ harga beli + margin minimum. Kalau % grosir tidak aman untuk suatu barang, barang itu memakai % lusin; kalau % lusin juga tidak aman (atau harga beli kosong), barang itu dijual harga normal. Potongan ongkir &amp; voucher dihitung dari margin setelah potongan ini, jadi tidak bisa menumpuk sampai rugi.</p>
+        <div class="ong-grid">
+          <label class="ong-cek"><input type="checkbox" name="grosir.aktif"> Aktif</label>
+          <label>Harga lusin mulai (pcs)<input name="grosir.lusinMin" type="number" min="2" step="1"></label>
+          <label>Potongan lusin (%)<input name="grosir.lusinPersen" type="number" min="0" max="30" step="0.5"></label>
+          <label>Harga grosir mulai (pcs)<input name="grosir.grosirMin" type="number" min="3" step="1"></label>
+          <label>Potongan grosir (%)<input name="grosir.grosirPersen" type="number" min="0" max="30" step="0.5"></label>
+          <label>Margin minimum setelah potongan (% dari harga beli)<input name="grosir.minMargin" type="number" min="0" max="100" step="1"></label>
+        </div>
+        <div class="sub" id="ongGrosirContoh" style="margin-top:6px"></div>
+      </div>
       <div class="ong-sec"><h3>Potongan ongkir (supaya pembeli tidak batal)</h3>
         <p class="sub" style="margin:0">Urutan: subsidi → potongan belanja minimum. <b>Jumlah semua potongan tidak pernah melebihi batas % dari margin kotor pesanan</b> (harga jual − harga beli di spreadsheet), jadi toko tidak rugi karena ongkir. Barang yang harga belinya kosong dianggap tanpa margin (tidak mendapat potongan). Ambil di toko dan pesanan "perlu dicek" tidak mendapat potongan otomatis.</p>
         <div class="ong-grid">
@@ -1025,6 +1058,25 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
     </div>
   </div>
 </dialog>
+<dialog id="rfDlg">
+  <form method="dialog" id="rfForm" novalidate>
+    <h2>Refund pesanan</h2>
+    <p class="sub" id="rfInfo"></p>
+    <div><div class="sub" style="margin-bottom:6px">Barang yang direfund (centang &amp; isi jumlahnya):</div><div class="rf-brg" id="rfBarang"></div></div>
+    <div class="rf-grid">
+      <label>Alasan<select name="alasan" required><option value="">Pilih alasan…</option><option>Stok habis / tidak cukup</option><option>Pembeli membatalkan</option><option>Barang rusak / cacat</option><option>Salah kirim / tidak sesuai</option><option>Lainnya</option></select></label>
+      <label>Ongkir ikut dikembalikan (Rp)<input name="ongkir" inputmode="numeric" placeholder="0"></label>
+      <label>Nominal refund (Rp)<input name="nominal" inputmode="numeric" required></label>
+      <label>Dikembalikan lewat<input name="cara" maxlength="60" list="rfCaraList" placeholder="mis. Transfer BRI ke rek. pembeli"></label>
+      <label class="wide">Catatan (no. rekening / e-wallet pembeli, dll.)<input name="catatan" maxlength="300"></label>
+      <label class="rf-cek wide"><input type="checkbox" name="stok"> <span>Kembalikan barang ke stok <small class="sub" style="display:block">Hanya sebanyak yang dulu dipotong pesanan ini. Barang yang memang sudah habis (terjual ke orang lain) tidak menambah stok.</small></span></label>
+    </div>
+    <datalist id="rfCaraList"><option value="Transfer BRI"><option value="Transfer Mandiri"><option value="Transfer bank lain"><option value="E-wallet (DANA / OVO / GoPay)"><option value="Tunai di toko"></datalist>
+    <div class="sub" id="rfHitung"></div>
+    <div id="rfMsg" class="msg"></div>
+    <div class="dlg-actions"><span class="spacer"></span><button type="button" class="ghost" id="rfBatal">Batal</button><button type="submit" id="rfSimpan">Catat refund</button></div>
+  </form>
+</dialog>
 <dialog id="barangDlg">
   <form method="dialog" id="barangForm">
     <h2>Edit barang</h2>
@@ -1099,11 +1151,11 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
 <footer>Gatar Gear · List item barang toko</footer>
 
 <script src="vendor/qrcode.min.js"></script>
-<script src="ikon.js?v=20261220l"></script>
-<script src="lokasi.js?v=20261220l"></script>
-<script src="mirip.js?v=20261220l"></script>
-<script src="keatas.js?v=20261220l"></script>
-<script src="pembukuan.js?v=20261220l" defer></script>
+<script src="ikon.js?v=20261221a"></script>
+<script src="lokasi.js?v=20261221a"></script>
+<script src="mirip.js?v=20261221a"></script>
+<script src="keatas.js?v=20261221a"></script>
+<script src="pembukuan.js?v=20261221a" defer></script>
 <script>
 const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2437,9 +2489,11 @@ function renderOnline() {
   const bln = w => { const d = new Date(w); return isNaN(d) ? '' : d.getFullYear() + '-' + pad(d.getMonth() + 1); };
   const diBulan = onlData.filter(r => bln(r.waktu) === bulan || (st === 'perlu' && ONL_PERLU(r)));
   const lunas = onlData.filter(r => r.status === 'Lunas' && bln(r.waktu) === bulan);
-  const per = m => sum(lunas.filter(r => r.metode === m).map(r => r.jumlah));
+  const bersih = r => Number(r.jumlah || 0) - Number(r.refund || 0); // setelah refund
+  const per = m => sum(lunas.filter(r => r.metode === m).map(bersih));
   const nCek = onlData.filter(r => r.status === 'Menunggu verifikasi').length, nBaru = onlData.filter(r => r.status === 'Belum bayar').length, nOng = onlData.filter(r => r.status === 'Perlu dicek penjual').length;
-  $('onlKpi').innerHTML = `<div><small>Lunas bulan ini</small><b>${rp(sum(lunas.map(r => r.jumlah)))}</b></div>
+  const nRefund = sum(lunas.map(r => r.refund));
+  $('onlKpi').innerHTML = `<div><small>Lunas bulan ini${nRefund ? ' (setelah refund ' + rp(nRefund) + ')' : ''}</small><b>${rp(sum(lunas.map(bersih)))}</b></div>
     <div><small>QRIS</small><b>${rp(per('QRIS'))}</b></div><div><small>Transfer BRI</small><b>${rp(per('BRI'))}</b></div><div><small>Transfer Mandiri</small><b>${rp(per('Mandiri'))}</b></div>
     <div class="${nCek ? 'perlu' : ''}"><small>Bukti perlu dicek</small><b>${nCek}</b></div><div class="${nBaru ? 'perlu' : ''}"><small>Pesanan belum bayar</small><b>${nBaru}</b></div>${nOng ? `<div class="perlu"><small>Ongkir perlu dicek</small><b>${nOng}</b></div>` : ''}`;
   const cocok = r => [r.no, r.nama, r.wa, r.rincian, r.catatan].some(v => String(v || '').toUpperCase().includes(cari)) || (cari.replace(/\D/g, '').length >= 6 && String(r.wa || '').replace(/\D/g, '').includes(cari.replace(/\D/g, '')));
@@ -2455,14 +2509,16 @@ function renderOnline() {
       const wa = waNomor(r.wa), sapa = 'Halo' + (r.nama ? ' ' + r.nama : '') + ', ini Gatar Gear. ';
       const pesanWa = r.status === 'Lunas' ? sapa + 'Pembayaran ' + rp(r.jumlah) + (r.no ? ' untuk pesanan ' + r.no : '') + ' sudah kami terima. Terima kasih!' : sapa + (r.no ? 'Terkait pesanan ' + r.no + ', ' : '') ;
       return `<div class="onl-it${ONL_PERLU(r) ? ' perlu' : ''}">
-        <div><div class="judul">${r.no ? `<span class="onl-kode" title="Kode pembayaran">${esc(r.no)}</span> ` : ''}${esc(r.nama || 'Tanpa nama')} <span class="tag mtd">${esc(r.metode)}</span> <span class="tag ${tagSt[r.status] || ''}">${esc(r.status)}</span></div>
+        <div><div class="judul">${r.no ? `<span class="onl-kode" title="Kode pembayaran">${esc(r.no)}</span> ` : ''}${esc(r.nama || 'Tanpa nama')} <span class="tag mtd">${esc(r.metode)}</span> <span class="tag ${tagSt[r.status] || ''}">${esc(r.status)}</span>${Number(r.refund) > 0 ? ` <span class="tag ${Number(r.refund) >= Number(r.jumlah) ? 'bad' : 'warn'}">Refund ${Number(r.refund) >= Number(r.jumlah) ? 'penuh' : rp(r.refund)}</span>` : ''}</div>
           <div class="meta">${esc(waktuReq(r.waktu))}${r.no ? ' · ' + esc(r.no) : ''}${r.wa ? ' · ' + esc(r.wa) : ''} · ${esc(r.sumber || '')}${r.status === 'Belum bayar' && r.kadaluarsa ? ' · batas bayar ' + esc(waktuReq(r.kadaluarsa)) : ''}${r.kode_unik ? ' · kode unik ' + esc(r.kode_unik) : ''}${r.voucher ? ' · voucher ' + esc(r.voucher) + (r.potongan_voucher ? ' −' + rp(r.potongan_voucher) : '') : ''}${r.ongkir_final !== '' && r.ongkir_final != null ? ' · ongkir final ' + rp(r.ongkir_final) : ''}${r.induk ? ' · selisih dari ' + esc(r.induk) : ''}</div></div>
         <div class="jml">${rp(r.jumlah)}</div>
         ${onlAlamat(r)}
+        ${onlRefund(r)}
         ${r.rincian || r.catatan ? `<details><summary>Rincian${r.catatan ? ' & catatan' : ''}</summary><pre>${esc([r.rincian, r.catatan && 'Catatan: ' + r.catatan].filter(Boolean).join('\n'))}</pre></details>` : ''}
         <div class="onl-aksi">
           ${r.status !== 'Lunas' ? `<button type="button" class="small" data-onl-lunas="${esc(r.id)}">✓ Tandai Lunas</button>` : ''}
           ${r.adaBukti ? `<button type="button" class="ghost small" data-onl-bukti="${esc(r.id)}">🧾 Lihat bukti</button>` : ''}
+          ${r.status === 'Lunas' && Number(r.jumlah) > Number(r.refund || 0) ? `<button type="button" class="ghost small" data-onl-refund="${esc(r.id)}">↩ Refund</button>` : ''}
           <select data-onl-status="${esc(r.id)}" aria-label="Ubah status"><option value="">Ubah status…</option>${['Belum bayar', 'Menunggu verifikasi', 'Perlu dicek penjual', 'Lunas', 'Kedaluwarsa', 'Ditolak', 'Batal'].filter(x => x !== r.status).map(x => `<option>${x}</option>`).join('')}</select>
           ${(r.kirim === 'lokal' || r.kirim === 'ekspedisi') && !r.induk && (r.ongkir_final === '' || r.ongkir_final == null || ['Perlu dicek penjual', 'Belum bayar', 'Kedaluwarsa'].includes(r.status)) && !['Ditolak', 'Batal'].includes(r.status) ? `<button type="button" class="small${r.status === 'Perlu dicek penjual' ? '' : ' ghost'}" data-onl-ongkir="${esc(r.id)}">🚚 Ongkir final</button>` : ''}
           ${r.token && r.status === 'Belum bayar' ? `<button type="button" class="ghost small" data-onl-link="${esc(r.id)}">🔗 Kirim link bayar</button>` : ''}
@@ -2516,10 +2572,107 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-salin-link]'); if (!b) return;
   (navigator.clipboard ? navigator.clipboard.writeText(b.dataset.salinLink) : Promise.reject()).then(() => { b.textContent = 'Tersalin ✓'; }, () => prompt('Salin link ini:', b.dataset.salinLink));
 });
+// ===== Refund pesanan Lunas (mis. barang terakhir ternyata sudah terjual ke pembeli lain) =====
+const bacaArr = v => { try { const x = JSON.parse(v || '[]'); return Array.isArray(x) ? x : []; } catch { return []; } };
+function teksRefundWa(r, e) {
+  const brg = (e.items || []).map(x => x.nama + (x.q > 1 ? ' ×' + x.q : '')).join(', ');
+  const sebab = {'Stok habis / tidak cukup': brg ? 'stok ' + brg + ' ternyata sudah habis' : 'stok barangnya ternyata sudah habis',
+    'Pembeli membatalkan': 'pembatalan ' + (brg || 'pesanan') + ' sudah kami proses',
+    'Barang rusak / cacat': 'barang ' + (brg || 'pesanan') + ' rusak / cacat',
+    'Salah kirim / tidak sesuai': 'barang ' + (brg || 'pesanan') + ' tidak sesuai'}[e.alasan] || '';
+  const minta = !e.catatan && !/tunai/i.test(e.cara || '') ? ' Mohon kirimkan nomor rekening / e-wallet beserta nama pemiliknya untuk pengembalian dana.' : '';
+  return 'Halo' + (r.nama ? ' ' + r.nama : '') + ', ini Gatar Gear. ' + (sebab ? 'Mohon maaf, untuk pesanan ' + (r.no || '') + ' ' + sebab + '. ' : 'Terkait pesanan ' + (r.no || '') + ', ') +
+    'Dana ' + rp(e.nominal) + ' kami kembalikan' + (e.cara ? ' lewat ' + e.cara : '') + '.' + minta + ' Terima kasih atas pengertiannya.';
+}
+function linkRefundWa(r, e) { const wa = waNomor(r.wa); return wa ? `<a href="https://wa.me/${wa}?text=${encodeURIComponent(teksRefundWa(r, e))}" target="_blank" rel="noopener">💬 Kabari pembeli</a>` : ''; }
+function onlRefund(r) {
+  const info = bacaArr(r.refund_info);
+  if (!info.length) return '';
+  return `<div class="onl-refund">${info.map(e => `<div class="rf-e"><b>↩ ${rp(e.nominal)}</b><span class="ket">${esc(e.tanggal || '')} · ${esc(e.alasan || '')}${(e.items || []).length ? ' · ' + esc(e.items.map(x => x.nama + ' ×' + x.q).join(', ')) : ''}${e.cara ? ' · lewat ' + esc(e.cara) : ''}${e.catatan ? ' · ' + esc(e.catatan) : ''}${(e.kembali || []).length ? ' · stok kembali: ' + esc(e.kembali.map(x => x.nama + ' +' + x.q).join(', ')) : ''}</span>${linkRefundWa(r, e)}<button type="button" class="ghost small" data-rf-batal="${esc(r.id)}" data-k="${esc(e.k)}">Batalkan</button></div>`).join('')}</div>`;
+}
+function peringatanKurang(id, kurang) {
+  const r = (onlData || []).find(x => x.id === id);
+  $('onlMsg').className = 'msg';
+  $('onlMsg').innerHTML = `<div class="onl-kurang"><b>⚠ Stok tidak cukup untuk ${esc(r && r.no || 'pesanan ini')}</b><span>${esc(kurang.map(k => k.nama + ' (dipesan ' + k.q + ', kurang ' + k.kurang + ')').join(', '))}. Barangnya kemungkinan sudah terjual ke pembeli lain. Hubungi pembeli: tawarkan inden / ganti barang, atau kembalikan dananya.</span>
+    <div class="onl-aksi"><button type="button" class="small" data-onl-refund="${esc(id)}" data-kurang="${esc(JSON.stringify(kurang))}">↩ Refund barang yang kurang</button>${r && waNomor(r.wa) ? `<a href="https://wa.me/${waNomor(r.wa)}?text=${encodeURIComponent('Halo' + (r.nama ? ' ' + r.nama : '') + ', ini Gatar Gear. Mohon maaf, untuk pesanan ' + (r.no || '') + ' stok ' + kurang.map(k => k.nama).join(', ') + ' ternyata sudah habis. Apakah mau menunggu (inden), ganti barang lain, atau dananya kami kembalikan?')}" target="_blank" rel="noopener">💬 Tanya pembeli (inden / refund)</a>` : ''}</div></div>`;
+  $('onlMsg').scrollIntoView({block: 'nearest'});
+}
+var rfCur = null;
+function bukaRefund(r, kurang) {
+  const barang = bacaArr(r.barang), sudahQ = {};
+  bacaArr(r.refund_info).forEach(e => (e.items || []).forEach(x => { sudahQ[x.i] = (sudahQ[x.i] || 0) + Number(x.q || 0); }));
+  const sisa = Number(r.jumlah || 0) - Number(r.refund || 0);
+  rfCur = {r, barang, sudahQ, sisa, manual: false};
+  const f = $('rfForm'); f.reset();
+  $('rfInfo').innerHTML = `${esc(r.no || '')} · ${esc(r.nama || '')} · dibayar <b>${rp(r.jumlah)}</b>${Number(r.refund) > 0 ? ' · sudah direfund ' + rp(r.refund) : ''} · bisa direfund maks. <b>${rp(sisa)}</b>`;
+  const krg = {}; (kurang || []).forEach(k => { krg[k.nama] = k.kurang; });
+  $('rfBarang').innerHTML = barang.length ? barang.map((b, i) => {
+    const bisa = Number(b.q) - (sudahQ[i] || 0), satuan = Number(b.jumlah || b.harga * b.q) / Number(b.q || 1), pilih = krg[b.nama] && bisa > 0;
+    return `<label class="rf-it${bisa > 0 ? '' : ' mati'}" data-i="${i}" data-satuan="${satuan}"><input type="checkbox" class="rf-pilih"${pilih ? ' checked' : ''}${bisa > 0 ? '' : ' disabled'}>
+      <span class="nm">${esc(b.nama)}<small>dipesan ${esc(b.q)} × ${rp(satuan)}${sudahQ[i] ? ' · sudah direfund ' + sudahQ[i] : ''}${b.tingkat ? ' · harga ' + esc(b.tingkat.toLowerCase()) : ''}</small></span>
+      <input type="number" class="rf-q" min="1" max="${Math.max(1, bisa)}" value="${pilih ? Math.min(bisa, krg[b.nama]) : Math.max(1, bisa)}"${bisa > 0 ? '' : ' disabled'} aria-label="Jumlah refund ${esc(b.nama)}"></label>`;
+  }).join('') : '<div class="sub">Pesanan ini tidak punya rincian barang (dicatat manual). Isi nominalnya saja.</div>';
+  if (kurang && kurang.length) f.alasan.value = 'Stok habis / tidak cukup';
+  f.cara.value = r.metode === 'BRI' ? 'Transfer BRI' : r.metode === 'Mandiri' ? 'Transfer Mandiri' : '';
+  rfStokBawaan(); rfHitung();
+  $('rfMsg').textContent = ''; $('rfSimpan').disabled = false;
+  $('rfDlg').showModal();
+}
+// Stok dikembalikan hanya bila barangnya memang kembali ke toko
+function rfStokBawaan() { const v = $('rfForm').alasan.value; $('rfForm').stok.checked = v === 'Pembeli membatalkan' || v === 'Salah kirim / tidak sesuai'; }
+function rfItems() {
+  return [...document.querySelectorAll('#rfBarang .rf-it')].filter(el => el.querySelector('.rf-pilih').checked)
+    .map(el => ({i: Number(el.dataset.i), q: Math.max(1, Math.floor(Number(el.querySelector('.rf-q').value) || 0)), satuan: Number(el.dataset.satuan)}));
+}
+function rfHitung() {
+  if (!rfCur) return;
+  const f = $('rfForm'), it = rfItems(), ong = angka(f.ongkir.value) || 0;
+  const brg = Math.round(it.reduce((a, x) => a + x.q * x.satuan, 0)), saran = Math.min(rfCur.sisa, brg + ong);
+  if (!rfCur.manual) f.nominal.value = saran ? ribuan(saran) : '';
+  $('rfHitung').innerHTML = (it.length || ong ? `Hitungan: barang ${rp(brg)}${ong ? ' + ongkir ' + rp(ong) : ''} = <b>${rp(brg + ong)}</b>${brg + ong > rfCur.sisa ? ' (dibatasi sisa ' + rp(rfCur.sisa) + ')' : ''}.` : 'Centang barang yang direfund, atau isi nominal langsung.') +
+    (rfCur.r.voucher || rfCur.r.potongan ? ' Pesanan ini memakai voucher / potongan ongkir — sesuaikan nominal bila perlu.' : '') +
+    ' Refund dicatat sebagai <b>Pengeluaran</b> di Keuangan.';
+}
+$('rfForm').addEventListener('input', e => {
+  if (e.target.name === 'nominal') { rfCur.manual = true; return; }
+  if (e.target.classList.contains('rf-q')) { const cb = e.target.closest('.rf-it').querySelector('.rf-pilih'); if (!cb.checked) cb.checked = true; }
+  rfHitung();
+});
+$('rfForm').addEventListener('change', e => { if (e.target.name === 'alasan') rfStokBawaan(); rfHitung(); });
+$('rfForm').addEventListener('focusout', e => { if (['nominal', 'ongkir'].includes(e.target.name) && e.target.value) e.target.value = ribuan(angka(e.target.value)); });
+$('rfBatal').addEventListener('click', () => $('rfDlg').close());
+$('rfForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, m = $('rfMsg'), salah = t => { m.textContent = t; m.className = 'msg err'; };
+  const nominal = angka(f.nominal.value) || 0, it = rfItems();
+  if (!f.alasan.value) return salah('Pilih alasan refund.');
+  if (!(nominal > 0)) return salah('Isi nominal refund.');
+  if (nominal > rfCur.sisa) return salah('Nominal melebihi yang bisa direfund (' + rp(rfCur.sisa) + ').');
+  if (!confirm(`Catat refund ${rp(nominal)} untuk ${rfCur.r.no || rfCur.r.nama || 'pesanan ini'}?\n\n• Dicatat sebagai Pengeluaran di Keuangan\n${f.stok.checked && it.length ? '• Barang dikembalikan ke stok (sebanyak yang dulu dipotong)\n' : ''}• Kirim dananya ke pembeli sendiri (transfer / tunai) — aplikasi tidak mengirim uang.`)) return;
+  $('rfSimpan').disabled = true; m.textContent = 'Menyimpan…'; m.className = 'msg';
+  try {
+    const j = await db.call({action: 'bayar-refund', id: rfCur.r.id, data: {items: it.map(x => ({i: x.i, q: x.q})), ongkir: angka(f.ongkir.value) || 0, nominal, alasan: f.alasan.value, cara: f.cara.value.trim(), catatan: f.catatan.value.trim(), stok: f.stok.checked}});
+    onlData = j.data || onlData; $('rfDlg').close(); cekNotifOnline(); renderOnline();
+    const r = (onlData || []).find(x => x.id === rfCur.r.id) || rfCur.r, ent = bacaArr(r.refund_info).find(x => x.k === j.hasil.k) || {nominal, alasan: f.alasan.value, items: [], cara: f.cara.value.trim()};
+    $('onlMsg').className = 'msg';
+    $('onlMsg').innerHTML = `Refund ${rp(nominal)} dicatat sebagai pengeluaran${(j.hasil.kembali || []).length ? ', stok kembali: ' + esc(j.hasil.kembali.map(x => x.nama + ' +' + x.q).join(', ')) : ''}. Jangan lupa kirim dananya ke pembeli. ${linkRefundWa(r, ent)}`;
+    if (db.cek) db.cek().catch(() => {});
+  } catch (err) { salah('Gagal: ' + (err.message || err)); $('rfSimpan').disabled = false; }
+});
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-onl-refund]');
+  if (b) { const r = (onlData || []).find(x => x.id === b.dataset.onlRefund); if (r) bukaRefund(r, b.dataset.kurang ? JSON.parse(b.dataset.kurang) : null); return; }
+  const x = e.target.closest('[data-rf-batal]'); if (!x) return;
+  if (!confirm('Batalkan catatan refund ini?\n\n• Pengeluaran refund dihapus dari Keuangan\n• Stok yang sempat dikembalikan dipotong lagi\n\n(Hanya untuk salah input. Kalau dananya sudah dikirim ke pembeli, jangan dibatalkan.)')) return;
+  x.disabled = true;
+  try { const j = await db.call({action: 'bayar-refund-batal', id: x.dataset.rfBatal, k: x.dataset.k}); onlData = j.data || onlData; renderOnline(); onlSay('Catatan refund dibatalkan.'); if (db.cek) db.cek().catch(() => {}); }
+  catch (err) { x.disabled = false; onlSay('Gagal membatalkan refund: ' + (err.message || err), true); }
+});
 async function ubahOnline(id, data, pesanOk) {
   try {
     const j = await db.call({action: 'bayar-ubah', id, data});
     onlData = j.data || onlData; cekNotifOnline(); renderOnline(); onlSay(pesanOk);
+    if (j.kurang && j.kurang.length) peringatanKurang(id, j.kurang);
     if (db.cek) db.cek().catch(() => {}); // ambil transaksi Keuangan yang baru dicatat server
   } catch (err) { onlSay('Gagal menyimpan: ' + (err.message || err), true); renderOnline(); }
 }
@@ -2630,6 +2783,7 @@ async function muatOngkir(manual) {
 }
 function isiOngkir() {
   if (!ongCfg) return;
+  ongCfg.grosir = ongCfg.grosir || {aktif: false, lusinMin: 12, lusinPersen: 5, grosirMin: 36, grosirPersen: 10, minMargin: 5}; // server versi lama
   const f = $('ongForm'); f.hidden = false;
   f.querySelectorAll('input[name],select[name]').forEach(i => {
     if (i.closest('.ong-zrow')) return;
@@ -2673,6 +2827,22 @@ function contohPotongan(P) {
     return `Belanja ${rp(sub)} (margin ${rp(mg)}), ongkir ${rp(ong)} → ${p.total ? 'potongan ' + rp(p.total) + ' (' + p.daftar.join(' + ') + '), pembeli bayar ongkir ' + rp(ong - p.total) : 'tanpa potongan'}`;
   }).join('<br>');
 }
+// Contoh lusin/grosir (sama dengan diskonGrosir() di server) + jumlah barang di list yang mendapat potongan
+function contohGrosir(G) {
+  const el = $('ongGrosirContoh'); if (!el || !G) return;
+  if (!G.aktif) { el.innerHTML = 'Harga lusin &amp; grosir <b>nonaktif</b>.'; return; }
+  const dis = (beli, jual) => { const aman = p => p > 0 && beli > 0 && jual > 0 && jual * (1 - p / 100) >= beli * (1 + G.minMargin / 100); const l = aman(G.lusinPersen) ? G.lusinPersen : 0; return {l, g: aman(G.grosirPersen) ? G.grosirPersen : l}; };
+  const contoh = [[10000, 20000], [48000, 55000], [58000, 62000]].map(([b, j]) => { const d = dis(b, j); return `beli ${rp(b)} jual ${rp(j)} → ${d.l ? 'lusin −' + d.l + '%' : 'tanpa lusin'}, ${d.g ? 'grosir −' + d.g + '%' : 'tanpa grosir'}`; }).join('<br>');
+  const semua = SHEETS.flatMap(sh => sheetData[sh.key] || []).filter(r => r.nama && Number(r.jual) > 0);
+  let info = '';
+  if (!semua.length && !contohGrosir.muat && bisaEdit()) { contohGrosir.muat = true; Promise.resolve(loadSheets()).then(() => contohOngkir(), () => {}); }
+  if (semua.length) {
+    const d = semua.map(r => dis(Number(r.beli), Number(r.jual)));
+    const tanpaBeli = semua.filter(r => !(Number(r.beli) > 0)).length;
+    info = `<br><b>List barang sekarang (${semua.length} barang):</b> ${d.filter(x => x.g === G.grosirPersen && x.g).length} dapat grosir penuh, ${d.filter(x => x.l && x.g !== G.grosirPersen).length} hanya % lusin, ${d.filter(x => !x.l).length} harga normal` + (tanpaBeli ? ` (${tanpaBeli} di antaranya karena harga beli kosong — isi di List Barang)` : '') + '.';
+  }
+  el.innerHTML = `<b>Contoh:</b> ${G.lusinMin}–${G.grosirMin - 1} pcs = lusin, ≥ ${G.grosirMin} pcs = grosir.<br>` + contoh + info;
+}
 // Contoh hitungan supaya mudah dicek sebelum disimpan
 function contohOngkir() {
   let c; try { c = ambilOngkir(); } catch { return; }
@@ -2684,6 +2854,7 @@ function contohOngkir() {
     (L.aktif ? `Kurir lokal: 3 km → ${rp(lok(3))} · 8 km → ${rp(lok(8))} · 15 km → ${rp(lok(15))}${L.maksKm < 15 ? ' (di atas ' + L.maksKm + ' km = perlu dicek)' : ''}<br>` : 'Kurir lokal: nonaktif (pesanan ditandai perlu dicek)<br>') +
     (c.ekspedisi.aktif && z ? `Ekspedisi ke ${esc(z.nama)}: 1 kg → ${rp(eks(1))} · 3 kg → ${rp(eks(3))}` : 'Ekspedisi: nonaktif (pesanan ditandai perlu dicek)') +
     `<br>Batas bayar ${esc(c.menitBayar)} menit${c.kodeUnik ? ', + kode unik Rp1–99' : ''}.` + contohPotongan(c.promo);
+  contohGrosir(c.grosir);
 }
 $('ongForm').addEventListener('input', contohOngkir);
 $('ongForm').addEventListener('change', e => { const row = e.target.closest('.ong-zrow'); if (row && e.target.dataset.z === 'aktif') row.classList.toggle('mati', !e.target.checked); contohOngkir(); });

@@ -116,7 +116,9 @@ function tangani(req) {
       else if (aksi === 'belanja-batal') { batalBelanja(req.id); naikkanVersi(); return keluar({ok: true, data: bacaBelanja(), versi: versi()}); }
       else if (aksi === 'barang-hapus') { hapusBarang(req.sheet, req.row, req.nama); return keluar({ok: true}); }
       else if (aksi === 'barang-foto') { const url = simpanFoto(req.sheet, req.row, req.nama, req.data, req.mime); naikkanVersi(); return keluar({ok: true, url: url}); }
-      else if (aksi === 'bayar-ubah') { ubahBayar(req.id, req.data || {}); naikkanVersi(); return keluar({ok: true, data: bacaBayar()}); }
+      else if (aksi === 'bayar-ubah') { const x = ubahBayar(req.id, req.data || {}); naikkanVersi(); return keluar({ok: true, data: bacaBayar(), kurang: x.kurang}); }
+      else if (aksi === 'bayar-refund') { const x = refundBayar(req.id, req.data || {}); naikkanVersi(); return keluar({ok: true, hasil: x, data: bacaBayar()}); }
+      else if (aksi === 'bayar-refund-batal') { batalRefund(req.id, req.k); naikkanVersi(); return keluar({ok: true, data: bacaBayar()}); }
       else if (aksi === 'bayar-tambah') { tambahBayarManual(req.data || {}); naikkanVersi(); return keluar({ok: true, data: bacaBayar()}); }
       else if (aksi === 'bayar-hapus') { hapusBayar(req.id); naikkanVersi(); return keluar({ok: true, data: bacaBayar()}); }
       else if (aksi === 'aset-simpan') { const url = simpanAset(req.jenis, req.data, req.mime); return keluar({ok: true, url: url, data: bacaAset()}); }
@@ -269,10 +271,13 @@ function bacaBarang() {
 
 function bacaKatalog() {
   const semua = bacaBarang(), out = {};
+  let G = null; try { G = bacaOngkir().grosir; } catch (e) {}
   Object.keys(semua).forEach(key => {
     out[key] = semua[key].filter(r => r.nama).map(r => {
       const o = {};
       KOLOM_KATALOG.forEach(k => { o[k] = r[k]; });
+      const d = diskonGrosir(r, G);
+      if (d.l || d.g) o.grosir = d; // hanya persen yang berlaku, harga beli tidak ikut dikirim
       return o;
     });
   });
@@ -537,8 +542,8 @@ function hapusAset(jenis) {
 // Saat ditandai Lunas, otomatis dicatat sebagai Pendapatan di Keuangan (tab Transaksi).
 // Kolom baru selalu ditambahkan di akhir supaya data lama tetap terbaca.
 const KOLOM_BAYAR = ['id', 'waktu', 'no', 'nama', 'wa', 'metode', 'jumlah', 'rincian', 'status', 'bukti', 'catatan', 'sumber', 'diubah',
-  'kirim', 'alamat', 'subtotal', 'ongkir', 'kode_unik', 'kadaluarsa', 'barang', 'potongan', 'promo', 'voucher', 'potongan_voucher', 'ongkir_final', 'token', 'induk', 'stok_dipotong', 'lokasi'];
-const ANGKA_BAYAR = {jumlah: true, subtotal: true, ongkir: true, kode_unik: true, potongan: true, potongan_voucher: true, ongkir_final: true};
+  'kirim', 'alamat', 'subtotal', 'ongkir', 'kode_unik', 'kadaluarsa', 'barang', 'potongan', 'promo', 'voucher', 'potongan_voucher', 'ongkir_final', 'token', 'induk', 'stok_dipotong', 'lokasi', 'refund', 'refund_info'];
+const ANGKA_BAYAR = {jumlah: true, subtotal: true, ongkir: true, kode_unik: true, potongan: true, potongan_voucher: true, ongkir_final: true, refund: true};
 const STATUS_BAYAR = ['Belum bayar', 'Menunggu verifikasi', 'Lunas', 'Perlu dicek penjual', 'Kedaluwarsa', 'Ditolak', 'Batal'];
 const METODE_BAYAR = ['QRIS', 'BRI', 'Mandiri', 'Tunai', 'Lainnya'];
 const NAMA_FOLDER_BUKTI = 'Gatar Gear - Bukti Pembayaran';
@@ -696,6 +701,9 @@ const ONGKIR_BAWAAN = {
   // batasMargin % dari margin kotor pesanan (harga jual - harga beli), jadi toko tidak rugi karena ongkir.
   // Ongkir final (diisi penjual setelah tahu ongkir sebenarnya)
   selisih: {ambang: 5000, jamTagihan: 24, hariVoucher: 90, minKembali: 1000},
+  // Harga lusin & grosir: potongan % per barang menurut jumlah. Hanya untuk barang yang harga belinya terisi,
+  // dan hanya kalau setelah dipotong harga per pcs masih >= harga beli + minMargin % (toko tidak rugi).
+  grosir: {aktif: true, lusinMin: 12, lusinPersen: 5, grosirMin: 36, grosirPersen: 10, minMargin: 5},
   promo: {
     batasMargin: 30,
     subsidi: {aktif: false, jenis: 'tetap', nilai: 5000, maks: 10000, lokal: true, ekspedisi: true},
@@ -723,6 +731,10 @@ function rapikanOngkir(c) {
       maksKm: angkaOk(L.maksKm, 1, 1000, B.lokal.maksKm), faktorJalan: angkaOk(L.faktorJalan, 1, 3, B.lokal.faktorJalan), pembulatan: Math.round(angkaOk(L.pembulatan, 1, 100000, B.lokal.pembulatan))},
     ekspedisi: {aktif: E.aktif !== false, nama: potongTeks(E.nama, 60) || B.ekspedisi.nama, beratMin: angkaOk(E.beratMin, 0.1, 100, B.ekspedisi.beratMin),
       pembulatan: Math.round(angkaOk(E.pembulatan, 1, 100000, B.ekspedisi.pembulatan)), zona: zona},
+    grosir: (() => { const G = c.grosir || B.grosir, BG = B.grosir, lMin = Math.round(angkaOk(G.lusinMin, 2, 999, BG.lusinMin));
+      return {aktif: G.aktif !== false, lusinMin: lMin, lusinPersen: angkaOk(G.lusinPersen, 0, 30, BG.lusinPersen),
+        grosirMin: Math.max(lMin + 1, Math.round(angkaOk(G.grosirMin, 3, 9999, BG.grosirMin))), grosirPersen: angkaOk(G.grosirPersen, 0, 30, BG.grosirPersen),
+        minMargin: angkaOk(G.minMargin, 0, 100, BG.minMargin)}; })(),
     selisih: (() => { const X = c.selisih || {}, BX = B.selisih; return {ambang: Math.round(angkaOk(X.ambang, 0, 1e7, BX.ambang)),
       jamTagihan: Math.round(angkaOk(X.jamTagihan, 1, 720, BX.jamTagihan)), hariVoucher: Math.round(angkaOk(X.hariVoucher, 1, 3650, BX.hariVoucher)),
       minKembali: Math.round(angkaOk(X.minKembali, 0, 1e7, BX.minKembali))}; })(),
@@ -748,6 +760,7 @@ function opsiOngkirPublik() {
     lokal: {aktif: c.lokal.aktif, nama: c.lokal.nama, maksKm: c.lokal.maksKm},
     ekspedisi: {aktif: c.ekspedisi.aktif, nama: c.ekspedisi.nama, zona: c.ekspedisi.zona.filter(z => z.aktif).map(z => ({id: z.id, nama: z.nama, hari: z.hari}))},
     voucher: adaVoucherAktif(),
+    grosir: c.grosir.aktif ? {lusinMin: c.grosir.lusinMin, lusinPersen: c.grosir.lusinPersen, grosirMin: c.grosir.grosirMin, grosirPersen: c.grosir.grosirPersen} : null,
     gratis: c.promo.gratis.aktif && c.promo.batasMargin > 0 ? {minBelanja: c.promo.gratis.minBelanja, maksPotongan: c.promo.gratis.maksPotongan, lokal: c.promo.gratis.lokal, ekspedisi: c.promo.gratis.ekspedisi} : null};
 }
 // Perkiraan berat (kg) per barang dari nama/jenis (sama dengan katalog)
@@ -776,6 +789,16 @@ function katalogUntukHitung(segar) {
   try { cache.put('katalog-hitung', JSON.stringify(semua), 60); } catch (e) {}
   return semua;
 }
+// Potongan lusin / grosir yang boleh untuk satu barang: {l: % lusin, g: % grosir}.
+// Tingkat yang membuat harga per pcs < harga beli + minMargin % tidak diberikan (grosir turun ke % lusin bila itu masih aman).
+function diskonGrosir(r, G) {
+  if (!G || !G.aktif) return {l: 0, g: 0};
+  const beli = Number(r.beli), jual = Number(r.jual);
+  if (!(beli > 0) || !(jual > 0)) return {l: 0, g: 0};
+  const aman = p => p > 0 && jual * (1 - p / 100) >= beli * (1 + G.minMargin / 100);
+  const l = aman(G.lusinPersen) ? G.lusinPersen : 0;
+  return {l: l, g: aman(G.grosirPersen) ? G.grosirPersen : l};
+}
 // Barang yang kolom Stok-nya masih kosong hanya boleh dipesan maksimal sekian per pesanan.
 const MAKS_TANPA_STOK = 3;
 const rupiah = n => 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID');
@@ -795,14 +818,21 @@ function hitungDasar(req, pakaiCache) {
     if (r.jual === '' || r.jual == null || isNaN(harga) || harga <= 0) throw new Error('Harga "' + r.nama + '" belum tersedia. Tanyakan ke toko lewat WhatsApp.');
     if (r.stok !== '' && r.stok != null && !isNaN(Number(r.stok)) && q > Number(r.stok)) throw new Error('Stok "' + r.nama + '" tinggal ' + Number(r.stok) + '.');
     if ((r.stok === '' || r.stok == null || isNaN(Number(r.stok))) && q > MAKS_TANPA_STOK) throw new Error('"' + r.nama + '" maksimal ' + MAKS_TANPA_STOK + ' per pesanan (stok sedang dicek toko).');
-    barang.push({id: r.id, nama: r.nama, jenis: r.jenis, harga: harga, beli: Number(r.beli) || 0, q: q, jumlah: harga * q});
+    const d = diskonGrosir(r, c.grosir), G = c.grosir;
+    const tingkat = q >= G.grosirMin && d.g ? ['Grosir', d.g] : q >= G.lusinMin && d.l ? ['Lusin', d.l] : null;
+    const asli = harga * q, potong = tingkat ? Math.floor(asli * tingkat[1] / 100 / 100) * 100 : 0;
+    const b = {id: r.id, nama: r.nama, jenis: r.jenis, harga: harga, beli: Number(r.beli) || 0, q: q, jumlah: asli - potong};
+    if (potong > 0) { b.asli = asli; b.potong = potong; b.tingkat = tingkat[0]; b.persen = tingkat[1]; }
+    barang.push(b);
   });
   const subtotal = barang.reduce((s, b) => s + b.jumlah, 0);
   const berat = barang.reduce((s, b) => s + beratBarangServer(b) * b.q, 0);
-  const out = {barang: barang.map(b => ({id: b.id, nama: b.nama, harga: b.harga, q: b.q, jumlah: b.jumlah})), subtotal: subtotal,
+  const out = {barang: barang.map(b => { const x = {id: b.id, nama: b.nama, harga: b.harga, q: b.q, jumlah: b.jumlah};
+      if (b.potong) { x.asli = b.asli; x.potong = b.potong; x.tingkat = b.tingkat; x.persen = b.persen; } return x; }), subtotal: subtotal,
+    potonganGrosir: barang.reduce((s, b) => s + (b.potong || 0), 0),
     berat: Math.round(berat * 100) / 100, kirim: '', ongkir: 0, ongkirKet: '', perluCek: false, alasan: '', total: subtotal};
   // margin kotor (rahasia, tidak ikut dikirim ke pembeli karena tidak enumerable)
-  Object.defineProperty(out, '_margin', {value: barang.reduce((s, b) => s + (b.beli > 0 ? (b.harga - b.beli) * b.q : 0), 0), enumerable: false});
+  Object.defineProperty(out, '_margin', {value: barang.reduce((s, b) => s + marginBaris(b), 0), enumerable: false});
   const kirim = ['ambil', 'lokal', 'ekspedisi'].indexOf(req.kirim) >= 0 ? req.kirim : 'ambil';
   out.kirim = kirim;
   const perluCek = alasan => { out.perluCek = true; out.alasan = alasan; out.ongkir = null; out.total = subtotal; return out; };
@@ -846,12 +876,18 @@ function hitungDasar(req, pakaiCache) {
   out.total = subtotal + out.ongkir;
   return out;
 }
+// Margin kotor satu baris (setelah potongan lusin/grosir). Tanpa harga beli: dianggap 0 (aman untuk toko).
+function marginBaris(b) {
+  if (!(b.beli > 0)) return 0;
+  const jual = b.jumlah != null ? Number(b.jumlah) : b.harga * b.q;
+  return Math.max(0, jual - b.beli * b.q);
+}
 function hitungPotongan(P, barang, subtotal, ongkir, kirim) {
   const hasil = {total: 0, daftar: [], kurang: 0}, G = P.gratis, S = P.subsidi;
   if (G.aktif && G[kirim] && subtotal < G.minBelanja) hasil.kurang = G.minBelanja - subtotal;
   if (!(ongkir > 0)) return hasil;
   // margin kotor: barang tanpa harga beli dianggap tidak punya margin (aman untuk toko)
-  const margin = barang.reduce((s, b) => s + (b.beli > 0 ? (b.harga - b.beli) * b.q : 0), 0);
+  const margin = barang.reduce((s, b) => s + marginBaris(b), 0);
   let sisa = Math.max(0, Math.floor(margin * P.batasMargin / 100)), ong = ongkir;
   const tambah = (nama, n) => { n = Math.floor(Math.min(n, sisa, ong) / 100) * 100; if (n > 0) { hasil.daftar.push({nama: nama, nilai: n}); hasil.total += n; sisa -= n; ong -= n; } };
   if (S.aktif && S[kirim]) tambah('Subsidi ongkir', S.jenis === 'persen' ? Math.min(ongkir * S.nilai / 100, S.maks > 0 ? S.maks : Infinity) : S.nilai);
@@ -1106,6 +1142,7 @@ function buatPesanan(req) {
     kedaluwarsakan(sh);
     const h = hitungPesanan(req, false);
     if (h.voucherError) throw new Error('Voucher: ' + h.voucherError);
+    cekStokDitahan(sh, h.barang, c.menitBayar);
     const no = nomorPesananServer(sh, metode);
     const tunai = metode === 'Tunai';
     const kode = !h.perluCek && !tunai && c.kodeUnik ? pilihKodeUnik(sh, h.total) : 0;
@@ -1116,7 +1153,7 @@ function buatPesanan(req) {
     const lat = Number(req.lat), lng = Number(req.lng);
     const lokasi = h.kirim === 'lokal' && req.lat != null && req.lng != null && req.lat !== '' && req.lng !== '' && isFinite(lat) && isFinite(lng) &&
       Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? lat.toFixed(6) + ',' + lng.toFixed(6) : '';
-    const rincian = h.barang.map(b => b.nama + ' x' + b.q + ' = ' + rupiah(b.jumlah)).join('\n') + '\nSubtotal ' + rupiah(h.subtotal) +
+    const rincian = h.barang.map(b => b.nama + ' x' + b.q + ' = ' + rupiah(b.jumlah) + (b.potong ? ' (harga ' + b.tingkat.toLowerCase() + ' -' + b.persen + '%, hemat ' + rupiah(b.potong) + ')' : '')).join('\n') + '\nSubtotal ' + rupiah(h.subtotal) +
       '\n' + (h.perluCek ? 'Ongkir perlu dicek: ' + h.alasan : (h.kirim === 'ambil' ? 'Ambil di toko' : h.ongkirKet + ' = ' + rupiah(h.ongkirAsli))) +
       (h.promo || []).map(x => '\n' + x.nama + ' -' + rupiah(x.nilai)).join('') +
       (kode ? '\nKode unik ' + rupiah(kode) : '') + (alamat && h.kirim !== 'ambil' ? '\nAlamat: ' + alamat : '') +
@@ -1133,6 +1170,35 @@ function buatPesanan(req) {
     return {no: no, id: o.id, status: status, total: total, kodeUnik: kode, kadaluarsa: kadaluarsa ? kadaluarsa.toISOString() : '', menit: c.menitBayar, rincian: h, alasan: h.alasan};
   } finally { lock.releaseLock(); }
 }
+// Stok yang sedang "ditahan" pesanan lain (belum bayar & belum lewat batas, atau bukti bayar menunggu dicek),
+// supaya barang terakhir tidak terjual ke dua pembeli sekaligus.
+const kunciBarang = (id, nama) => String(id || '').trim() + '|' + String(nama || '').trim();
+function stokDitahan(sh) {
+  const n = sh.getLastRow(), out = {};
+  if (n < 2) return out;
+  const iS = KOLOM_BAYAR.indexOf('status'), iK = KOLOM_BAYAR.indexOf('kadaluarsa'), iB = KOLOM_BAYAR.indexOf('barang'), now = Date.now();
+  sh.getRange(2, 1, n - 1, KOLOM_BAYAR.length).getValues().forEach(r => {
+    const st = r[iS];
+    if (!(st === 'Menunggu verifikasi' || (st === 'Belum bayar' && r[iK] instanceof Date && r[iK].getTime() >= now))) return;
+    let b = []; try { b = JSON.parse(String(r[iB] || '[]')); } catch (e) {}
+    (Array.isArray(b) ? b : []).forEach(x => { if (x && x.q > 0) { const k = kunciBarang(x.id, x.nama); out[k] = (out[k] || 0) + Number(x.q); } });
+  });
+  return out;
+}
+function cekStokDitahan(sh, barang, menit) {
+  const tahan = stokDitahan(sh), kat = katalogUntukHitung(false);
+  barang.forEach(b => {
+    const ditahan = tahan[kunciBarang(b.id, b.nama)] || 0;
+    if (!ditahan) return;
+    const r = kat.find(x => (b.id && String(x.id) === String(b.id) && x.nama === b.nama)) || kat.find(x => x.nama === b.nama);
+    if (!r || r.stok === '' || r.stok == null || isNaN(Number(r.stok))) return;
+    const sisa = Math.max(0, Number(r.stok) - ditahan);
+    if (b.q <= sisa) return;
+    throw new Error(sisa > 0
+      ? 'Stok "' + b.nama + '" yang bisa dipesan tinggal ' + sisa + ' (sisanya sedang menunggu pembayaran pembeli lain).'
+      : '"' + b.nama + '" sedang dipesan pembeli lain dan menunggu pembayaran. Coba lagi dalam ±' + menit + ' menit, atau tanyakan ke toko lewat WhatsApp.');
+  });
+}
 // Pembeli mengecek status pesanannya sendiri (no + nomor WA harus cocok)
 function statusPesanan(req) {
   batasPublik('sts', 60);
@@ -1143,7 +1209,7 @@ function statusPesanan(req) {
   if (r < 0) throw new Error('Pesanan tidak ditemukan.');
   const o = bacaBaris(sh, r);
   if (digitWa(o.wa).slice(-6) !== digitWa(wa).slice(-6)) throw new Error('Pesanan tidak ditemukan.');
-  return {no: o.no, status: o.status, total: Number(o.jumlah) || 0, metode: o.metode, nama: o.nama, bukti: !!o.bukti,
+  return {no: o.no, status: o.status, total: Number(o.jumlah) || 0, metode: o.metode, nama: o.nama, bukti: !!o.bukti, refund: Number(o.refund) || 0,
     kadaluarsa: o.kadaluarsa instanceof Date ? o.kadaluarsa.toISOString() : '', diubah: o.diubah instanceof Date ? o.diubah.toISOString() : ''};
 }
 // Pesanan "Belum bayar" yang lewat batas waktu menjadi "Kedaluwarsa"
@@ -1200,11 +1266,14 @@ function sinkronStok(o, baruLunas) {
     if (i < 0 && id && ids) { const cocok = ids.map((r, j) => String(r[0]).trim() === id ? j : -1).filter(j => j >= 0); if (cocok.length === 1) i = cocok[0]; }
     return i < 0 ? 0 : i + 2;
   };
+  let tercatat = false; // stok barang terakhir yang diubah memang tercatat (bukan kosong)
   const ubahStok = (key, row, delta) => {
     const s = ambil(key);
+    tercatat = false;
     if (!s.kol.stok) return 0;
     const v = s.sh.getRange(row, s.kol.stok).getValue();
     if (v === '' || v == null || isNaN(Number(v))) return 0;
+    tercatat = true;
     const lama = Number(v), baru = Math.max(0, lama + delta);
     if (baru !== lama) tulisBarang(s, row, {stok: baru});
     return baru - lama;
@@ -1213,7 +1282,7 @@ function sinkronStok(o, baruLunas) {
     let daftar = [];
     try { daftar = JSON.parse(String(o.barang || '[]')); } catch (e) {}
     if (!Array.isArray(daftar)) daftar = [];
-    const catat = [];
+    const catat = [], kurang = [];
     daftar.forEach(b => {
       const q = Math.floor(Number(b && b.q) || 0), id = String(b && b.id || '').trim(), nama = String(b && b.nama || '').trim();
       if (q < 1) return;
@@ -1222,10 +1291,13 @@ function sinkronStok(o, baruLunas) {
         if (!row) continue;
         const d = ubahStok(key, row, -q);
         if (d) catat.push({s: key, id: id, nama: nama, q: -d});
+        // stok di spreadsheet tidak cukup (mis. barang terakhir sudah dibeli orang lain): penjual perlu refund / inden
+        if (tercatat && -d < q) kurang.push({nama: nama, q: q, kurang: q + d});
         break;
       }
     });
     o.stok_dipotong = JSON.stringify(catat);
+    if (kurang.length) Object.defineProperty(o, '_kurang', {value: kurang, enumerable: false});
   } else {
     let catat = [];
     try { catat = JSON.parse(sudah); } catch (e) {}
@@ -1358,6 +1430,9 @@ function ubahBayar(id, data) {
   const sh = sheetBayar(), r = barisBayar(sh, 'id', id);
   if (r < 0) throw new Error('Data pemasukan tidak ditemukan (mungkin sudah dihapus).');
   const o = bacaBaris(sh, r), statusLama = o.status;
+  const sudahRefund = Number(o.refund) || 0;
+  if (sudahRefund && data.status != null && data.status !== 'Lunas') throw new Error('Pesanan ini sudah ada refund ' + rupiah(sudahRefund) + '. Batalkan refund-nya dulu sebelum mengubah status.');
+  if (sudahRefund && data.jumlah != null && Math.round(Number(data.jumlah) || 0) < sudahRefund) throw new Error('Jumlah tidak boleh lebih kecil dari refund yang sudah dicatat (' + rupiah(sudahRefund) + ').');
   if (data.status != null) { if (STATUS_BAYAR.indexOf(data.status) < 0) throw new Error('Status tidak dikenal.'); o.status = data.status; }
   if (data.metode != null) { if (METODE_BAYAR.indexOf(data.metode) < 0) throw new Error('Metode tidak dikenal.'); o.metode = data.metode; }
   if (data.jumlah != null) o.jumlah = Math.max(0, Math.round(Number(data.jumlah) || 0));
@@ -1365,6 +1440,7 @@ function ubahBayar(id, data) {
   sinkronStok(o, statusLama !== 'Lunas');
   tulisBaris(sh, r, o);
   sinkronTrx(o);
+  return {kurang: o._kurang || []};
 }
 function tambahBayarManual(d) {
   const metode = METODE_BAYAR.indexOf(d.metode) >= 0 ? d.metode : 'Lainnya';
@@ -1381,9 +1457,96 @@ function hapusBayar(id) {
   const sh = sheetBayar(), r = barisBayar(sh, 'id', id);
   if (r < 0) return;
   const o = bacaBaris(sh, r);
+  if (Number(o.refund) > 0) throw new Error('Pesanan ini sudah ada refund. Batalkan refund-nya dulu sebelum menghapus.');
   o.status = 'Batal'; sinkronTrx(o); sinkronStok(o);
   if (o.bukti) { try { DriveApp.getFileById(o.bukti).setTrashed(true); } catch (e) {} }
   sh.deleteRow(r);
+}
+// ===== Refund pesanan online yang sudah Lunas =====
+// Contoh: barang terakhir ternyata sudah terjual, pembeli batal, barang rusak.
+// Refund dicatat sebagai Pengeluaran (trx "refund-<id>-<k>"); pemasukan Lunas tetap ada, jadi pembukuan rapi.
+// Stok hanya dikembalikan sebanyak yang dulu benar-benar dipotong pesanan ini (kolom stok_dipotong).
+const ALASAN_REFUND = ['Stok habis / tidak cukup', 'Pembeli membatalkan', 'Barang rusak / cacat', 'Salah kirim / tidak sesuai', 'Lainnya'];
+const bacaJson = v => { try { const x = JSON.parse(String(v || '')); return Array.isArray(x) ? x : []; } catch (e) { return []; } };
+function ubahStokBaris(s, row, delta) {
+  if (!s.kol.stok) return 0;
+  const v = s.sh.getRange(row, s.kol.stok).getValue();
+  if (v === '' || v == null || isNaN(Number(v))) return 0;
+  const lama = Number(v), baru = Math.max(0, lama + delta);
+  if (baru !== lama) tulisBarang(s, row, {stok: baru});
+  return baru - lama;
+}
+function refundBayar(id, d) {
+  const sh = sheetBayar(), r = barisBayar(sh, 'id', id);
+  if (r < 0) throw new Error('Pesanan tidak ditemukan.');
+  const o = bacaBaris(sh, r);
+  if (o.status !== 'Lunas') throw new Error('Refund hanya untuk pesanan yang sudah Lunas. Pesanan yang belum dibayar cukup diubah statusnya ke Batal.');
+  const info = bacaJson(o.refund_info), sudah = info.reduce((a, x) => a + (Number(x.nominal) || 0), 0);
+  const sisa = (Number(o.jumlah) || 0) - sudah;
+  const nominal = Math.round(Number(d.nominal));
+  if (!(nominal > 0)) throw new Error('Isi nominal refund.');
+  if (nominal > sisa) throw new Error('Nominal refund melebihi sisa pembayaran pesanan ini (' + rupiah(sisa) + ').');
+  const alasan = ALASAN_REFUND.indexOf(d.alasan) >= 0 ? d.alasan : '';
+  if (!alasan) throw new Error('Pilih alasan refund.');
+  const barang = bacaJson(o.barang), sudahQ = {};
+  info.forEach(x => (x.items || []).forEach(it => { sudahQ[it.i] = (sudahQ[it.i] || 0) + Number(it.q || 0); }));
+  const items = (Array.isArray(d.items) ? d.items : []).map(x => ({i: Math.floor(Number(x && x.i)), q: Math.floor(Number(x && x.q))})).filter(x => x.q > 0);
+  items.forEach(x => {
+    const b = barang[x.i];
+    if (!b) throw new Error('Barang refund tidak dikenal. Muat ulang lalu coba lagi.');
+    if (x.q > Number(b.q) - (sudahQ[x.i] || 0)) throw new Error('"' + b.nama + '": jumlah refund melebihi jumlah yang dipesan.');
+    x.nama = String(b.nama || ''); x.id = String(b.id || '');
+  });
+  // stok kembali (opsional; barang rusak biasanya tidak dikembalikan ke stok)
+  const kembali = [];
+  if (d.stok && items.length) {
+    const catat = bacaJson(o.stok_dipotong), sheets = {}, ambil = k => sheets[k] || (sheets[k] = sheetBarang(k));
+    items.forEach(x => {
+      let perlu = x.q;
+      catat.forEach(c => {
+        if (perlu <= 0 || !c || !PRODUK_SHEET[c.s] || !(c.q > 0) || kunciBarang(c.id, c.nama) !== kunciBarang(x.id, x.nama)) return;
+        const n = Math.min(perlu, Number(c.q)), s = ambil(c.s), row = cariBarisBarang(s, String(c.id || ''), String(c.nama || ''));
+        if (!row) return;
+        const dlt = ubahStokBaris(s, row, n);
+        if (dlt > 0) { c.q = Number(c.q) - dlt; perlu -= dlt; kembali.push({s: c.s, id: c.id, nama: c.nama, q: dlt}); }
+      });
+    });
+    o.stok_dipotong = JSON.stringify(catat);
+    try { CacheService.getScriptCache().remove('katalog-hitung'); } catch (e) {}
+  }
+  const tz = Session.getScriptTimeZone(), tanggal = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  const k = 'r' + (info.length + 1) + Utilities.getUuid().slice(0, 4);
+  tulis('trx', 'refund-' + o.id + '-' + k, {tanggal: tanggal, jenis: 'keluar', jumlah: nominal,
+    keterangan: potongTeks('Refund ' + (o.no || '') + (o.nama ? ' · ' + o.nama : '') + ': ' + alasan + (items.length ? ' (' + items.map(x => x.nama + ' x' + x.q).join(', ') + ')' : ''), 450)}, false);
+  const e = {k: k, waktu: new Date().toISOString(), tanggal: tanggal, items: items, nominal: nominal, alasan: alasan,
+    cara: potongTeks(d.cara, 60), catatan: potongTeks(d.catatan, 300), kembali: kembali};
+  info.push(e);
+  o.refund = sudah + nominal; o.refund_info = JSON.stringify(info);
+  tulisBaris(sh, r, o);
+  return {k: k, nominal: nominal, sisa: sisa - nominal, kembali: kembali};
+}
+// Batalkan satu catatan refund (salah input): pengeluaran dihapus, stok yang dikembalikan dipotong lagi.
+function batalRefund(id, k) {
+  const sh = sheetBayar(), r = barisBayar(sh, 'id', id);
+  if (r < 0) throw new Error('Pesanan tidak ditemukan.');
+  const o = bacaBaris(sh, r), info = bacaJson(o.refund_info), i = info.findIndex(x => x && x.k === k);
+  if (i < 0) throw new Error('Catatan refund tidak ditemukan.');
+  const e = info[i], catat = bacaJson(o.stok_dipotong), sheets = {}, ambil = key => sheets[key] || (sheets[key] = sheetBarang(key));
+  (e.kembali || []).forEach(x => {
+    if (!x || !PRODUK_SHEET[x.s] || !(x.q > 0)) return;
+    const s = ambil(x.s), row = cariBarisBarang(s, String(x.id || ''), String(x.nama || ''));
+    if (!row) return;
+    const dlt = -ubahStokBaris(s, row, -Number(x.q));
+    if (!(dlt > 0)) return;
+    const c = catat.find(c => c && c.s === x.s && kunciBarang(c.id, c.nama) === kunciBarang(x.id, x.nama));
+    if (c) c.q = Number(c.q || 0) + dlt; else catat.push({s: x.s, id: x.id, nama: x.nama, q: dlt});
+  });
+  if ((e.kembali || []).length) { o.stok_dipotong = JSON.stringify(catat); try { CacheService.getScriptCache().remove('katalog-hitung'); } catch (err) {} }
+  hapus('trx', 'refund-' + o.id + '-' + e.k);
+  info.splice(i, 1);
+  o.refund = info.reduce((a, x) => a + (Number(x.nominal) || 0), 0) || '';
+  o.refund_info = info.length ? JSON.stringify(info) : '';
+  tulisBaris(sh, r, o);
 }
 function ambilBukti(id) {
   const sh = sheetBayar(), r = barisBayar(sh, 'id', id);
