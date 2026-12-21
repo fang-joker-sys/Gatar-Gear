@@ -334,7 +334,7 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
   <div class="psn-box psn-bayar" id="psnBayar" data-langkah="bayar"></div>
   <div class="psn-box konf" id="konfirmasi" data-langkah="keranjang bayar" hidden>
     <h3><span class="no">✓</span>Konfirmasi pembayaran (QRIS / transfer)</h3>
-    <p class="catatan" style="margin:0">Sudah bayar? Kirim bukti pembayaran di sini supaya pesananmu lebih cepat dicek. <b>Tidak wajib</b> — penjual tetap mengecek mutasi rekening / QRIS dengan kode pembayaran.</p>
+    <p class="catatan" style="margin:0">Sudah bayar? Kirim bukti pembayaran di sini supaya pesananmu lebih cepat dicek. <b>Tidak wajib</b> — penjual tetap mengecek pembayaran yang masuk ke rekening / QRIS.</p>
     <p class="catatan" id="konfLast" style="margin:0;color:#fdba74"></p>
     <form id="bayarForm" class="psn-f" autocomplete="on" novalidate>
       <div class="lebar" id="konfRingkas"></div>
@@ -387,8 +387,8 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
 </dialog>
 <footer>Gatar Gear · Harga dapat berubah sewaktu-waktu. Hubungi toko untuk memastikan ketersediaan.</footer>
 
-<script src="ikon.js?v=20261221c"></script>
-<script src="lokasi.js?v=20261221c"></script>
+<script src="ikon.js?v=20261221d"></script>
+<script src="lokasi.js?v=20261221d"></script>
 <script>
 // ===== Kontak person (pesan lewat WhatsApp)
 const KONTAK = [
@@ -769,9 +769,9 @@ $('reqForm').addEventListener('submit', async e => {
 });
 tampilkanLokasi($('lokasiToko'));
 </script>
-<script src="qris.js?v=20261221c"></script>
-<script src="pesan.js?v=20261221c"></script>
-<script src="keatas.js?v=20261221c"></script>
+<script src="qris.js?v=20261221d"></script>
+<script src="pesan.js?v=20261221d"></script>
+<script src="keatas.js?v=20261221d"></script>
 <script>
 muat();
 setInterval(() => { if (!document.hidden) muat(); }, 30000);

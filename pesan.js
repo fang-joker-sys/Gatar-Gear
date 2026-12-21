@@ -1098,14 +1098,14 @@ function teksPesananServer() {
     ...(h.perluCek ? ['*Total*: ' + rp(h.total) + ' + ongkir (menunggu dicek penjual)', 'Mohon kabari ongkir dan total pembayarannya. Terima kasih.']
       : ['*Total bayar*: ' + rp(p.total) + (p.kodeUnik ? ' (termasuk kode unik ' + rp(p.kodeUnik) + ')' : ''),
          ...(p.batas ? ['Batas bayar: ' + new Date(p.batas).toLocaleString('id-ID', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})] : []),
-         ...(p.metodeKode !== 'tunai' ? ['', 'Setelah membayar, foto/screenshot *bukti pembayaran* saya lampirkan di chat ini (kode pembayaran ' + p.no + ').'] : [])]),
+         ...(p.metodeKode !== 'tunai' ? ['', 'Setelah membayar, foto/screenshot *bukti pembayaran* saya lampirkan di chat ini (pesanan ' + p.no + ').'] : [])]),
   ].join('\n');
 }
 // Kotak unggah bukti di halaman bayar (file yang dipilih disimpan di srv.bukti, jadi tidak hilang saat halaman digambar ulang)
 function kotakBukti() {
   const f = srv.bukti;
   return `<div class="pb-bukti"><div class="jdl"><i data-ik="unggah"></i> <b>Sudah bayar? Unggah bukti pembayaran</b></div>
-    <div class="catatan" style="margin:0">Supaya lebih cepat dicek. <b>Tidak wajib</b> — kalau lupa atau screenshot hilang, penjual tetap mengecek mutasi dengan kode pembayaran.</div>
+    <div class="catatan" style="margin:0">Supaya lebih cepat dicek. <b>Tidak wajib</b> — kalau lupa atau screenshot hilang, penjual tetap mengecek pembayaran yang masuk.</div>
     <label class="pb-pilih"><input type="file" accept="image/*" data-pb-file><span><i data-ik="unggah"></i> ${f ? 'Ganti foto' : 'Pilih foto / screenshot bukti'}</span></label>
     <div class="pb-prev" id="pbPrev">${f ? '<img alt="Pratinjau bukti" src="' + esc(srv.buktiUrl) + '"><span>' + esc(f.name || 'bukti') + '</span>' : ''}</div>
     <div class="pb-aksi"><button type="button" class="utama" data-pb-kirim${f ? '' : ' disabled'}><i data-ik="ok"></i> Kirim bukti pembayaran</button></div>
@@ -1155,9 +1155,10 @@ function renderBayar() {
     const r = PEMBAYARAN.rekening.find(x => x.kode === p.metodeKode);
     bayar = `<div class="pb-tf">${r ? `<div class="rek"><div><small>${esc(r.bank)}</small><b>${esc(r.no)}</b><small>a.n. ${esc(r.an)}</small></div><button type="button" data-salin="${esc(r.no)}">Salin</button></div>` : ''}
       <div class="pb-nom"><span>Transfer tepat</span><b>${rp(p.total)}</b><button type="button" data-salin="${p.total}">Salin</button></div>
-      <div class="catatan">${p.kodeUnik ? 'Transfer <b>persis</b> sampai 3 digit terakhir, dan ' : 'Transfer tepat sesuai total, lalu '}tulis <b>kode pembayaran</b> di berita/keterangan transfer.</div></div>`;
+      <div class="catatan">${p.kodeUnik ? 'Transfer <b>persis</b> sampai 3 digit terakhir, dan ' : 'Transfer tepat sesuai total, lalu '}boleh juga tulis <b>${esc(p.no)}</b> di berita transfer (tidak wajib).</div></div>`;
   }
-  if (!h.perluCek && !habis) bayar += kotakKode(p);
+  // kode pembayaran cukup ditampilkan untuk tunai (disebutkan di toko); QRIS/transfer terhubung otomatis lewat unggah bukti / WhatsApp
+  if (!h.perluCek && !habis && p.metodeKode === 'tunai') bayar += kotakKode(p);
   const unggah = !h.perluCek && !habis && p.metodeKode !== 'tunai';
   const lunasTeks = h.perluCek || habis ? '' : p.metodeKode === 'tunai' ? 'Pesanan disiapkan setelah dikonfirmasi penjual.' : 'Bayar sesuai total di atas, lalu <b>unggah buktinya</b> di bawah supaya lebih cepat dicek. Penjual menandai <b>Lunas</b> setelah dana masuk.';
   box.innerHTML = `${p.dipulihkan ? '<div class="pb-pulih"><i data-ik="info"></i> Pesananmu yang belum selesai dibuka kembali. Kalau sudah membayar, unggah buktinya di bawah.</div>' : ''}<div class="pb-kepala"><div><b>${h.perluCek ? 'Pesanan tercatat' : habis ? 'Waktu bayar habis' : 'Pesanan dibuat — selesaikan pembayaran'}</b><div class="pb-no">No. pesanan ${esc(p.no)}</div></div>
@@ -1192,7 +1193,7 @@ document.addEventListener('click', e => {
     // biarkan tautan membuka WhatsApp, lalu tutup pesanan di halaman
     setTimeout(() => {
       selesaiPesan(h.perluCek ? `<b>Pesanan ${esc(p.no)} terkirim!</b><p>Ongkir pesanan ini perlu dicek penjual. Tunggu balasan <b>${esc(p.kontak.nama)}</b> di WhatsApp untuk ongkir &amp; total sebelum membayar.</p>`
-        : `<b>Pesanan ${esc(p.no)} ${tutup ? 'tercatat' : 'terkirim'} — total ${rp(p.total)}</b><p>${p.metodeKode === 'tunai' ? 'Bayar tunai saat mengambil barang di toko.' : 'Selesaikan pembayaran sebelum batas waktu (kode pembayaran <b>' + esc(p.no) + '</b>), lalu unggah buktinya di <a href="#konfirmasi">Konfirmasi pembayaran</a> atau kirim lewat WhatsApp. Kalau lupa, tidak apa-apa — penjual tetap mengecek mutasi dengan kode pembayaran.'}</p>`);
+        : `<b>Pesanan ${esc(p.no)} ${tutup ? 'tercatat' : 'terkirim'} — total ${rp(p.total)}</b><p>${p.metodeKode === 'tunai' ? 'Bayar tunai saat mengambil barang di toko.' : 'Selesaikan pembayaran sebelum batas waktu, lalu unggah buktinya di <a href="#konfirmasi">Konfirmasi pembayaran</a> atau kirim lewat WhatsApp. Kalau lupa, tidak apa-apa — penjual tetap mengecek pembayaran yang masuk.'}</p>`);
       $('psAksi').innerHTML = `<a class="utama" href="${esc(waUrl)}" target="_blank" rel="noopener"><i data-ik="chat"></i> ${!h.perluCek && p.metodeKode !== 'tunai' ? 'WhatsApp penjual (kirim bukti bayar)' : 'Buka WhatsApp lagi'}</a>${qrisTerakhir ? `<button type="button" data-unduh-qris-terakhir><i data-ik="unduh"></i> Unduh QRIS ${rp(qrisTerakhir.nominal)}</button>` : ''}${!h.perluCek ? `<button type="button" data-cek-status="${esc(p.no)}" data-cek-wa="${esc(p.wa)}"><i data-ik="cari"></i> Cek status pembayaran</button>` : ''}<button type="button" data-tutup-selesai>Lanjut belanja</button>`;
       $('psAksi').insertAdjacentHTML('afterend', '<div id="psStatus"></div>');
       if (!h.perluCek && p.metodeKode !== 'tunai') pantauStatus(p.no, p.wa, 'psStatus', false);
