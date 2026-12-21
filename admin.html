@@ -109,6 +109,17 @@ td.actions button{margin-left:4px}
 .pindah-grp button.pindah{margin-left:0;min-width:30px;padding:4px 6px;font-weight:700;line-height:1}
 .pindah-grp button.pindah:first-child{border-radius:7px 0 0 7px}.pindah-grp button.pindah:last-child{border-radius:0 7px 7px 0;border-left:0}
 .pindah-grp button.pindah:disabled{opacity:.3;cursor:default}
+/* Geser baris: pegangan di kiri nama barang */
+.nm-w{display:flex;align-items:center;gap:4px}
+.nm-w>.nm-x{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:600px){.nm-w{min-width:128px}}
+.geser{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:32px;margin-left:-6px;color:#a1a1aa;font-size:17px;line-height:1;cursor:grab;border-radius:6px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.geser:hover{background:#f4f4f5;color:#3f3f46}
+body.sedang-geser,body.sedang-geser *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+tr.digeser td{opacity:.4;background:var(--accent-soft)}
+tr.jatuh-atas td{box-shadow:inset 0 3px 0 var(--accent)!important}
+tr.jatuh-bawah td{box-shadow:inset 0 -3px 0 var(--accent)!important}
+.geser-label{position:fixed;z-index:9999;left:0;top:0;max-width:min(280px,70vw);padding:7px 11px;border-radius:8px;background:#1c1d21;color:#fff;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.3)}
 tr.baru-pindah td{animation:barisPindah 1.4s ease-out}
 @keyframes barisPindah{from{background:var(--accent-soft)}to{background:transparent}}
 .sub{color:var(--muted);font-size:12px}
@@ -1582,6 +1593,7 @@ const keyOf = r => r.sheet + ':' + r.row;
 const findRow = k => { const [sh, row] = k.split(':'); return (sheetData[sh] || []).find(r => String(r.row) === row); };
 
 function renderSheet() {
+  if (geser) { pendingRender = true; return; } // jangan menggambar ulang saat baris sedang digeser
   pendingRender = false;
   const editable = bisaEdit() && sheetSource === 'server';
   $('sheetTabs').innerHTML = [{key: 'semua', label: 'Semua'}, ...SHEETS].map(sh =>
@@ -1647,20 +1659,23 @@ function renderSheet() {
     const b = (x, arah, lbl, t) => `<button type="button" class="ghost small pindah" ${x ? `data-pindah="${arah}" data-k="${esc(keyOf(r))}" data-ke="${esc(keyOf(x))}"` : 'disabled'} title="${t}" aria-label="${t}: ${esc(r.nama)}">${lbl}</button>`;
     return `<span class="pindah-grp">${b(atas, 'atas', '↑', 'Pindah ke atas')}${b(bawah, 'bawah', '↓', 'Pindah ke bawah')}</span>`;
   };
+  // Pegangan geser: tahan lalu geser baris ke atas/bawah (dalam kelompok & sheet yang sama)
+  const denganGeser = (r, i, arr, isi) => editable && (tetangga(arr, i, -1) || tetangga(arr, i, 1))
+    ? `<div class="nm-w"><span class="geser" data-geser="${esc(keyOf(r))}" title="Tahan lalu geser untuk memindahkan" aria-hidden="true">⠿</span><div class="nm-x">${isi}</div></div>` : isi;
   // Nama barang: klik untuk mengubah langsung di tabel
   const namaSel = (r, kls) => editable
     ? `<span class="${kls} nm-ed" data-nm-edit="${esc(keyOf(r))}" role="button" tabindex="0" title="Klik untuk ubah nama">${esc(r.nama) || '-'}</span>`
     : (kls ? `<span class="${kls}">${esc(r.nama) || '-'}</span>` : (esc(r.nama) || '-'));
   const barisRingkas = (r, i, arr) => `<tr${perluBeli(r) ? ' class="perlu"' : ''}>
       <td class="c-id">${editable ? `<input class="cell-in id-in" data-k="${esc(keyOf(r))}" data-f="id" value="${esc(r.id)}" placeholder="-" maxlength="20" autocomplete="off" spellcheck="false" aria-label="ID item ${esc(r.nama)}">` : (esc(r.id) || '-')}</td>
-      <td class="nm" title="${esc(r.nama)}${perluBeli(r) ? ' · perlu pembelian ulang' : ''}">${namaSel(r, 'nm-t')}</td>
+      <td class="nm" title="${esc(r.nama)}${perluBeli(r) ? ' · perlu pembelian ulang' : ''}">${denganGeser(r, i, arr, namaSel(r, 'nm-t'))}</td>
       <td class="num c-beli">${cellHarga(r, 'beli')}</td><td class="num">${cellHarga(r, 'jual')}</td>
       <td class="num">${cellStok(r)}</td>
       ${editable ? `<td class="actions">${tombolPindah(r, i, arr)}<button type="button" class="ghost small" data-bact="edit" data-k="${esc(keyOf(r))}">Edit</button></td>` : ''}
     </tr>`;
   const barisItem = (r, i, arr) => `<tr>
       <td>${editable ? `<input class="cell-in id-in" data-k="${esc(keyOf(r))}" data-f="id" value="${esc(r.id)}" placeholder="-" maxlength="20" autocomplete="off" spellcheck="false" aria-label="ID item ${esc(r.nama)}">` : (esc(r.id) || '-')}</td>
-      <td>${namaSel(r, '')}${showSumber ? `<br><span class="sub">${esc(r.sumber)}</span>` : ''}</td>
+      <td>${denganGeser(r, i, arr, namaSel(r, '') + (showSumber ? `<br><span class="sub">${esc(r.sumber)}</span>` : ''))}</td>
       <td>${esc(r.jenis) || '-'}</td>
       <td class="num">${cellHarga(r, 'beli')}</td><td class="num">${cellHarga(r, 'jual')}</td>
       <td class="num">${cellStok(r)}</td>
@@ -1717,22 +1732,83 @@ async function simpanBarang(r, data, inputEl) {
 
 const list = $('sheetList');
 // Pindahkan barang ke atas/bawah: baris di spreadsheet ikut pindah (urutan katalog "Urutan toko" juga berubah)
-var pindahJalan = false, sorotPindah = null;
-list.addEventListener('click', async e => {
-  const b = e.target.closest('[data-pindah]'); if (!b || pindahJalan) return;
-  const r = findRow(b.dataset.k), x = findRow(b.dataset.ke); if (!r || !x) return;
+var pindahJalan = false, sorotPindah = null, geser = null;
+list.addEventListener('click', e => {
+  const b = e.target.closest('[data-pindah]'); if (!b) return;
+  kirimPindah(findRow(b.dataset.k), findRow(b.dataset.ke), b.dataset.pindah);
+});
+async function kirimPindah(r, x, arah) {
+  if (!r || !x || pindahJalan) return;
   pindahJalan = true; list.querySelectorAll('button.pindah').forEach(t => { t.disabled = true; });
   $('sheetMsg').textContent = 'Memindahkan "' + r.nama + '"…'; $('sheetMsg').className = 'msg';
   try {
-    await db.call({action: 'barang-pindah', sheet: r.sheet, row: r.row, nama: r.nama, ke: x.row, namaKe: x.nama, arah: b.dataset.pindah});
-    sorotPindah = {sheet: r.sheet, nama: r.nama, arah: b.dataset.pindah};
+    await db.call({action: 'barang-pindah', sheet: r.sheet, row: r.row, nama: r.nama, ke: x.row, namaKe: x.nama, arah});
+    sorotPindah = {sheet: r.sheet, nama: r.nama, arah};
     await loadSheets();
-    $('sheetMsg').textContent = '"' + r.nama + '" dipindah ke ' + (b.dataset.pindah === 'atas' ? 'atas' : 'bawah') + ' "' + x.nama + '".'; $('sheetMsg').className = 'msg';
+    $('sheetMsg').textContent = '"' + r.nama + '" dipindah ke ' + arah + ' "' + x.nama + '".'; $('sheetMsg').className = 'msg';
   } catch (err) {
     $('sheetMsg').textContent = 'Gagal memindahkan: ' + (err.message || err); $('sheetMsg').className = 'msg err';
     renderSheet();
   } finally { pindahJalan = false; }
+}
+
+// Geser baris (mouse & sentuh) lewat pegangan ⠿. Data barang diambil saat mulai menggeser,
+// jadi kalau spreadsheet berubah di tengah jalan server menolak, bukan salah pindah.
+list.addEventListener('pointerdown', e => {
+  const h = e.target.closest('[data-geser]');
+  if (!h || geser || pindahJalan || !e.isPrimary || e.button) return;
+  e.preventDefault();
+  if (list.contains(document.activeElement)) document.activeElement.blur(); // simpan sel yang sedang diketik
+  if (!h.isConnected) return;
+  const r = findRow(h.dataset.geser); if (!r) return;
+  const tr = h.closest('tr');
+  const baris = [...tr.parentElement.querySelectorAll('[data-geser]')]
+    .map(p => ({tr: p.closest('tr'), r: findRow(p.dataset.geser)})).filter(b => b.r && b.r.sheet === r.sheet);
+  const label = document.createElement('div');
+  label.className = 'geser-label'; label.textContent = r.nama || r.id; document.body.append(label);
+  geser = {id: e.pointerId, h, r, tr, baris, asal: baris.findIndex(b => b.tr === tr), y: e.clientY, x: e.clientX, tujuan: null, label, raf: 0};
+  h.setPointerCapture(e.pointerId);
+  tr.classList.add('digeser'); document.body.classList.add('sedang-geser');
+  geserPosisi(); geser.raf = requestAnimationFrame(geserGulir);
 });
+function geserPosisi() {
+  const g = geser;
+  g.label.style.transform = `translate(${Math.max(8, Math.min(g.x + 16, innerWidth - g.label.offsetWidth - 8))}px,${g.y - 44}px)`;
+  const n = g.baris.filter(b => { const k = b.tr.getBoundingClientRect(); return k.top + k.height / 2 < g.y; }).length;
+  const t = n < g.asal ? {b: g.baris[n], arah: 'atas'} : n > g.asal + 1 ? {b: g.baris[n - 1], arah: 'bawah'} : null;
+  if (g.tujuan) g.tujuan.b.tr.classList.remove('jatuh-atas', 'jatuh-bawah');
+  if (t) t.b.tr.classList.add('jatuh-' + t.arah);
+  g.tujuan = t;
+}
+// Gulir otomatis saat pegangan didekatkan ke tepi atas/bawah daftar atau layar
+function geserGulir() {
+  const g = geser; if (!g) return;
+  const laju = (a, b) => g.y < a + 60 ? -Math.min(16, (a + 60 - g.y) / 4) : g.y > b - 60 ? Math.min(16, (g.y - b + 60) / 4) : 0;
+  const k = list.getBoundingClientRect(), awal = list.scrollTop;
+  const v = laju(Math.max(k.top, 0), Math.min(k.bottom, innerHeight)), w = laju(0, innerHeight);
+  if (v) list.scrollBy({top: v, behavior: 'instant'});
+  if (w && list.scrollTop === awal) scrollBy({top: w, behavior: 'instant'}); // halaman hanya digulir di tepi layar
+  geserPosisi();
+  g.raf = requestAnimationFrame(geserGulir);
+}
+function geserSelesai(simpan) {
+  const g = geser; if (!g) return;
+  geser = null;
+  cancelAnimationFrame(g.raf); g.label.remove();
+  document.body.classList.remove('sedang-geser'); g.tr.classList.remove('digeser');
+  if (g.tujuan) g.tujuan.b.tr.classList.remove('jatuh-atas', 'jatuh-bawah');
+  if (simpan && g.tujuan) {
+    const {b, arah} = g.tujuan;
+    b.tr[arah === 'atas' ? 'before' : 'after'](g.tr); // langsung terlihat, lalu disimpan ke spreadsheet
+    kirimPindah(g.r, b.r, arah);
+  } else if (pendingRender) renderSheet();
+}
+list.addEventListener('pointermove', e => { if (geser && e.pointerId === geser.id) { geser.x = e.clientX; geser.y = e.clientY; geserPosisi(); } });
+list.addEventListener('pointerup', e => { if (geser && e.pointerId === geser.id) { geser.x = e.clientX; geser.y = e.clientY; geserPosisi(); geserSelesai(true); } });
+list.addEventListener('pointercancel', e => { if (geser && e.pointerId === geser.id) geserSelesai(false); });
+list.addEventListener('lostpointercapture', e => { if (geser && e.pointerId === geser.id) geserSelesai(false); });
+list.addEventListener('contextmenu', e => { if (e.target.closest('[data-geser]')) e.preventDefault(); });
+document.addEventListener('keydown', e => { if (geser && e.key === 'Escape') { e.preventDefault(); geserSelesai(false); } });
 function editNama(span) {
   const r = findRow(span.dataset.nmEdit); if (!r) return;
   const inp = document.createElement('input');
