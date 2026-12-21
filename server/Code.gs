@@ -110,6 +110,7 @@ function tangani(req) {
       else if (aksi === 'barang-ubah') { ubahBarang(req.sheet, req.row, req.nama, req.data); return keluar({ok: true}); }
       else if (aksi === 'barang-tambah') { return keluar({ok: true, row: tambahBarang(req.sheet, req.data)}); }
       else if (aksi === 'jenis-ganti') { const n = gantiJenis(req.sheets, req.lama, req.baru); naikkanVersi(); return keluar({ok: true, jumlah: n}); }
+      else if (aksi === 'barang-pindah') { pindahBarang(req.sheet, req.row, req.nama, req.ke, req.namaKe, req.arah); return keluar({ok: true}); }
       else if (aksi === 'barang-hapus') { hapusBarang(req.sheet, req.row, req.nama); return keluar({ok: true}); }
       else if (aksi === 'barang-foto') { const url = simpanFoto(req.sheet, req.row, req.nama, req.data, req.mime); naikkanVersi(); return keluar({ok: true, url: url}); }
       else if (aksi === 'bayar-ubah') { ubahBayar(req.id, req.data || {}); naikkanVersi(); return keluar({ok: true, data: bacaBayar()}); }
@@ -305,6 +306,16 @@ function cekBaris(s, row, nama) {
 function ubahBarang(key, row, nama, data) {
   const s = sheetBarang(key);
   tulisBarang(s, cekBaris(s, row, nama), data);
+}
+
+// Pindahkan satu barang ke atas / ke bawah barang lain (urutan baris di sheet = urutan di katalog).
+// Seluruh baris ikut dipindah (format & isi tetap). Kedua baris dicek dulu supaya tidak salah pindah.
+function pindahBarang(key, row, nama, ke, namaKe, arah) {
+  const s = sheetBarang(key);
+  const a = cekBaris(s, row, nama), b = cekBaris(s, ke, namaKe);
+  if (a === b) return;
+  if (arah !== 'atas' && arah !== 'bawah') throw new Error('Arah pindah tidak dikenal.');
+  s.sh.moveRows(s.sh.getRange(a + ':' + a), arah === 'atas' ? b : b + 1);
 }
 
 // Barang baru diletakkan tepat di bawah barang terakhir dengan jenis yang sama,
