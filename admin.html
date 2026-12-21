@@ -574,6 +574,7 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
 .ong-grid input,.ong-zona input{width:100%}
 .ong-cek{display:flex!important;grid-auto-flow:column;align-items:center;gap:8px!important;font-size:13px!important;color:inherit!important}
 .ong-cek input{width:auto!important}
+.ong-hari{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:8px}
 .ong-zona{display:grid;gap:6px}
 .ong-zrow{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr) minmax(0,.8fr) auto auto;gap:8px;align-items:end;padding:8px;border:1px solid var(--line,#e5e7eb);border-radius:10px}
 .ong-zrow.mati{opacity:.55}
@@ -618,7 +619,7 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
       <summary>Penjualan online <span class="grup-titik" hidden></span></summary>
       <a href="katalog.html" target="_blank" rel="noopener" id="navKatalog">Buka katalog ↗</a>
       <a href="#" id="navShare">Bagikan katalog</a>
-      <a href="#ongkir">Aturan ongkir</a>
+      <a href="#ongkir">Aturan ongkir &amp; promo</a>
       <a href="#voucher">Voucher</a>
     </details>
     <details class="nav-grup" data-grup="toko">
@@ -825,7 +826,7 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
 <dialog id="buktiDlg"><div class="dlg-body"><h2 id="buktiJudul">Bukti pembayaran</h2><div id="buktiIsi" class="bukti-isi"></div><div class="dlg-actions"><span class="spacer"></span><button type="button" id="buktiTutup">Tutup</button></div></div></dialog>
 <div id="viewOngkir" hidden>
 <div class="hero"><div class="in">
-  <h1>Aturan ongkir</h1>
+  <h1>Aturan ongkir &amp; promo</h1>
   <p>Tarif ongkir yang dipakai <a href="katalog.html" target="_blank" rel="noopener">Katalog</a> saat checkout. Ongkir dan total <b>dihitung di server</b> (harga barang dari spreadsheet), jadi pembeli tidak bisa mengubahnya. Pesanan yang ongkirnya tidak bisa dihitung otomatis ditandai <b>Perlu dicek penjual</b> di Pemasukan online.</p>
 </div></div>
 <main>
@@ -874,6 +875,19 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
         </div>
         <div class="sub" id="ongGrosirContoh" style="margin-top:6px"></div>
       </div>
+      <div class="ong-sec"><h3>Promo hari tertentu (mis. Jumat Berkah)</h3>
+        <p class="sub" style="margin:0">Potongan <b>hingga</b> sekian % untuk pesanan online di hari yang dipilih (00.00–23.59 WIB). Per barang tetap dijaga pengaman margin di atas (barang bermargin tipis mendapat potongan lebih kecil, harga beli kosong tidak dapat). Pengumumannya otomatis tampil di running text katalog. <b>Semua pengaturan di halaman ini bisa diubah kapan saja</b> — berlaku untuk checkout berikutnya setelah disimpan; pesanan yang sudah dibuat tidak berubah.</p>
+        <div class="ong-grid">
+          <label class="ong-cek"><input type="checkbox" name="hariPromo.aktif"> Aktif</label>
+          <label>Nama promo<input name="hariPromo.nama" maxlength="40" placeholder="Jumat Berkah"></label>
+          <label>Potongan hingga (%)<input name="hariPromo.persen" type="number" min="0" max="30" step="0.5"></label>
+          <label>Minimal belanja (Rp)<input name="hariPromo.minBelanja" type="number" min="0" step="5000"></label>
+          <label>Potongan maksimal per pesanan (Rp, 0 = tanpa batas)<input name="hariPromo.maks" type="number" min="0" step="1000"></label>
+          <label class="ong-cek"><input type="checkbox" name="hariPromo.gabungGrosir"> Boleh digabung dengan harga lusin/grosir</label>
+        </div>
+        <div class="ong-hari" id="ongHari" role="group" aria-label="Hari promo"><span class="sub">Hari promo:</span><label class="ong-cek"><input type="checkbox" data-hari="0"> Minggu</label><label class="ong-cek"><input type="checkbox" data-hari="1"> Senin</label><label class="ong-cek"><input type="checkbox" data-hari="2"> Selasa</label><label class="ong-cek"><input type="checkbox" data-hari="3"> Rabu</label><label class="ong-cek"><input type="checkbox" data-hari="4"> Kamis</label><label class="ong-cek"><input type="checkbox" data-hari="5"> Jumat</label><label class="ong-cek"><input type="checkbox" data-hari="6"> Sabtu</label></div>
+        <div class="sub" id="ongHariContoh" style="margin-top:6px"></div>
+      </div>
       <div class="ong-sec"><h3>Potongan ongkir (supaya pembeli tidak batal)</h3>
         <p class="sub" style="margin:0">Urutan: subsidi → potongan belanja minimum. <b>Jumlah semua potongan tidak pernah melebihi batas % dari margin kotor pesanan</b> (harga jual − harga beli di spreadsheet), jadi toko tidak rugi karena ongkir. Barang yang harga belinya kosong dianggap tanpa margin (tidak mendapat potongan). Ambil di toko dan pesanan "perlu dicek" tidak mendapat potongan otomatis.</p>
         <div class="ong-grid">
@@ -905,7 +919,7 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
         </div>
       </div>
       <div class="ong-contoh" id="ongContoh"></div>
-      <div class="ong-aksi"><button type="submit" id="ongSimpan">Simpan aturan ongkir</button><button type="button" class="ghost" id="ongMuat">Muat ulang</button><span class="sub">Perubahan langsung berlaku untuk checkout berikutnya.</span></div>
+      <div class="ong-aksi"><button type="submit" id="ongSimpan">Simpan pengaturan</button><button type="button" class="ghost" id="ongMuat">Muat ulang</button><span class="sub">Perubahan langsung berlaku untuk checkout berikutnya.</span></div>
     </form>
     <div id="ongMsg" class="msg" role="status"></div>
   </section>
@@ -1151,11 +1165,11 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
 <footer>Gatar Gear · List item barang toko</footer>
 
 <script src="vendor/qrcode.min.js"></script>
-<script src="ikon.js?v=20261221a"></script>
-<script src="lokasi.js?v=20261221a"></script>
-<script src="mirip.js?v=20261221a"></script>
-<script src="keatas.js?v=20261221a"></script>
-<script src="pembukuan.js?v=20261221a" defer></script>
+<script src="ikon.js?v=20261221b"></script>
+<script src="lokasi.js?v=20261221b"></script>
+<script src="mirip.js?v=20261221b"></script>
+<script src="keatas.js?v=20261221b"></script>
+<script src="pembukuan.js?v=20261221b" defer></script>
 <script>
 const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2784,6 +2798,8 @@ async function muatOngkir(manual) {
 function isiOngkir() {
   if (!ongCfg) return;
   ongCfg.grosir = ongCfg.grosir || {aktif: false, lusinMin: 12, lusinPersen: 5, grosirMin: 36, grosirPersen: 10, minMargin: 5}; // server versi lama
+  ongCfg.hariPromo = ongCfg.hariPromo || {aktif: false, nama: 'Jumat Berkah', hari: [5], persen: 5, minBelanja: 50000, maks: 25000, gabungGrosir: false};
+  document.querySelectorAll('#ongHari [data-hari]').forEach(i => { i.checked = (ongCfg.hariPromo.hari || []).includes(Number(i.dataset.hari)); });
   const f = $('ongForm'); f.hidden = false;
   f.querySelectorAll('input[name],select[name]').forEach(i => {
     if (i.closest('.ong-zrow')) return;
@@ -2805,6 +2821,7 @@ function ambilOngkir() {
     const ks = i.name.split('.'), last = ks.pop(), o = ks.reduce((o, k) => o[k], c);
     o[last] = i.type === 'checkbox' ? i.checked : i.type === 'number' ? (i.value === '' ? '' : Number(i.value)) : i.value.trim();
   });
+  c.hariPromo.hari = [...document.querySelectorAll('#ongHari [data-hari]')].filter(i => i.checked).map(i => Number(i.dataset.hari));
   c.ekspedisi.zona = [...document.querySelectorAll('#ongZona .ong-zrow')].map(row => {
     const v = k => row.querySelector('[data-z="' + k + '"]');
     return {id: row.dataset.zid, nama: v('nama').value.trim(), perKg: Number(v('perKg').value) || 0, hari: v('hari').value.trim(), aktif: v('aktif').checked};
@@ -2843,6 +2860,14 @@ function contohGrosir(G) {
   }
   el.innerHTML = `<b>Contoh:</b> ${G.lusinMin}–${G.grosirMin - 1} pcs = lusin, ≥ ${G.grosirMin} pcs = grosir.<br>` + contoh + info;
 }
+function contohHari(H) {
+  const el = $('ongHariContoh'); if (!el || !H) return;
+  const nm = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'], hari = (H.hari || []).map(d => nm[d]);
+  if (!H.aktif || !hari.length || !(H.persen > 0)) { el.innerHTML = 'Promo hari tertentu <b>nonaktif</b>' + (H.aktif && !hari.length ? ' (pilih minimal satu hari)' : '') + '.'; return; }
+  const contoh = [60000, 200000, 1000000].filter(x => x >= H.minBelanja).map(x => `belanja ${rp(x)} → hemat hingga ${rp(Math.min(x * H.persen / 100, H.maks > 0 ? H.maks : Infinity))}`);
+  el.innerHTML = `<b>${esc(H.nama || 'Promo')}</b> setiap ${hari.join(', ')}: potongan hingga ${String(H.persen).replace('.', ',')}%${H.minBelanja ? ' untuk belanja ≥ ' + rp(H.minBelanja) : ''}${H.maks > 0 ? ', maks. ' + rp(H.maks) + ' per pesanan' : ''}${H.gabungGrosir ? ', bisa digabung harga lusin/grosir' : ', tidak digabung harga lusin/grosir (dipakai yang lebih besar)'}.` +
+    (contoh.length ? '<br>Contoh (barang bermargin cukup): ' + contoh.join(' · ') : '');
+}
 // Contoh hitungan supaya mudah dicek sebelum disimpan
 function contohOngkir() {
   let c; try { c = ambilOngkir(); } catch { return; }
@@ -2855,6 +2880,7 @@ function contohOngkir() {
     (c.ekspedisi.aktif && z ? `Ekspedisi ke ${esc(z.nama)}: 1 kg → ${rp(eks(1))} · 3 kg → ${rp(eks(3))}` : 'Ekspedisi: nonaktif (pesanan ditandai perlu dicek)') +
     `<br>Batas bayar ${esc(c.menitBayar)} menit${c.kodeUnik ? ', + kode unik Rp1–99' : ''}.` + contohPotongan(c.promo);
   contohGrosir(c.grosir);
+  contohHari(c.hariPromo);
 }
 $('ongForm').addEventListener('input', contohOngkir);
 $('ongForm').addEventListener('change', e => { const row = e.target.closest('.ong-zrow'); if (row && e.target.dataset.z === 'aktif') row.classList.toggle('mati', !e.target.checked); contohOngkir(); });
@@ -2873,8 +2899,9 @@ $('ongForm').addEventListener('submit', async e => {
   const c = ambilOngkir();
   if (!c.ekspedisi.zona.length) { ongSay('Minimal harus ada satu zona ekspedisi.', true); return; }
   if (c.ekspedisi.zona.some(z => z.aktif && !(z.perKg > 0))) { ongSay('Isi tarif per kg untuk semua zona yang aktif.', true); return; }
+  if (c.hariPromo.aktif && !c.hariPromo.hari.length) { ongSay('Pilih minimal satu hari untuk promo, atau nonaktifkan promonya.', true); return; }
   const btn = $('ongSimpan'); btn.disabled = true; ongSay('Menyimpan…');
-  try { const j = await db.call({action: 'ongkir-simpan', data: c}); ongCfg = j.data; isiOngkir(); ongSay('Aturan ongkir disimpan. Checkout katalog berikutnya memakai tarif ini.'); }
+  try { const j = await db.call({action: 'ongkir-simpan', data: c}); ongCfg = j.data; isiOngkir(); ongSay('Pengaturan disimpan. Checkout katalog berikutnya langsung memakai ongkir, harga lusin/grosir, dan promo yang baru.'); }
   catch (err) { ongSay('Gagal menyimpan: ' + (err.message || err), true); }
   finally { btn.disabled = false; }
 });

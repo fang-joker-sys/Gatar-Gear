@@ -704,6 +704,9 @@ const ONGKIR_BAWAAN = {
   // Harga lusin & grosir: potongan % per barang menurut jumlah. Hanya untuk barang yang harga belinya terisi,
   // dan hanya kalau setelah dipotong harga per pcs masih >= harga beli + minMargin % (toko tidak rugi).
   grosir: {aktif: true, lusinMin: 12, lusinPersen: 5, grosirMin: 36, grosirPersen: 10, minMargin: 5},
+  // Promo hari tertentu (hari: 0 = Minggu … 5 = Jumat … 6 = Sabtu, waktu WIB). "Hingga" persen: per barang dibatasi
+  // pengaman margin yang sama dengan grosir. gabungGrosir false = barang berharga lusin/grosir memakai potongan yang lebih besar saja.
+  hariPromo: {aktif: true, nama: 'Jumat Berkah', hari: [5], persen: 5, minBelanja: 50000, maks: 25000, gabungGrosir: false},
   promo: {
     batasMargin: 30,
     subsidi: {aktif: false, jenis: 'tetap', nilai: 5000, maks: 10000, lokal: true, ekspedisi: true},
@@ -735,6 +738,10 @@ function rapikanOngkir(c) {
       return {aktif: G.aktif !== false, lusinMin: lMin, lusinPersen: angkaOk(G.lusinPersen, 0, 30, BG.lusinPersen),
         grosirMin: Math.max(lMin + 1, Math.round(angkaOk(G.grosirMin, 3, 9999, BG.grosirMin))), grosirPersen: angkaOk(G.grosirPersen, 0, 30, BG.grosirPersen),
         minMargin: angkaOk(G.minMargin, 0, 100, BG.minMargin)}; })(),
+    hariPromo: (() => { const H = c.hariPromo || B.hariPromo, BH = B.hariPromo;
+      const hari = (Array.isArray(H.hari) ? H.hari : BH.hari).map(Number).filter((d, i, a) => d >= 0 && d <= 6 && Math.floor(d) === d && a.indexOf(d) === i).sort();
+      return {aktif: H.aktif !== false, nama: potongTeks(H.nama, 40) || BH.nama, hari: hari, persen: angkaOk(H.persen, 0, 30, BH.persen),
+        minBelanja: Math.round(angkaOk(H.minBelanja, 0, 1e9, BH.minBelanja)), maks: Math.round(angkaOk(H.maks, 0, 1e8, BH.maks)), gabungGrosir: H.gabungGrosir === true}; })(),
     selisih: (() => { const X = c.selisih || {}, BX = B.selisih; return {ambang: Math.round(angkaOk(X.ambang, 0, 1e7, BX.ambang)),
       jamTagihan: Math.round(angkaOk(X.jamTagihan, 1, 720, BX.jamTagihan)), hariVoucher: Math.round(angkaOk(X.hariVoucher, 1, 3650, BX.hariVoucher)),
       minKembali: Math.round(angkaOk(X.minKembali, 0, 1e7, BX.minKembali))}; })(),
@@ -760,6 +767,7 @@ function opsiOngkirPublik() {
     lokal: {aktif: c.lokal.aktif, nama: c.lokal.nama, maksKm: c.lokal.maksKm},
     ekspedisi: {aktif: c.ekspedisi.aktif, nama: c.ekspedisi.nama, zona: c.ekspedisi.zona.filter(z => z.aktif).map(z => ({id: z.id, nama: z.nama, hari: z.hari}))},
     voucher: adaVoucherAktif(),
+    hariPromo: promoPublik(c.hariPromo),
     grosir: c.grosir.aktif ? {lusinMin: c.grosir.lusinMin, lusinPersen: c.grosir.lusinPersen, grosirMin: c.grosir.grosirMin, grosirPersen: c.grosir.grosirPersen} : null,
     gratis: c.promo.gratis.aktif && c.promo.batasMargin > 0 ? {minBelanja: c.promo.gratis.minBelanja, maksPotongan: c.promo.gratis.maksPotongan, lokal: c.promo.gratis.lokal, ekspedisi: c.promo.gratis.ekspedisi} : null};
 }
@@ -799,6 +807,36 @@ function diskonGrosir(r, G) {
   const l = aman(G.lusinPersen) ? G.lusinPersen : 0;
   return {l: l, g: aman(G.grosirPersen) ? G.grosirPersen : l};
 }
+// Hari ini (0 = Minggu … 6 = Sabtu) menurut WIB (UTC+7, tanpa jam musim panas)
+function hariWIB() { return new Date(Date.now() + 7 * 3600000).getUTCDay(); }
+const NAMA_HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+function promoPublik(H) {
+  if (!H || !H.aktif || !H.hari.length || !(H.persen > 0)) return null;
+  return {nama: H.nama, hari: H.hari, namaHari: H.hari.map(d => NAMA_HARI[d]), persen: H.persen, minBelanja: H.minBelanja, maks: H.maks, hariIni: H.hari.indexOf(hariWIB()) >= 0};
+}
+// Potongan promo hari ini, dibagi per barang (b.jumlah ikut turun, jadi refund per barang tetap tepat).
+// Per barang dibatasi: harga setelah semua potongan >= harga beli + minMargin %. Harga beli kosong = tanpa potongan.
+function terapkanPromoHari(barang, c) {
+  const H = c.hariPromo, P = promoPublik(H);
+  if (!P || !P.hariIni) return null;
+  const sebelum = barang.reduce((s, b) => s + b.jumlah, 0);
+  if (sebelum < H.minBelanja) return {nama: H.nama, persen: H.persen, nilai: 0, kurang: H.minBelanja - sebelum};
+  const m = c.grosir ? c.grosir.minMargin : 5;
+  const mentah = barang.map(b => {
+    if (!(b.beli > 0)) return 0;
+    const asli = b.harga * b.q;
+    // tanpa digabung: barang lusin/grosir hanya mendapat selisih % bila promo lebih besar
+    const n = H.gabungGrosir ? b.jumlah * H.persen / 100 : Math.max(0, asli * (H.persen - (b.persen || 0)) / 100);
+    return Math.max(0, Math.min(n, b.jumlah - b.beli * b.q * (1 + m / 100)));
+  });
+  const total = mentah.reduce((s, x) => s + x, 0), skala = H.maks > 0 && total > H.maks ? H.maks / total : 1;
+  let nilai = 0;
+  barang.forEach((b, i) => {
+    const n = Math.floor(mentah[i] * skala / 100) * 100;
+    if (n > 0) { b.jumlah -= n; b.hari = n; nilai += n; }
+  });
+  return {nama: H.nama, persen: H.persen, nilai: nilai};
+}
 // Barang yang kolom Stok-nya masih kosong hanya boleh dipesan maksimal sekian per pesanan.
 const MAKS_TANPA_STOK = 3;
 const rupiah = n => 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID');
@@ -825,10 +863,13 @@ function hitungDasar(req, pakaiCache) {
     if (potong > 0) { b.asli = asli; b.potong = potong; b.tingkat = tingkat[0]; b.persen = tingkat[1]; }
     barang.push(b);
   });
+  const promoHari = terapkanPromoHari(barang, c);
   const subtotal = barang.reduce((s, b) => s + b.jumlah, 0);
   const berat = barang.reduce((s, b) => s + beratBarangServer(b) * b.q, 0);
   const out = {barang: barang.map(b => { const x = {id: b.id, nama: b.nama, harga: b.harga, q: b.q, jumlah: b.jumlah};
-      if (b.potong) { x.asli = b.asli; x.potong = b.potong; x.tingkat = b.tingkat; x.persen = b.persen; } return x; }), subtotal: subtotal,
+      if (b.potong) { x.asli = b.asli; x.potong = b.potong; x.tingkat = b.tingkat; x.persen = b.persen; }
+      if (b.hari) { x.asli = b.harga * b.q; x.hari = b.hari; } return x; }), subtotal: subtotal,
+    promoHari: promoHari,
     potonganGrosir: barang.reduce((s, b) => s + (b.potong || 0), 0),
     berat: Math.round(berat * 100) / 100, kirim: '', ongkir: 0, ongkirKet: '', perluCek: false, alasan: '', total: subtotal};
   // margin kotor (rahasia, tidak ikut dikirim ke pembeli karena tidak enumerable)
@@ -1153,7 +1194,7 @@ function buatPesanan(req) {
     const lat = Number(req.lat), lng = Number(req.lng);
     const lokasi = h.kirim === 'lokal' && req.lat != null && req.lng != null && req.lat !== '' && req.lng !== '' && isFinite(lat) && isFinite(lng) &&
       Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? lat.toFixed(6) + ',' + lng.toFixed(6) : '';
-    const rincian = h.barang.map(b => b.nama + ' x' + b.q + ' = ' + rupiah(b.jumlah) + (b.potong ? ' (harga ' + b.tingkat.toLowerCase() + ' -' + b.persen + '%, hemat ' + rupiah(b.potong) + ')' : '')).join('\n') + '\nSubtotal ' + rupiah(h.subtotal) +
+    const rincian = h.barang.map(b => b.nama + ' x' + b.q + ' = ' + rupiah(b.jumlah) + (b.potong ? ' (harga ' + b.tingkat.toLowerCase() + ' -' + b.persen + '%, hemat ' + rupiah(b.potong) + ')' : '') + (b.hari ? ' (' + h.promoHari.nama + ' -' + rupiah(b.hari) + ')' : '')).join('\n') + '\nSubtotal ' + rupiah(h.subtotal) +
       '\n' + (h.perluCek ? 'Ongkir perlu dicek: ' + h.alasan : (h.kirim === 'ambil' ? 'Ambil di toko' : h.ongkirKet + ' = ' + rupiah(h.ongkirAsli))) +
       (h.promo || []).map(x => '\n' + x.nama + ' -' + rupiah(x.nilai)).join('') +
       (kode ? '\nKode unik ' + rupiah(kode) : '') + (alamat && h.kirim !== 'ambil' ? '\nAlamat: ' + alamat : '') +

@@ -257,6 +257,26 @@ function labelGrosir(r) {
   if (d.g && d.g !== d.l && maks >= G.grosirMin) b.push('Grosir ' + G.grosirMin + '+ −' + String(d.g).replace('.', ',') + '%');
   return b.length ? '<div class="grosir-lbl"><i data-ik="tag"></i> ' + b.join(' · ') + '</div>' : '';
 }
+const persenTeks = p => String(p).replace('.', ',') + '%';
+// Promo hari tertentu (mis. Jumat Berkah) dari server: {nama, namaHari, persen, minBelanja, maks, hariIni}
+const opsiPromoHari = () => srv.opsi && srv.opsi.hariPromo;
+function teksPromoHari(P) {
+  return 'potongan hingga ' + persenTeks(P.persen) + (P.minBelanja ? ' untuk belanja ≥ ' + rp(P.minBelanja) : '') + (P.maks > 0 ? ' (maks. ' + rp(P.maks) + ')' : '');
+}
+// Pengumuman promo & harga grosir di running text katalog (paling depan)
+function runteksPromo() {
+  const P = opsiPromoHari(), G = opsiGrosir(), isi = [];
+  if (P) isi.push(P.hariIni ? '<i data-ik="tag"></i> <b>Hari ini ' + esc(P.nama) + '!</b> ' + esc(teksPromoHari(P)) + ' untuk pesanan online.'
+    : '<i data-ik="tag"></i> <b>' + esc(P.nama) + '</b> setiap ' + esc(P.namaHari.join(', ')) + ': ' + esc(teksPromoHari(P)) + '.');
+  if (G) isi.push('<i data-ik="paket"></i> <b>Beli banyak lebih hemat</b> — harga lusin (' + G.lusinMin + '+ pcs) hingga −' + persenTeks(G.lusinPersen) + ', grosir (' + G.grosirMin + '+ pcs) hingga −' + persenTeks(G.grosirPersen) + '.');
+  document.querySelectorAll('.runteks .isi').forEach(el => {
+    el.querySelectorAll('[data-promo]').forEach(x => x.remove());
+    el.insertAdjacentHTML('afterbegin', isi.map(t => '<span data-promo>' + t + '</span>').join(''));
+  });
+  // kecepatan running text tetap (±40 px/detik) walau teksnya bertambah
+  const jalan = document.querySelector('.runteks .jalan'), satu = jalan && jalan.querySelector('.isi');
+  if (satu) jalan.style.animationDuration = Math.max(20, Math.round(satu.offsetWidth / 40)) + 's';
+}
 // Saran di keranjang: "Tambah 4 lagi → harga lusin −5%"
 function saranGrosir(r, q) {
   const G = opsiGrosir(), d = r.grosir;
@@ -358,7 +378,9 @@ function renderPesan() {
     <div class="total"><span>Estimasi total</span><span>${adaOngkir ? rentang({min: subtotal + o.min, max: subtotal + o.max}) : rp(subtotal) + ' + ongkir'}</span></div>`;
   $('psnKirim').disabled = !daftar.length;
   const g = modeServer() && srv.opsi.gratis;
-  $('krRingkas').innerHTML = `<div><span>Jumlah barang</span><span>${jml}</span></div><div class="total"><span>Subtotal</span><span>${rp(subtotal)}</span></div><div class="catatan" style="display:block">Ongkir dihitung saat checkout.</div>` +
+  const ph = modeServer() && opsiPromoHari();
+  $('krRingkas').innerHTML = `<div><span>Jumlah barang</span><span>${jml}</span></div><div class="total"><span>Subtotal</span><span>${rp(subtotal)}</span></div><div class="catatan" style="display:block">Ongkir${ph && ph.hariIni ? ' &amp; potongan ' + esc(ph.nama) : ''} dihitung saat checkout.</div>` +
+    (ph && ph.hariIni && jml ? `<div class="catatan" style="display:block;color:${subtotal >= ph.minBelanja ? '#86efac' : '#fdba74'}"><i data-ik="tag"></i> ${subtotal >= ph.minBelanja ? 'Hari ini ' + esc(ph.nama) + ': ' + esc(teksPromoHari(ph)) + '.' : 'Belanja ' + rp(ph.minBelanja - subtotal) + ' lagi untuk ' + esc(ph.nama) + ' (' + esc(teksPromoHari(ph)) + ').'}</div>` : '') +
     (g && jml ? `<div class="catatan" style="display:block;color:${subtotal >= g.minBelanja ? '#86efac' : '#fdba74'}">${subtotal >= g.minBelanja ? '<i data-ik="tag"></i> Belanja ≥ ' + rp(g.minBelanja) + ': dapat potongan ongkir hingga ' + rp(g.maksPotongan) + ' saat dikirim.' : '<i data-ik="lampu"></i> ' + esc(teksGratis(g, g.minBelanja - subtotal))}</div>` : '');
   $('btnCheckout').disabled = !daftar.some(x => x.r);
   $('coBarang').innerHTML = daftar.filter(x => x.r).map(x => { const hb = hargaBaris(x.r, x.q); return `<div><span>${esc(x.r.nama)} × ${x.q}${hb.potong ? ' <span class="pb-tingkat">(' + hb.tingkat.toLowerCase() + ' −' + String(hb.persen).replace('.', ',') + '%)</span>' : ''}</span><span>${rp(hb.jumlah)}</span></div>`; }).join('') + '<a href="#pesan" data-ke-keranjang>Ubah keranjang</a>';
@@ -899,6 +921,7 @@ async function muatOpsiServer() {
   $('alurBayar').hidden = false;
   $('vcBox').hidden = !srv.opsi.voucher;
   const h3 = $('kirimOpsi').closest('.psn-box').querySelector('h3'); if (h3 && h3.lastChild) h3.lastChild.textContent = 'Pengiriman & ongkir';
+  runteksPromo();
   if (srv.opsi.grosir && typeof render === 'function' && typeof items !== 'undefined' && items.length) render(); else renderPesan();
 }
 function dataHitung() {
@@ -944,7 +967,7 @@ function renderServer(daftar, jml) {
   $('ongHasil').innerHTML = ket;
   const sub = siap ? h.subtotal : daftar.reduce((s, x) => s + (x.r ? hargaBaris(x.r, x.q).jumlah : 0), 0);
   $('ringkas').innerHTML = `<div><span>Subtotal (${jml} barang)</span><span>${rp(sub)}</span></div>
-    ${siap && h.potonganGrosir ? '<div class="catatan" style="display:block;color:#86efac">Sudah termasuk hemat harga lusin/grosir ' + rp(h.potonganGrosir) + '.</div>' : ''}
+    ${siap ? teksHemat(h) : ''}
     ${siap ? barisOngkir(h) : '<div><span>Ongkir</span><span>–</span></div>'}
     <div class="total"><span>Total</span><span>${siap ? totalTeks(h) : rp(sub) + ' + ongkir'}</span></div>
     ${siap && !h.perluCek && srv.opsi.kodeUnik && pesan.bayar && pesan.bayar !== 'tunai' ? '<div class="catatan" style="display:block">+ kode unik Rp1–99 ditambahkan saat pesanan dibuat, supaya pembayaranmu mudah dicocokkan.</div>' : ''}`;
@@ -986,6 +1009,14 @@ function barisOngkir(h, ket) {
     : `<div><span>Ongkir${ket ? ' · ' + esc(h.ongkirKet) : ''}</span><span>${rp(h.ongkirAsli != null ? h.ongkirAsli : h.ongkir)}</span></div>`;
   return dasar + (h.promo || []).map(x => `<div class="potong"><span>${esc(x.nama)}</span><span>−${rp(x.nilai)}</span></div>`).join('');
 }
+// "Sudah termasuk hemat …" (lusin/grosir + promo hari) atau ajakan menambah belanja untuk promo hari ini
+function teksHemat(h) {
+  const b = [], ph = h.promoHari;
+  if (h.potonganGrosir) b.push('harga lusin/grosir ' + rp(h.potonganGrosir));
+  if (ph && ph.nilai) b.push(esc(ph.nama) + ' ' + rp(ph.nilai));
+  return (b.length ? '<div class="catatan" style="display:block;color:#86efac"><i data-ik="tag"></i> Subtotal sudah termasuk hemat ' + b.join(' + ') + '.</div>' : '') +
+    (ph && ph.kurang ? '<div class="catatan" style="display:block;color:#fdba74"><i data-ik="lampu"></i> Belanja ' + rp(ph.kurang) + ' lagi untuk dapat potongan ' + esc(ph.nama) + '.</div>' : '');
+}
 const totalTeks = h => h.perluCek ? rp(h.total) + ' + ongkir' : rp(h.total);
 const teksGratis = (g, kurang) => 'Belanja ' + rp(kurang) + ' lagi untuk dapat potongan ongkir hingga ' + rp(g.maksPotongan) + (g.lokal && g.ekspedisi ? '' : g.lokal ? ' (kurir lokal)' : ' (ekspedisi)') + '.';
 const sisaWaktu = () => srv.pesanan && srv.pesanan.batas ? srv.pesanan.batas - Date.now() : Infinity;
@@ -1005,7 +1036,7 @@ function teksPesananServer() {
     'Kode pembayaran / no. pesanan: ' + p.no, '',
     '*Pemesan*', 'Nama: ' + p.nama, 'No. WA: ' + p.wa, '',
     '*Barang*',
-    ...h.barang.map((b, i) => (i + 1) + '. ' + b.nama + (b.id ? ' (' + b.id + ')' : '') + ' x ' + b.q + ' = ' + rp(b.jumlah) + (b.potong ? ' (harga ' + b.tingkat.toLowerCase() + ' -' + b.persen + '%, hemat ' + rp(b.potong) + ')' : '')),
+    ...h.barang.map((b, i) => (i + 1) + '. ' + b.nama + (b.id ? ' (' + b.id + ')' : '') + ' x ' + b.q + ' = ' + rp(b.jumlah) + (b.potong ? ' (harga ' + b.tingkat.toLowerCase() + ' -' + b.persen + '%, hemat ' + rp(b.potong) + ')' : '') + (b.hari && h.promoHari ? ' (' + h.promoHari.nama + ' -' + rp(b.hari) + ')' : '')),
     'Subtotal: ' + rp(h.subtotal), '',
     '*Pengiriman*',
     h.kirim === 'ambil' ? 'Ambil di toko' : (h.perluCek ? 'Ongkir PERLU DICEK PENJUAL (' + h.alasan + ')' : h.ongkirKet + ' - ongkir ' + rp(h.ongkirAsli != null ? h.ongkirAsli : h.ongkir)),
@@ -1025,8 +1056,8 @@ function renderBayar() {
   if (!box || !p) return;
   if (p.tagihan) return renderTagihan(box, p);
   const h = p.rincian, habis = sisaWaktu() <= 0, waUrl = 'https://wa.me/' + noWa(p.kontak.no) + '?text=' + encodeURIComponent(teksPesananServer());
-  const baris = h.barang.map(b => `<div><span>${esc(b.nama)} × ${b.q}${b.potong ? ' <span class="pb-tingkat">(' + esc(b.tingkat.toLowerCase()) + ' −' + String(b.persen).replace('.', ',') + '%)</span>' : ''}</span><span>${rp(b.jumlah)}</span></div>`).join('') +
-    `<div><span>Subtotal</span><span>${rp(h.subtotal)}</span></div>` +
+  const baris = h.barang.map(b => `<div><span>${esc(b.nama)} × ${b.q}${b.potong ? ' <span class="pb-tingkat">(' + esc(b.tingkat.toLowerCase()) + ' −' + String(b.persen).replace('.', ',') + '%)</span>' : ''}${b.hari && h.promoHari ? ' <span class="pb-tingkat">(' + esc(h.promoHari.nama) + ' −' + rp(b.hari) + ')</span>' : ''}</span><span>${rp(b.jumlah)}</span></div>`).join('') +
+    `<div><span>Subtotal</span><span>${rp(h.subtotal)}</span></div>` + teksHemat(Object.assign({}, h, {promoHari: h.promoHari && Object.assign({}, h.promoHari, {kurang: 0})})) +
     barisOngkir(h, true) +
     (p.kodeUnik ? `<div><span>Kode unik</span><span>${rp(p.kodeUnik)}</span></div>` : '') +
     `<div class="total"><span>Total bayar</span><span>${h.perluCek ? totalTeks(h) : rp(p.total)}</span></div>`;
