@@ -13,12 +13,10 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/logo-192.png">
 <link rel="apple-touch-icon" href="icons/logo-apple-180.png">
 <script>
-// Halaman utama = katalog lengkap (stok & pesan online). Dashboard toko ada di /admin.
-// Aplikasi toko yang sudah terpasang (mode aplikasi) dan link perangkat (#hubung=) diteruskan ke dashboard.
-(function () {
-  var app = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
-  if (app || /^#hubung=/.test(location.hash)) location.replace('admin' + location.search + location.hash);
-})();
+// Halaman utama = katalog lengkap (stok & pesan online). Dashboard toko ada di /admin
+// (aplikasi yang terpasang langsung dibuka di /admin lewat start_url manifest).
+// Hanya link sambung perangkat (#hubung=) yang diteruskan ke dashboard.
+if (/^#hubung=/.test(location.hash)) location.replace('admin' + location.search + location.hash);
 </script>
 <style>
 :root{--bg:#111214;--panel:#1c1d21;--panel-2:#26282d;--line:#34363c;--text:#f3f4f6;--muted:#a1a5ad;--card:#fff;--ink:#1a1b1f;--ink-muted:#6b6f78;--accent:#f97316;--accent-strong:#ea580c;--ok:#15803d;--bad:#b91c1c;--warn:#c2410c}
