@@ -514,7 +514,7 @@ function simpanAset(jenis, data, mime) {
 }
 
 // Alamat server (/exec) ditulis ke tab Pengaturan (kunci "server") supaya katalog di
-// gatargear.web.id/katalog otomatis tersambung: checkout tercatat di Pemasukan Online.
+// gatargear.web.id otomatis tersambung: checkout tercatat di Pemasukan Online.
 // URL /exec memang boleh dibagikan; kode akses TIDAK pernah ditulis di sini.
 function aturServerUmum(url) {
   url = String(url || '').trim();

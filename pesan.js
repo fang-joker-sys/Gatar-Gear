@@ -1,5 +1,5 @@
 // Pesan online di katalog: keranjang, estimasi ongkir, pembayaran, kirim pesanan lewat WhatsApp.
-// Dipakai katalog.html (butuh: items, rp, esc, $, tersedia, KONTAK, noWa, LOKASI, render).
+// Dipakai index.html (katalog lengkap di halaman utama) (butuh: items, rp, esc, $, tersedia, KONTAK, noWa, LOKASI, render).
 
 // ===== Pengaturan pembayaran =====
 const PEMBAYARAN = {
@@ -1202,7 +1202,7 @@ document.addEventListener('click', e => {
   }
 });
 
-// ===== Link bayar dari penjual (ongkir final / tagihan selisih): katalog.html?s=...#tagihan=NO.TOKEN =====
+// ===== Link bayar dari penjual (ongkir final / tagihan selisih): /?s=...#tagihan=NO.TOKEN =====
 async function bukaTagihan() {
   const m = location.hash.match(/^#tagihan=([^.]+)\.([A-Za-z0-9]+)$/);
   if (!m || !SERVER) return;
