@@ -16,7 +16,7 @@
 // Link lama untuk pesanan (tagihan, konfirmasi bayar, status, link berisi server ?s=) tetap dibuka di katalog lengkap (halaman utama).
 (function () {
   var q = new URLSearchParams(location.search);
-  if (/^#(tagihan=|konfirmasi|pesan|status|request)/.test(location.hash) || q.has('s') || q.has('sheet') || q.has('stok'))
+  if (/^#(tagihan=|konfirmasi|pesan|status)/.test(location.hash) || q.has('s') || q.has('sheet') || q.has('stok'))
     location.replace('./' + location.search + location.hash);
 })();
 </script>
@@ -232,6 +232,9 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
 .tanya{margin-top:auto;display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 10px;border-radius:10px;border:1.5px solid #16a34a;background:#fff;color:#15803d;font-weight:700;font-size:13.5px;cursor:pointer;text-decoration:none}
 .tanya:hover{background:#16a34a;color:#fff}
 .tanya i[data-ik]{width:16px;height:16px}
+.tanya.req{border-color:#d4d4d8;color:#52525b;font-weight:600;margin-top:0}
+.tanya.req:hover{background:#f4f4f5;color:#18181b}
+.item.habis .stok{margin-top:auto}
 .aktif-psn{max-width:1400px;margin:8px auto 0;padding:0 20px}
 .aktif-psn a{display:block;padding:10px 14px;border-radius:12px;background:#1e3a8a;color:#fff;text-decoration:none;font-size:13.5px}
 dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--text);padding:0;max-width:min(420px,calc(100vw - 32px));width:100%}
@@ -251,11 +254,12 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   <a class="logo" href="#" id="logoHome" title="Halaman awal katalog" aria-label="Gatar Gear - halaman awal katalog"><span class="mark"><img src="icons/logo-64.png" alt="" width="32" height="32"></span><span class="nama">GATAR GEAR<small>Fadhil Motor</small></span></a>
   <span class="upd" id="upd"></span>
   <div class="aksi">
+    <a href="#request" class="ghost"><i data-ik="catat"></i> Request</a>
     <a href="#lokasi" class="ghost"><i data-ik="pin"></i> Lokasi</a>
     <button type="button" id="btnShare" title="Bagikan link katalog"><i data-ik="bagi"></i> Bagikan</button>
   </div>
 </div></header>
-<div class="runteks" role="note" aria-label="Info katalog"><div class="jalan"><div class="isi"><span><i data-ik="tag"></i> <b>Daftar harga Gatar Gear</b> — sparepart motor &amp; elektronik.</span><span><i data-ik="chat"></i> Mau tahu stok? <b>Tanya langsung lewat WhatsApp</b>, kami bantu cek.</span><span><i data-ik="info"></i> Katalog terus diperbarui: barang baru, harga, dan foto asli ditambahkan berkala.</span></div><div class="isi" aria-hidden="true"><span><i data-ik="tag"></i> <b>Daftar harga Gatar Gear</b> — sparepart motor &amp; elektronik.</span><span><i data-ik="chat"></i> Mau tahu stok? <b>Tanya langsung lewat WhatsApp</b>, kami bantu cek.</span><span><i data-ik="info"></i> Katalog terus diperbarui: barang baru, harga, dan foto asli ditambahkan berkala.</span></div></div></div>
+<div class="runteks" role="note" aria-label="Info katalog"><div class="jalan"><div class="isi"><span><i data-ik="tag"></i> <b>Daftar harga Gatar Gear</b> — sparepart motor &amp; elektronik.</span><span><i data-ik="chat"></i> Mau tahu stok? <b>Tanya langsung lewat WhatsApp</b>, kami bantu cek.</span><span><i data-ik="info"></i> <b>Harga dapat terus diperbarui</b> — barang baru, harga terbaru, dan foto asli ditambahkan secara berkala.</span><span><i data-ik="catat"></i> Barang yang dicari belum ada atau stok kosong? <b>Kirim request</b>, nanti kami carikan.</span></div><div class="isi" aria-hidden="true"><span><i data-ik="tag"></i> <b>Daftar harga Gatar Gear</b> — sparepart motor &amp; elektronik.</span><span><i data-ik="chat"></i> Mau tahu stok? <b>Tanya langsung lewat WhatsApp</b>, kami bantu cek.</span><span><i data-ik="info"></i> <b>Harga dapat terus diperbarui</b> — barang baru, harga terbaru, dan foto asli ditambahkan secara berkala.</span><span><i data-ik="catat"></i> Barang yang dicari belum ada atau stok kosong? <b>Kirim request</b>, nanti kami carikan.</span></div></div></div>
 
 <div class="gg-banner gg-duo"><div class="bn"><div class="bn-gg"><div class="roda-wrap"><picture><source type="image/webp" srcset="brand/banner-900.webp 980w, brand/banner.webp 1691w" sizes="(max-width:640px) 70vw, 640px"><img src="brand/banner.jpg" srcset="brand/banner-900.jpg 980w, brand/banner.jpg 1691w" sizes="(max-width:640px) 70vw, 640px" width="1691" height="672" alt="Gatar Gear &amp; Sparepart" fetchpriority="high"></picture><svg class="roda" viewBox="0 0 1691 672" aria-hidden="true"><defs><clipPath id="ggRangka"><rect x="258" y="372" width="165.7" height="58" transform="rotate(-23.47 258 401)"/><rect x="410" y="306" width="120.0" height="58" transform="rotate(0.00 410 335)"/><rect x="530" y="306" width="164.7" height="58" transform="rotate(24.39 530 335)"/><circle cx="410" cy="335" r="29"/><circle cx="530" cy="335" r="29"/><rect x="388" y="162" width="92.3" height="48" transform="rotate(119.90 388 186)"/></clipPath></defs><circle class="tutup" cx="290" cy="388" r="130"/><circle class="tutup" cx="641" cy="388" r="130"/><g class="gir"><circle cx="290" cy="388" r="172" fill="none"/><path fill-rule="evenodd" d="M290.0 238.0L298.1 238.2L309.3 217.1L332.0 221.2L335.1 244.9L355.1 252.9L355.1 252.9L362.3 256.6L381.5 242.4L400.2 256.0L392.7 278.7L407.3 294.5L407.3 294.5L412.1 300.9L435.6 296.5L446.6 316.9L430.0 334.0L436.2 354.6L436.2 354.6L437.8 362.5L460.9 368.7L462.0 391.9L439.5 400.1L436.2 421.4L436.2 421.4L434.2 429.2L452.3 444.8L443.3 466.1L419.5 463.8L407.3 481.5L407.3 481.5L402.1 487.7L411.6 509.6L394.2 524.8L373.8 512.4L355.1 523.1L355.1 523.1L347.7 526.5L346.8 550.3L324.5 556.5L311.5 536.5L290.0 538.0L290.0 538.0L281.9 537.8L270.7 558.9L248.0 554.8L244.9 531.1L224.9 523.1L224.9 523.1L217.7 519.4L198.5 533.6L179.8 520.0L187.3 497.3L172.7 481.5L172.7 481.5L167.9 475.1L144.4 479.5L133.4 459.1L150.0 442.0L143.8 421.4L143.8 421.4L142.2 413.5L119.1 407.3L118.0 384.1L140.5 375.9L143.8 354.6L143.8 354.6L145.8 346.8L127.7 331.2L136.7 309.9L160.5 312.2L172.7 294.5L172.7 294.5L177.9 288.3L168.4 266.4L185.8 251.2L206.2 263.6L224.9 252.9L224.9 252.9L232.3 249.5L233.2 225.7L255.5 219.5L268.5 239.5L290.0 238.0ZM402 388A112 112 0 1 0 178 388A112 112 0 1 0 402 388Z"/><rect x="283" y="274" width="14" height="92" rx="5" transform="rotate(0 290 388)"/><rect x="283" y="274" width="14" height="92" rx="5" transform="rotate(60 290 388)"/><rect x="283" y="274" width="14" height="92" rx="5" transform="rotate(120 290 388)"/><rect x="283" y="274" width="14" height="92" rx="5" transform="rotate(180 290 388)"/><rect x="283" y="274" width="14" height="92" rx="5" transform="rotate(240 290 388)"/><rect x="283" y="274" width="14" height="92" rx="5" transform="rotate(300 290 388)"/><circle cx="290" cy="388" r="30"/><circle class="lubang" cx="290" cy="388" r="11"/></g><g class="gir"><circle cx="641" cy="388" r="172" fill="none"/><path fill-rule="evenodd" d="M641.0 238.0L649.1 238.2L660.3 217.1L683.0 221.2L686.1 244.9L706.1 252.9L706.1 252.9L713.3 256.6L732.5 242.4L751.2 256.0L743.7 278.7L758.3 294.5L758.3 294.5L763.1 300.9L786.6 296.5L797.6 316.9L781.0 334.0L787.2 354.6L787.2 354.6L788.8 362.5L811.9 368.7L813.0 391.9L790.5 400.1L787.2 421.4L787.2 421.4L785.2 429.2L803.3 444.8L794.3 466.1L770.5 463.8L758.3 481.5L758.3 481.5L753.1 487.7L762.6 509.6L745.2 524.8L724.8 512.4L706.1 523.1L706.1 523.1L698.7 526.5L697.8 550.3L675.5 556.5L662.5 536.5L641.0 538.0L641.0 538.0L632.9 537.8L621.7 558.9L599.0 554.8L595.9 531.1L575.9 523.1L575.9 523.1L568.7 519.4L549.5 533.6L530.8 520.0L538.3 497.3L523.7 481.5L523.7 481.5L518.9 475.1L495.4 479.5L484.4 459.1L501.0 442.0L494.8 421.4L494.8 421.4L493.2 413.5L470.1 407.3L469.0 384.1L491.5 375.9L494.8 354.6L494.8 354.6L496.8 346.8L478.7 331.2L487.7 309.9L511.5 312.2L523.7 294.5L523.7 294.5L528.9 288.3L519.4 266.4L536.8 251.2L557.2 263.6L575.9 252.9L575.9 252.9L583.3 249.5L584.2 225.7L606.5 219.5L619.5 239.5L641.0 238.0ZM753 388A112 112 0 1 0 529 388A112 112 0 1 0 753 388Z"/><rect x="634" y="274" width="14" height="92" rx="5" transform="rotate(0 641 388)"/><rect x="634" y="274" width="14" height="92" rx="5" transform="rotate(60 641 388)"/><rect x="634" y="274" width="14" height="92" rx="5" transform="rotate(120 641 388)"/><rect x="634" y="274" width="14" height="92" rx="5" transform="rotate(180 641 388)"/><rect x="634" y="274" width="14" height="92" rx="5" transform="rotate(240 641 388)"/><rect x="634" y="274" width="14" height="92" rx="5" transform="rotate(300 641 388)"/><circle cx="641" cy="388" r="30"/><circle class="lubang" cx="641" cy="388" r="11"/></g><image class="rangka" href="brand/banner.jpg" x="0" y="0" width="1691" height="672" clip-path="url(#ggRangka)"/></svg></div></div><div class="bn-ge"><div class="ge-isi"><span class="ge-logo"><img src="brand/gatar-elektronic.png" alt="Gatar Elektro.nic" width="900" height="282" loading="eager"><span class="ge-fx"><span class="sinar"></span><span class="baut"></span><svg class="percik" viewBox="0 0 900 282" preserveAspectRatio="none" aria-hidden="true"><polyline points="520,150 556,138 544,128 584,112"/><polyline points="526,176 566,184 556,196 598,204"/><polyline points="430,40 452,10 440,8 466,-22"/><polyline points="300,190 276,214 290,218 262,246"/></svg></span></span></div></div><svg class="petir" viewBox="0 0 60 100" preserveAspectRatio="none" aria-hidden="true"><polyline class="glow" points="52,0 22,45 40,52 8,100"/><polyline class="inti" points="52,0 22,45 40,52 8,100"/></svg></div></div>
 <div class="hero">
@@ -285,6 +289,19 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   <p class="info" id="info">Memuat katalog…</p>
   <div class="grid" id="grid"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
 </main>
+<section class="lokasi-sec req-sec" id="request">
+  <h2>Request barang</h2>
+  <p>Barang yang kamu cari belum ada di katalog? Tulis di sini. Kami catat dan kabari kalau barangnya sudah tersedia.</p>
+  <form id="reqForm" class="req-form" autocomplete="on">
+    <label class="lebar">Barang yang dicari *<input name="barang" required minlength="2" maxlength="100" placeholder="contoh: Busi Iridium Vario 125"></label>
+    <label>Jumlah<input name="jumlah" type="number" min="1" max="9999" inputmode="numeric" placeholder="1"></label>
+    <label>Nama<input name="nama" maxlength="60" autocomplete="name" placeholder="opsional"></label>
+    <label>No. WhatsApp<input name="kontak" maxlength="40" inputmode="tel" autocomplete="tel" placeholder="opsional, supaya bisa dikabari"></label>
+    <label class="lebar">Catatan<textarea name="catatan" maxlength="300" rows="2" placeholder="opsional: merek, ukuran, tipe motor, dll."></textarea></label>
+    <input name="hp" tabindex="-1" autocomplete="off" aria-hidden="true" class="jebakan">
+    <div class="lebar req-bawah"><button type="submit" id="reqKirim">Kirim request</button><span id="reqMsg" class="req-msg" role="status"></span></div>
+  </form>
+</section>
 <section class="lokasi-sec" id="lokasi">
   <h2>Lokasi toko</h2>
   <p>Kunjungi toko kami. Ketuk <b>Petunjuk arah</b> untuk membuka rute di Google Maps.</p>
@@ -300,8 +317,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 </dialog>
 <footer>Gatar Gear · Harga dapat berubah sewaktu-waktu. Hubungi kontak di atas untuk menanyakan stok. <a class="lengkap" href="./">Katalog lengkap &amp; pesan online</a></footer>
 
-<script src="ikon.js?v=20261222b"></script>
-<script src="lokasi.js?v=20261222b"></script>
+<script src="ikon.js?v=20261222c"></script>
+<script src="lokasi.js?v=20261222c"></script>
 <script>
 // Katalog daftar harga: hanya barang & harga (tanpa stok). Stok ditanyakan lewat WhatsApp.
 const KONTAK = [
@@ -367,7 +384,8 @@ function gvizRows(table) {
   return (table.rows || []).map(r => ({id: get(r, 'id item'), nama: get(r, 'nama item'), jenis: get(r, 'jenis'), jual: get(r, 'harga jual', true), stok: get(r, 'stok', true), status: get(r, 'status'), gambar: get(r, 'gambar')}));
 }
 
-// Data stok ikut terbaca dari server, tapi sengaja TIDAK ditampilkan di halaman ini.
+// Jumlah stok sengaja TIDAK ditampilkan; hanya barang yang stoknya 0 / habis diberi tanda "Stok Kosong".
+const stokKosong = r => r.stok === '' || r.stok == null ? /perlu|habis|kosong/i.test(r.status || '') : Number(r.stok) <= 0;
 async function muat() {
   try {
     let data = null;
@@ -381,7 +399,7 @@ async function muat() {
       const res = await Promise.all(SHEETS.map(s => fetchGviz(s.name)));
       SHEETS.forEach((s, i) => { data[s.key] = gvizRows(res[i]); });
     }
-    items = SHEETS.flatMap(s => (data[s.key] || []).filter(r => r.nama)).map(r => ({id: r.id, nama: r.nama, jenis: r.jenis, jual: r.jual, gambar: r.gambar}));
+    items = SHEETS.flatMap(s => (data[s.key] || []).filter(r => r.nama)).map(r => ({id: r.id, nama: r.nama, jenis: r.jenis, jual: r.jual, gambar: r.gambar, kosong: stokKosong(r)}));
     updated = new Date();
     $('upd').innerHTML = '<span class="dot"></span>Diperbarui ' + updated.toLocaleTimeString('id-ID', {hour: '2-digit', minute: '2-digit'});
     $('info').classList.remove('err');
@@ -409,16 +427,16 @@ function render() {
   $('info').textContent = view.length + ' barang' + (jenisAktif ? ' · ' + jenisAktif : '');
   $('grid').innerHTML = view.length ? view.map((r, i) => {
     const img = gambarBarang(r);
-    return `<article class="item">
+    return `<article class="item${r.kosong ? ' habis' : ''}">
       <div class="img">${img ? `<img src="${esc(img)}" alt="${esc(r.nama)}" loading="lazy" referrerpolicy="no-referrer" data-j="${esc(r.jenis)}">` : ikonJenis(r.jenis)}${r.jenis ? `<span class="jenis">${esc(r.jenis)}</span>` : ''}${(lm => lm ? `<span class="motor"><small>Cocok untuk</small><b>${esc(lm.motor)}</b></span>` : '')(typeof labelMotor === 'function' ? labelMotor(r) : null)}${img && fotoContoh(img) ? '<span class="contoh">Foto contoh</span>' : ''}</div>
       <div class="body">
         ${r.id ? `<div class="id">${esc(r.id)}</div>` : ''}
         <div class="nama">${esc(r.nama)}</div>
         ${r.jual === '' || r.jual == null || isNaN(Number(r.jual)) ? '<div class="harga kosong">Harga: tanya toko</div>' : `<div class="harga">${rp(r.jual)}</div>`}
-        <button type="button" class="tanya" data-tanya="${i}"><i data-ik="chat"></i> Tanya stok</button>
+        ${r.kosong ? `<div class="stok"><span class="badge bad">Stok Kosong</span></div><a href="#request" class="tanya req" data-req-isi="${esc(r.nama)}"><i data-ik="catat"></i> Request</a>` : `<button type="button" class="tanya" data-tanya="${i}"><i data-ik="chat"></i> Tanya stok</button>`}
       </div>
     </article>`;
-  }).join('') : '<div class="empty" style="grid-column:1/-1">Tidak ada barang yang cocok. Tanya langsung lewat WhatsApp, mungkin bisa kami carikan.</div>';
+  }).join('') : `<div class="empty" style="grid-column:1/-1">Tidak ada barang yang cocok.${$('cari').value.trim() ? `<br><a href="#request" class="req-cta" data-req-isi="${esc($('cari').value.trim())}"><i data-ik="catat"></i> Request "${esc($('cari').value.trim())}" ke toko</a>` : ''}</div>`;
   $('grid').querySelectorAll('img').forEach(im => im.addEventListener('error', () => { im.outerHTML = ikonJenis(im.dataset.j); }, {once: true}));
 }
 
@@ -450,12 +468,35 @@ $('logoHome').addEventListener('click', e => {
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   window.scrollTo({top: 0, behavior: 'smooth'});
 });
+// ===== Request barang =====
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-req-isi]'); if (!a) return;
+  $('reqForm').barang.value = a.dataset.reqIsi;
+  setTimeout(() => $('reqForm').jumlah.focus(), 300);
+});
+$('reqForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, msg = $('reqMsg'), btn = $('reqKirim');
+  const data = {action: 'request', barang: f.barang.value.trim(), jumlah: f.jumlah.value, nama: f.nama.value.trim(), kontak: f.kontak.value.trim(), catatan: f.catatan.value.trim(), hp: f.hp.value};
+  if (data.barang.length < 2) return;
+  btn.disabled = true; msg.className = 'req-msg'; msg.textContent = 'Mengirim…';
+  try {
+    const r = await fetch(SERVER, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(data)});
+    const j = await r.json();
+    if (!j.ok) throw new Error(/Aksi tidak dikenal/.test(j.error || '') ? 'Fitur request belum aktif di server toko.' : j.error);
+    const lain = (j.mirip || 1) - 1;
+    msg.textContent = 'Terima kasih! Request "' + data.barang + '" sudah dicatat' + (lain > 0 ? '. ' + lain + ' orang lain juga meminta barang yang mirip' : '') + '.' + (data.kontak ? ' Kami kabari lewat WhatsApp.' : '');
+    f.barang.value = ''; f.jumlah.value = ''; f.catatan.value = '';
+  } catch (err) {
+    msg.className = 'req-msg err'; msg.textContent = 'Gagal mengirim: ' + (err.message || err);
+  } finally { btn.disabled = false; }
+});
 tampilkanLokasi($('lokasiToko'));
 muat();
 setInterval(() => { if (!document.hidden) muat(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && updated && Date.now() - updated > 60000) muat(); });
 </script>
-<script src="keatas.js?v=20261222b"></script>
+<script src="keatas.js?v=20261222c"></script>
 <script>
 // Banner hidup 10 detik: saat halaman awal dibuka dan setiap logo ditekan.
 window.ggBannerMain = function () {
