@@ -114,3 +114,58 @@ body.sl-on{overflow:hidden}`;
     }, 80);
   }).observe(grid, {childList: true, subtree: true, characterData: true});
 })();
+
+// ===== Geser antar jenis barang: geser layar katalog ke kiri/kanan = pindah menu (Semua → Oli → Gear → …) =====
+(function () {
+  const grid = document.getElementById('grid'), chips = document.getElementById('chips');
+  if (!grid || !chips) return;
+  const st = document.createElement('style');
+  st.textContent = `
+@keyframes jnKanan{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}
+@keyframes jnKiri{from{opacity:0;transform:translateX(-40px)}to{opacity:1;transform:none}}
+#grid.jn-kanan{animation:jnKanan .28s ease-out}
+#grid.jn-kiri{animation:jnKiri .28s ease-out}
+.jn-toast{position:fixed;left:50%;top:45%;translate:-50% -50%;z-index:40;background:rgba(10,10,11,.88);color:#fff;border:1px solid #3f3f46;border-radius:14px;padding:10px 18px;font-size:15px;font-weight:700;pointer-events:none;opacity:0;transition:opacity .2s;display:flex;align-items:center;gap:10px;white-space:nowrap}
+.jn-toast small{font-weight:500;color:#a1a1aa}
+.jn-toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){#grid.jn-kanan,#grid.jn-kiri{animation:none}}`;
+  document.head.appendChild(st);
+  const toast = document.createElement('div'); toast.className = 'jn-toast'; document.body.appendChild(toast);
+  let x0 = null, y0 = 0, t0 = 0, aktif = false;
+  grid.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) { x0 = null; return; }
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); aktif = true;
+  }, {passive: true});
+  grid.addEventListener('touchmove', e => {
+    if (!aktif || x0 === null) return;
+    const dy = Math.abs(e.touches[0].clientY - y0), dx = Math.abs(e.touches[0].clientX - x0);
+    if (dy > 30 && dy > dx) aktif = false; // gulir ke atas/bawah: bukan geser menu
+  }, {passive: true});
+  grid.addEventListener('touchend', e => {
+    if (!aktif || x0 === null) return;
+    aktif = false;
+    const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8 || Date.now() - t0 > 800) return;
+    pindah(dx < 0 ? 1 : -1);
+  }, {passive: true});
+  function pindah(arah) {
+    const cs = [...chips.querySelectorAll('.chip')];
+    const i = cs.findIndex(c => c.getAttribute('aria-pressed') === 'true');
+    const j = i + arah;
+    if (j < 0 || j >= cs.length) return; // sudah di menu pertama/terakhir
+    cs[j].click();
+    const baru = chips.querySelectorAll('.chip')[j];
+    if (baru) baru.scrollIntoView({inline: 'center', block: 'nearest', behavior: 'smooth'});
+    grid.classList.remove('jn-kanan', 'jn-kiri'); void grid.offsetWidth; grid.classList.add(arah > 0 ? 'jn-kanan' : 'jn-kiri');
+    // kembali ke awal daftar (bilah cari & menu tetap terlihat)
+    const alat = document.querySelector('.tools'), atasAlat = alat ? alat.getBoundingClientRect().height + (parseFloat(getComputedStyle(alat).top) || 0) : 0;
+    const y = grid.getBoundingClientRect().top + scrollY - atasAlat - 40;
+    if (scrollY > y) scrollTo({top: Math.max(0, y), behavior: 'auto'});
+    if (baru) {
+      const nama = baru.childNodes[0].textContent.trim(), n = baru.querySelector('span') ? baru.querySelector('span').textContent : '';
+      toast.innerHTML = ''; toast.append(nama); const sm = document.createElement('small'); sm.textContent = n + ' barang'; toast.appendChild(sm);
+      toast.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => toast.classList.remove('on'), 900);
+    }
+  }
+  window.ggPindahJenis = pindah;
+})();
