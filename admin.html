@@ -603,6 +603,8 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
 .vc-kepala{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .vc-kepala .kode{font-family:ui-monospace,Consolas,monospace;font-weight:800;font-size:16px;text-transform:uppercase;max-width:200px}
 .vc-pakai{font-size:12px;color:var(--muted)}
+.poin-b{color:#f59e0b;letter-spacing:-1px;white-space:nowrap}.poin-b.lima{color:#f97316;font-weight:700}
+.poin-bs{display:inline-block;padding:2px 8px;border-radius:999px;background:linear-gradient(135deg,#fb923c,#ea580c);color:#fff;font-size:11px;font-weight:800;text-transform:uppercase;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -1115,7 +1117,7 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
       <label>Harga jual (Rp)<input name="jual" inputmode="numeric"></label>
       <label>Stok<input name="stok" type="number" min="0"></label>
       <label>Status<select name="status"><option>Tersedia</option><option>Perlu pembelian ulang</option></select></label>
-      <label>Best seller<input name="best" type="number" min="0"></label>
+      <label>Poin &amp; label katalog<select name="best"><option value="0">Tanpa poin</option><option value="1">★ 1</option><option value="2">★★ 2</option><option value="3">★★★ 3</option><option value="4">★★★★ 4</option><option value="5">★★★★★ 5 · label jempol oranye</option><option value="6">Best Seller (peringkat di atas poin 5)</option></select></label>
       <label class="wide">Link foto (untuk Katalog)<input name="gambar" type="url" placeholder="https://drive.google.com/file/d/… atau link gambar .jpg/.png"></label>
     </div>
     <p class="sub" style="margin:0;font-size:12px">Foto dari Google Drive: klik kanan file → Bagikan → ubah akses ke <b>Siapa saja yang memiliki link</b> → Salin link, lalu tempel di sini. Kosongkan untuk memakai ikon jenis barang.</p>
@@ -1177,7 +1179,7 @@ dialog#buktiDlg{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-
 <footer>Gatar Gear · List item barang toko</footer>
 
 <script src="vendor/qrcode.min.js"></script>
-<script src="ikon.js?v=20261222b"></script>
+<script src="ikon.js?v=20261226e"></script>
 <script src="lokasi.js?v=20261222b"></script>
 <script src="mirip.js?v=20261222b"></script>
 <script src="keatas.js?v=20261222b"></script>
@@ -1681,7 +1683,7 @@ function renderSheet() {
       <td class="num">${cellHarga(r, 'beli')}</td><td class="num">${cellHarga(r, 'jual')}</td>
       <td class="num">${cellStok(r)}</td>
       <td>${statusTag(r)}</td>
-      <td class="num">${r.best === '' ? '-' : esc(r.best)}</td>
+      <td class="num">${poinTeks(r)}</td>
       ${editable ? `<td class="actions">${tombolPindah(r, i, arr)}<button type="button" class="ghost small" data-bact="edit" data-k="${esc(keyOf(r))}">Edit</button></td>` : ''}
     </tr>`;
 
@@ -1690,7 +1692,7 @@ function renderSheet() {
     : !view.length ? '<div class="empty">Tidak ada item yang cocok.</div>'
     : `<table>
     <thead><tr>${ringkas ? `<th class="c-id">ID</th><th>Nama item</th><th class="num c-beli">Beli</th><th class="num">Jual</th><th class="num">Stok</th>${editable ? '<th></th>' : ''}`
-      : `<th>ID item</th><th>Nama item</th><th>Jenis</th><th class="num">Harga beli</th><th class="num">Harga jual</th><th class="num">Stok</th><th>Status</th><th class="num">Best seller</th>${editable ? '<th></th>' : ''}`}</tr></thead>
+      : `<th>ID item</th><th>Nama item</th><th>Jenis</th><th class="num">Harga beli</th><th class="num">Harga jual</th><th class="num">Stok</th><th>Status</th><th class="num" title="Kolom Best Seller di spreadsheet: poin 0–5, 6 = Best Seller">Poin</th>${editable ? '<th></th>' : ''}`}</tr></thead>
     ${grup.map(x => {
       const buka = cari || !grpTutup.has(x.g);
       const perlu = x.rows.filter(perluBeli).length;
@@ -1876,12 +1878,19 @@ document.addEventListener('click', e => { if (e.target.closest('[data-open-serve
 // Dialog edit lengkap
 const bf = $('barangForm'); let barangAktif = null;
 const bfSay = (t, err) => { $('barangDlgMsg').textContent = t; $('barangDlgMsg').className = 'msg' + (err ? ' err' : ''); };
+// Kolom "Best Seller": poin 0–5 (5 = label jempol di katalog), 6 = peringkat Best Seller
+function poinTeks(r) {
+  const p = typeof poinBarang === 'function' ? poinBarang(r) : Number(r.best) || 0;
+  if (p >= 6) return '<span class="poin-bs">Best Seller</span>';
+  if (!p) return '<span style="color:var(--muted)">-</span>';
+  return '<span class="poin-b' + (p >= 5 ? ' lima' : '') + '" title="Poin ' + p + (p >= 5 ? ' · label jempol di katalog' : '') + '">' + '★'.repeat(p) + '</span>';
+}
 function bukaEdit(r) {
   barangAktif = r;
   $('barangDlgInfo').textContent = 'Sheet ' + (SHEETS.find(sh => sh.key === r.sheet) || {}).label + ', baris ' + r.row;
   ['id', 'nama', 'jenis', 'gambar'].forEach(f => bf[f].value = r[f] || '');
   ['beli', 'jual'].forEach(f => bf[f].value = ribuan(r[f]));
-  bf.stok.value = r.stok; bf.best.value = r.best;
+  bf.stok.value = r.stok; bf.best.value = String(typeof poinBarang === 'function' ? poinBarang(r) : (r.best || 0));
   const st = bf.status;
   [...st.options].filter(o => o.dataset.extra).forEach(o => o.remove());
   if (r.status && ![...st.options].some(o => o.value === r.status)) { const o = new Option(r.status, r.status); o.dataset.extra = 1; st.add(o); }
@@ -1897,7 +1906,8 @@ bf.addEventListener('submit', async e => {
   const r = barangAktif; if (!r) return;
   const data = {};
   ['id', 'nama', 'jenis', 'gambar'].forEach(f => { const v = bf[f].value.trim(); if (v !== (r[f] || '')) data[f] = v; });
-  ['beli', 'jual', 'stok', 'best'].forEach(f => { const v = angka(bf[f].value); if (String(v) !== String(r[f] ?? '')) data[f] = v; });
+  ['beli', 'jual', 'stok'].forEach(f => { const v = angka(bf[f].value); if (String(v) !== String(r[f] ?? '')) data[f] = v; });
+  { const v = Number(bf.best.value) || 0; if (v !== (typeof poinBarang === 'function' ? poinBarang(r) : Number(r.best) || 0)) data.best = v; }
   if (bf.status.value !== bf.status.dataset.awal) data.status = bf.status.value;
   if (!data.nama && 'nama' in data) return bfSay('Nama item wajib diisi.', true);
   if ('id' in data) {

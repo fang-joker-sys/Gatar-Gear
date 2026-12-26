@@ -88,6 +88,7 @@ const IKON_UI = {
   lampu: '<path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/>',
   tas: '<path d="M6 7h12l1 14H5z"/><path d="M9 10V6a3 3 0 0 1 6 0v4"/>',
   arah: '<path d="M3 11l18-8-8 18-2-8z"/>',
+  jempol: '<path d="M7 10v11"/><path d="M14 5.9L13 10h5.8a2 2 0 0 1 1.9 2.6l-2.3 7A2 2 0 0 1 16.5 21H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h2.8a2 2 0 0 0 1.8-1.1L11 3a2.6 2.6 0 0 1 3 2.9z"/>',
   bagi: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>',
 };
 (() => {
@@ -95,5 +96,25 @@ const IKON_UI = {
   const st = document.createElement('style');
   st.textContent = 'i[data-ik]{display:inline-block;width:1.1em;height:1.1em;vertical-align:-.18em;background:currentColor;-webkit-mask:var(--ik) center/contain no-repeat;mask:var(--ik) center/contain no-repeat;flex:none;font-style:normal}'
     + Object.entries(IKON_UI).map(([k, p]) => `i[data-ik="${k}"]{--ik:${url(p)}}`).join('');
+  document.head.appendChild(st);
+})();
+
+// ===== Label poin barang (kolom "Best Seller" di spreadsheet) =====
+// 0–5 = poin bintang; poin 5 = label jempol oranye di katalog; 6 = peringkat Best Seller (di atas poin 5).
+const POIN_BEST = 6;
+const poinBarang = r => { const n = Number(r && r.best); return isFinite(n) ? Math.max(0, Math.min(POIN_BEST, Math.round(n))) : 0; };
+function labelPoin(r) {
+  const p = poinBarang(r);
+  if (p >= POIN_BEST) return '<span class="lp-best" title="Best Seller"><i data-ik="jempol"></i>Best Seller</span>';
+  if (p >= 5) return '<span class="lp-jempol" title="Rekomendasi toko (poin 5)" aria-label="Rekomendasi toko"><i data-ik="jempol"></i></span>';
+  return '';
+}
+(() => {
+  const st = document.createElement('style');
+  st.textContent = '.lp-jempol{position:absolute;right:8px;top:8px;width:34px;height:34px;border-radius:50%;background:#f97316;color:#fff;display:grid;place-items:center;box-shadow:0 3px 10px rgba(0,0,0,.3);border:2px solid #fff;z-index:1}'
+    + '.lp-jempol i[data-ik]{width:18px;height:18px}'
+    + '.lp-best{position:absolute;right:8px;top:8px;display:inline-flex;align-items:center;gap:5px;padding:4px 10px 4px 7px;border-radius:999px;background:linear-gradient(135deg,#fb923c,#ea580c);color:#fff;font-size:11.5px;font-weight:800;letter-spacing:.02em;text-transform:uppercase;box-shadow:0 3px 10px rgba(0,0,0,.3);border:2px solid #fff;z-index:1}'
+    + '.lp-best i[data-ik]{width:15px;height:15px}'
+    + '.img .lp-jempol~.motor+.contoh,.img .lp-best~.motor+.contoh{top:50px}';
   document.head.appendChild(st);
 })();

@@ -37,7 +37,7 @@ const PRODUK_ID = '10BPc-57hbCEhMs1jY3Naoy1Vi1XOhqA2YHTxQHAYdag';
 const PRODUK_SHEET = {sparepart: 'List Barang Sparepart', elektronik: 'List Barang Elektronik'};
 const KOLOM_BARANG = {id: 'ID item', nama: 'Nama item', jenis: 'Jenis', beli: 'Harga Beli', jual: 'Harga Jual', stok: 'Stok', status: 'Status', best: 'Best Seller', gambar: 'Gambar'};
 // Kolom yang boleh dilihat publik di katalog (tanpa harga beli).
-const KOLOM_KATALOG = ['id', 'nama', 'jenis', 'jual', 'stok', 'status', 'gambar'];
+const KOLOM_KATALOG = ['id', 'nama', 'jenis', 'jual', 'stok', 'status', 'best', 'gambar']; // best = poin 0–5, 6 = Best Seller (label di katalog)
 const ANGKA_BARANG = {beli: true, jual: true, stok: true, best: true};
 
 // Request barang dari pembeli (form di katalog).
