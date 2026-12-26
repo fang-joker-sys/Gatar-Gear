@@ -159,7 +159,7 @@ body.sl-on{overflow:hidden}`;
     grid.classList.remove('jn-kanan', 'jn-kiri'); void grid.offsetWidth; grid.classList.add(arah > 0 ? 'jn-kanan' : 'jn-kiri');
     // kembali ke awal daftar (bilah cari & menu tetap terlihat)
     const alat = document.querySelector('.tools'), atasAlat = alat ? alat.getBoundingClientRect().height + (parseFloat(getComputedStyle(alat).top) || 0) : 0;
-    const y = grid.getBoundingClientRect().top + scrollY - atasAlat - 40;
+    const y = grid.getBoundingClientRect().top + scrollY - atasAlat - 10;
     if (scrollY > y) scrollTo({top: Math.max(0, y), behavior: 'auto'});
     if (baru) {
       const nama = baru.childNodes[0].textContent.trim(), n = baru.querySelector('span') ? baru.querySelector('span').textContent : '';
