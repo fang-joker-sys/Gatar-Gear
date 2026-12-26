@@ -118,3 +118,45 @@ function labelPoin(r) {
     + '.img .lp-jempol~.motor+.contoh,.img .lp-best~.motor+.contoh{top:50px}';
   document.head.appendChild(st);
 })();
+
+// Gambar label poin untuk PDF (PNG dari kanvas, tampilan sama dengan label di katalog)
+const _lpPdf = {}, _lpSiap = {};
+function gambarLabelPoin(p) {
+  const jenis = p >= POIN_BEST ? 'best' : p >= 5 ? 'jempol' : '';
+  if (!jenis) return Promise.resolve(null);
+  if (_lpPdf[jenis]) return _lpPdf[jenis];
+  return _lpPdf[jenis] = new Promise(ok => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="96" height="96" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + IKON_UI.jempol + '</svg>';
+    const im = new Image();
+    im.onload = () => {
+      const cv = document.createElement('canvas'), c = cv.getContext('2d');
+      if (jenis === 'jempol') {
+        cv.width = cv.height = 120;
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(60, 60, 60, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#f97316'; c.beginPath(); c.arc(60, 60, 52, 0, Math.PI * 2); c.fill();
+        c.drawImage(im, 31, 29, 58, 58);
+      } else {
+        cv.width = 440; cv.height = 104;
+        const r = 52, jalur = (pad) => { c.beginPath(); c.moveTo(r, pad); c.lineTo(440 - r, pad); c.arc(440 - r, 52, 52 - pad, -Math.PI / 2, Math.PI / 2); c.lineTo(r, 104 - pad); c.arc(r, 52, 52 - pad, Math.PI / 2, Math.PI * 1.5); c.closePath(); };
+        c.fillStyle = '#fff'; jalur(0); c.fill();
+        const g = c.createLinearGradient(0, 0, 440, 104); g.addColorStop(0, '#fb923c'); g.addColorStop(1, '#ea580c');
+        c.fillStyle = g; jalur(7); c.fill();
+        c.drawImage(im, 26, 22, 60, 60);
+        c.fillStyle = '#fff'; c.font = '800 46px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif'; c.textBaseline = 'middle';
+        c.fillText('BEST SELLER', 96, 55, 320);
+      }
+      ok(_lpSiap[jenis] = {data: cv.toDataURL('image/png'), w: cv.width, h: cv.height});
+    };
+    im.onerror = () => { delete _lpPdf[jenis]; ok(null); };
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  });
+}
+// Tempel label poin di pojok kanan atas foto barang pada PDF (jsPDF). Mengembalikan tinggi label (mm).
+// (panggil gambarLabelPoin(5) dan gambarLabelPoin(POIN_BEST) lebih dulu supaya gambarnya sudah siap)
+function labelPoinPdf(doc, r, x, y, IMG) {
+  const p = poinBarang(r), g = _lpSiap[p >= POIN_BEST ? 'best' : p >= 5 ? 'jempol' : ''];
+  if (!g) return 0;
+  const w = p >= POIN_BEST ? Math.min(IMG * 0.62, 22) : Math.min(IMG * 0.2, 7.5), h = w * g.h / g.w;
+  doc.addImage(g.data, 'PNG', x + IMG - 1.6 - w, y + 1.6, w, h, 'lp-' + (p >= POIN_BEST ? 'best' : 'jempol'), 'FAST');
+  return h + 1.6;
+}

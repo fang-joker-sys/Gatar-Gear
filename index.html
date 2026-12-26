@@ -396,7 +396,7 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
 </dialog>
 <footer>Gatar Gear · Harga dapat berubah sewaktu-waktu. Hubungi toko untuk memastikan ketersediaan.</footer>
 
-<script src="ikon.js?v=20261226e"></script>
+<script src="ikon.js?v=20261226f"></script>
 <script src="lokasi.js?v=20261222b"></script>
 <script>
 // ===== Kontak person (pesan lewat WhatsApp)
@@ -597,17 +597,22 @@ async function fotoJpeg(r) {
 let pdfCache = null;
 const tglJam = d => d.toLocaleDateString('id-ID', {day: 'numeric', month: 'long', year: 'numeric'}) + ', ' + d.toLocaleTimeString('id-ID', {hour: '2-digit', minute: '2-digit'});
 // Sebelum membuat PDF, ambil data terbaru dari spreadsheet/server supaya PDF selalu sama dengan katalog terbaru.
-// (Kalau baru diperbarui < 45 detik lalu, tidak perlu ambil lagi: supaya tombol "Bagikan PDF" tetap cepat.)
+// (Kalau baru diperbarui < 15 detik lalu, tidak perlu ambil lagi: supaya tombol "Bagikan PDF" tetap cepat.)
+// Tanda isi PDF: berubah setiap ada perubahan barang (harga, stok, poin/label, foto, nama, urutan) atau filter
+const sigPdf = daftar => JSON.stringify(daftar) + '|' + new Date().toDateString() + '|' + ketFilter() + STOK_RINGKAS;
 async function segarkanUntukPdf() {
-  if (updated && Date.now() - updated < 45000) return;
+  if (updated && Date.now() - updated < 15000) return; // selalu data terbaru (kecuali baru diambil < 15 detik)
   if (!(await muat())) throw new Error('Data katalog terbaru belum bisa diambil. Periksa koneksi internet lalu coba lagi.');
 }
 async function buatPdf(onProgres) {
   await segarkanUntukPdf();
-  const daftar = lastView.slice(), sig = JSON.stringify(daftar.map(r => [r.id, r.nama, r.jual, r.stok, r.gambar])) + STOK_RINGKAS;
+  const daftar = lastView.slice(), sig = sigPdf(daftar);
   if (pdfCache && pdfCache.sig === sig) return pdfCache.file;
   if (!daftar.length) throw new Error('Tidak ada barang untuk dibuat PDF.');
   const {jsPDF} = await muatJsPDF();
+  // label poin (jempol / Best Seller) disiapkan dulu, lalu ditempel per barang
+  const labelPoin = typeof poinBarang === 'function' ? daftar.map(r => poinBarang(r) >= 5) : [];
+  if (labelPoin.some(Boolean)) { await gambarLabelPoin(5); await gambarLabelPoin(POIN_BEST); }
   const logoPdf = await muatGambar('icons/logo-192.png').then(im => { const cv = document.createElement('canvas'); cv.width = cv.height = 192; cv.getContext('2d').drawImage(im, 0, 0, 192, 192); return cv.toDataURL('image/png'); }).catch(() => null);
   const gambar = new Array(daftar.length); let selesai = 0;
   for (let i = 0; i < daftar.length; i += 6) {
@@ -645,8 +650,9 @@ async function buatPdf(onProgres) {
     const x = M + col * (CW + GAP), ok = tersedia(r);
     doc.setDrawColor(222, 222, 226); doc.setLineWidth(0.25); doc.roundedRect(x, y, CW, CH, 2.5, 2.5, 'S');
     if (gambar[i]) doc.addImage(gambar[i], 'JPEG', x + 0.4, y + 0.4, IMG - 0.8, IMG - 0.8, undefined, 'FAST');
+    const tLabel = labelPoin[i] ? labelPoinPdf(doc, r, x, y, IMG) : 0;
     const lm = typeof labelMotor === 'function' ? labelMotor(r) : null;
-    if (fotoContoh(gambarBarang(r))) { doc.setFont('helvetica', 'normal'); doc.setFontSize(5.5); doc.setTextColor(150, 150, 155); doc.text('Foto contoh', x + IMG - 2, lm ? y + 3.6 : y + IMG - 1.6, {align: 'right'}); }
+    if (fotoContoh(gambarBarang(r))) { doc.setFont('helvetica', 'normal'); doc.setFontSize(5.5); doc.setTextColor(150, 150, 155); doc.text('Foto contoh', x + IMG - 2, lm ? y + 3.6 + tLabel : y + IMG - 1.6, {align: 'right'}); }
     if (lm) {
       doc.setFontSize(7.5); doc.setFont('helvetica', 'normal'); const pre = 'Untuk ', wp = doc.getTextWidth(pre);
       doc.setFont('helvetica', 'bold'); const teks = doc.splitTextToSize(lm.motor, IMG - 8 - wp)[0], w = wp + doc.getTextWidth(teks) + 3.4;
@@ -706,7 +712,7 @@ $('shPdfDl').addEventListener('click', async () => {
   catch (e) { shSay(e.message || String(e), true); }
 });
 $('shPdf').addEventListener('click', async () => {
-  const siap = pdfCache && pdfCache.sig === JSON.stringify(lastView.map(r => [r.id, r.nama, r.jual, r.stok, r.gambar])) + STOK_RINGKAS;
+  const siap = pdfCache && pdfCache.sig === sigPdf(lastView);
   let file;
   try { file = await denganProgres($('shPdf'), 'Membuat', buatPdf); } catch (e) { return shSay(e.message || String(e), true); }
   if (!(navigator.canShare && navigator.canShare({files: [file]}))) {
