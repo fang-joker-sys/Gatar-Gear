@@ -193,6 +193,24 @@ main{max-width:1400px;margin:auto;padding:4px 20px 30px}
 .harga{font-size:18px;font-weight:800;color:var(--accent-strong);font-variant-numeric:tabular-nums}
 .harga.kosong{font-size:13px;font-weight:500;color:var(--ink-muted)}
 .stok{display:flex;align-items:center;gap:6px;font-size:13px;margin-top:auto}
+.tanya{margin-top:4px;display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 10px;border-radius:9px;border:1.5px solid #16a34a;background:#fff;color:#15803d;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit;width:100%}
+.tanya:hover{background:#16a34a;color:#fff}
+.tanya i[data-ik]{width:16px;height:16px}
+.tanya-kr{display:flex;gap:6px;margin-top:4px}
+.tanya-kr .tanya{margin-top:0;flex:1;min-width:0;white-space:nowrap;padding:8px 6px;gap:5px}
+@media (hover:none){.tanya:hover{background:#fff;color:#15803d}}
+.kr-add.kr-kecil{margin-top:0;width:auto;flex:none;padding:8px 10px;display:inline-flex;align-items:center;gap:2px;background:#fff;color:#c2410c;border:1.5px solid #fdba74}
+.kr-add.kr-kecil:hover{background:#fff7ed}
+.kr-add.kr-kecil i[data-ik]{width:16px;height:16px}
+#tanyaDlg{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--text);padding:0;max-width:min(420px,calc(100vw - 32px));width:100%}
+#tanyaDlg::backdrop{background:rgba(0,0,0,.6)}
+#tanyaDlg .dlg{padding:18px;display:grid;gap:10px}
+#tanyaDlg .dlg h2{margin:0;font-size:17px;color:var(--text)}
+#tanyaDlg .dlg p{margin:0;color:var(--muted);font-size:13.5px}
+#tanyaDlg .dlg .kp{display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:12px;background:#16a34a;color:#fff;text-decoration:none;font-weight:700}
+#tanyaDlg .dlg .kp small{display:block;font-weight:500;opacity:.9;font-size:12px}
+#tanyaDlg .dlg .kp i[data-ik]{width:20px;height:20px}
+#tanyaDlg .dlg .tutup{justify-self:end;background:var(--panel-2,#27272a);color:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
 .badge{font-size:12px;padding:2px 9px;border-radius:999px;font-weight:600}
 .badge.ok{background:#dcfce7;color:var(--ok)}
 .badge.bad{background:#fee2e2;color:var(--bad)}
@@ -396,6 +414,15 @@ footer{max-width:1400px;margin:auto;padding:0 20px 28px;color:var(--muted);font-
 </dialog>
 <footer>Gatar Gear · Harga dapat berubah sewaktu-waktu. Hubungi toko untuk memastikan ketersediaan.</footer>
 
+<dialog id="tanyaDlg">
+  <div class="dlg">
+    <h2>Tanya stok</h2>
+    <p id="tanyaBarang"></p>
+    <div id="tanyaKontak" style="display:grid;gap:8px"></div>
+    <p style="font-size:12.5px">Setelah stok dipastikan ada, kamu bisa langsung tambahkan ke keranjang dan pesan di sini.</p>
+    <button type="button" class="tutup" id="tanyaTutup">Tutup</button>
+  </div>
+</dialog>
 <script src="ikon.js?v=20261226f"></script>
 <script src="lokasi.js?v=20261222b"></script>
 <script>
@@ -405,6 +432,21 @@ const KONTAK = [
   {nama: 'Fadhil', no: '+62 812-7155-3016'},
 ];
 const noWa = no => no.replace(/\D/g, '');
+// Tanya stok (barang yang jumlah stoknya belum diisi): pesan WhatsApp sudah berisi nama barang
+const linkTanyaStok = (k, r) => 'https://wa.me/' + noWa(k.no) + '?text=' + encodeURIComponent('Halo Kak ' + k.nama + ', apakah ' + r.nama + (r.id ? ' (' + r.id + ')' : '') + ' masih ada stoknya? (lihat di katalog Gatar Gear)');
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-tanya]'); if (!b) return;
+  const r = lastView[+b.dataset.tanya]; if (!r) return;
+  const d = document.getElementById('tanyaDlg');
+  document.getElementById('tanyaBarang').textContent = r.nama + (r.id ? ' (' + r.id + ')' : '') + (r.jual !== '' && r.jual != null && !isNaN(Number(r.jual)) ? ' · Rp ' + Number(r.jual).toLocaleString('id-ID') : '');
+  document.getElementById('tanyaKontak').innerHTML = KONTAK.map(k => `<a class="kp" href="${linkTanyaStok(k, r).replace(/"/g, '&quot;')}" target="_blank" rel="noopener"><i data-ik="chat"></i><span>WhatsApp ${k.nama}<small>${k.no}</small></span></a>`).join('');
+  d.showModal();
+});
+document.addEventListener('click', e => {
+  const d = document.getElementById('tanyaDlg'); if (!d || !d.open) return;
+  if (e.target.id === 'tanyaTutup' || e.target === d) d.close();
+  else if (e.target.closest('#tanyaKontak a')) setTimeout(() => d.close(), 300);
+});
 const pesanWa = (k, barang) => 'https://wa.me/' + noWa(k.no) + '?text=' + encodeURIComponent(
   'Halo Kak ' + k.nama.split('/')[0] + ', saya mau pesan barang dari katalog Gatar Gear' + (barang ? ': ' + barang : ':'));
 (function renderKontak() {
@@ -516,7 +558,7 @@ function render() {
   view = [...view.filter(r => tersedia(r)), ...view.filter(r => !tersedia(r))];
   lastView = view;
   $('info').textContent = view.length + ' barang' + (jenisAktif ? ' · ' + jenisAktif : '') + (ada ? ' · hanya yang tersedia' : '');
-  $('grid').innerHTML = view.length ? view.map(r => {
+  $('grid').innerHTML = view.length ? view.map((r, i) => {
     const ok = tersedia(r), img = gambarBarang(r);
     const stokTxt = ok
       ? (STOK_RINGKAS || r.stok === '' || r.stok == null ? '<span class="badge ok">Tersedia</span>' : `<span class="badge ok">Stok ${Number(r.stok).toLocaleString('id-ID')}</span>`)
@@ -529,7 +571,15 @@ function render() {
         ${r.jual === '' || r.jual == null || isNaN(Number(r.jual)) ? '<div class="harga kosong">Harga: tanya toko</div>' : `<div class="harga">${rp(r.jual)}</div>`}
         ${typeof labelGrosir === 'function' ? labelGrosir(r) : ''}
         <div class="stok">${stokTxt}</div>
-        ${typeof tombolKeranjang === 'function' ? tombolKeranjang(r, ok) : ''}
+        ${(() => {
+          const kr = typeof tombolKeranjang === 'function' ? tombolKeranjang(r, ok) : '';
+          if (!ok || !(r.stok === '' || r.stok == null)) return kr;
+          // Jumlah stok belum diisi: tanya stok dulu, keranjang kecil di sampingnya
+          const tanya = `<button type="button" class="tanya" data-tanya="${i}"><i data-ik="chat"></i> Tanya stok</button>`;
+          if (!kr) return tanya;
+          if (kr.includes('kr-step')) return tanya + kr;
+          return `<div class="tanya-kr">${tanya}${kr.replace('class="kr-add"', 'class="kr-add kr-kecil" title="Tambah ke keranjang" aria-label="Tambah ke keranjang"').replace('>+ Keranjang<', '><i data-ik="cart"></i>+<')}</div>`;
+        })()}
       </div>
     </article>`;
   }).join('') : `<div class="empty" style="grid-column:1/-1">Tidak ada barang yang cocok.${SERVER && $('cari').value.trim() ? `<br><a href="#request" class="req-cta" data-req-isi="${esc($('cari').value.trim())}"><i data-ik="catat"></i> Request "${esc($('cari').value.trim())}" ke toko</a>` : ''}</div>`;
